@@ -32,7 +32,7 @@ small{color:#9fb0c8}
     const bytes=Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
     const html=await new Response(stream).text();
-    if(html.length!==64214 || !html.includes("function updateFighter") || !html.includes("Assault Rifle")) {
+    if(html.length!==64172 || !html.includes("function updateFighter") || !html.includes("Assault Rifle")) {
       throw new Error("The game data did not pass validation.");
     }
     document.open();
