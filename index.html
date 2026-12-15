@@ -45,7 +45,7 @@ const TUNE={
   dashSpeed:17.5,                 // fast arena-crossing burst
   dashDuration:13,                // longer dash window
   dashBrakeSpeed:8,               // preserve more dash momentum
-  dashCooldown:54,                // 0.9 second cooldown                // cooldown in fixed 60 Hz frames
+  dashCooldown:54,                // 0.9 second cooldown
   firstWeaponSpawnMin:1.8,         // first weapon falls soon after a round starts
   firstWeaponSpawnMax:3.0,
   weaponSpawnMin:4.8,              // subsequent weapon drops arrive every few seconds
@@ -1800,7 +1800,7 @@ function madBallTouchesFighter(f){
 }
 function resolveMadBallHits(){
  if(activeMap!==MAP_MADBALL||!madBallHazard.active)return;
- for(const f of players)if(f.alive&&madBallTouchesFighter(f))killFighter(f,true,Math.sign(f.x-madBallHazard.x)||-1);
+ for(const f of players)if(f.alive&&!madBallIsSafe(f)&&madBallTouchesFighter(f))killFighter(f,true,Math.sign(f.x-madBallHazard.x)||-1);
 }
 function update(dt){
  if(mode==='menu'||mode==='finished')return;
