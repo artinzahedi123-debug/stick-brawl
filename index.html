@@ -564,6 +564,19 @@ function aiObstacleAhead(f,dir){
   return gap>=-5&&gap<78&&footY>obstacle.y-18&&f.y<obstacle.y+obstacle.h+30;
  });
 }
+function aiCoverPoint(f,o){
+ if(!o||!o.weapon||o.weapon==='Katana')return null;
+ const low=Math.min(f.x,o.x),high=Math.max(f.x,o.x),lineY=(f.nodes.chest.y+o.nodes.chest.y)*.5;
+ let best=null,bestDistance=Infinity;
+ for(const rect of arenaSolidRects()){
+  if(rect.x+rect.w<low+12||rect.x>high-12)continue;
+  if(lineY<rect.y-10||lineY>rect.y+rect.h+10)continue;
+  const safeX=o.x>f.x?rect.x-25:rect.x+rect.w+25;
+  const distance=Math.abs(safeX-f.x);
+  if(distance<bestDistance){bestDistance=distance;best=safeX}
+ }
+ return bestDistance<230?best:null;
+}
 function aiThink(f,o){
  const b=f.aiBrain;
  if(!b||!o||!o.alive)return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
@@ -676,9 +689,15 @@ function aiThink(f,o){
   if(o.weapon&&o.weapon!=='Katana'&&dist<210&&f.grounded&&b.jumpLock<=0&&Math.random()<.012){jump=true;b.jumpLock=20}
  }
 
- // Jump over the crate or climb toward a raised opponent/item.
+ // The cautious Classic fighter tries to use crates/platforms as cover
+ // when its selected opponent has a ranged weapon.
+ if(b.personality==='cautious'&&o.weapon&&o.weapon!=='Katana'){
+  const coverX=aiCoverPoint(f,o);
+  if(coverX!==null){moveDir=Math.abs(coverX-f.x)>20?Math.sign(coverX-f.x):0;b.mode='cover'}
+ }
+ // Jump over obstructions unless deliberately moving to a cover position.
  const obstacle=aiObstacleAhead(f,moveDir);
- if(obstacle&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=false}
+ if(obstacle&&b.mode!=='cover'&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=false}
  if(desiredJumpY===null&&dy< -62&&dist<215&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=true;b.framesSinceJump=0}
  if(b.doubleJumpWanted&&!f.grounded&&f.jumpCount===1&&b.framesSinceJump>=11&&desiredJumpY!==null&&f.y>desiredJumpY+18&&b.jumpLock<=0){jump=true;b.doubleJumpWanted=false;b.jumpLock=18}
 
@@ -1471,7 +1490,7 @@ function drawHUD(){
    ctx.fillStyle=color;ctx.fillRect(x,33,slotW*clamp(f.health/MAX_HEALTH,0,1),10);
    ctx.font='9px system-ui';ctx.fillStyle=f.alive?'#d2deef':'#8190a5';
    ctx.fillText((f.weapon||'FISTS')+(f.alive?'':' · OUT'),x,57);
-   if(f.alive&&score[i]===Math.max(...score))drawCrown(f.x,f.nodes.head.y-20);
+   if(f.alive&&Math.max(...score)>0&&score[i]===Math.max(...score))drawCrown(f.x,f.nodes.head.y-20);
   }
   ctx.textAlign='center';ctx.font='900 9px system-ui';ctx.fillStyle=mapWeapons>=TUNE.maxMapWeapons?'#ffd27a':'#b9c8dc';
   ctx.fillText('WEAPONS '+mapWeapons+'/'+TUNE.maxMapWeapons+'  ·  FIRST TO 11',W/2,76);
