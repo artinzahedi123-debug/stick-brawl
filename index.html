@@ -2543,16 +2543,15 @@ function drawSpikeyPlatforms(){
 }
 function drawSpikeyStatus(){
  if(activeMap!==MAP_SPIKEY||mode==='menu')return;
- const p=spikeyPlatforms[spikeyArena.activeIndex];if(!p)return;
- const phase=spikeyArena.phase;
- let message='PLATFORM '+(p.index+1)+' ';
- if(phase==='warning')message+='WARNING · '+Math.max(0,Math.ceil(spikeyArena.warningDuration-spikeyArena.timer))+'s';
- else if(phase==='drop')message+='DROPPING';
- else if(phase==='hold')message+='DOWN · '+Math.max(0,Math.ceil(spikeyArena.holdDuration-spikeyArena.timer))+'s';
- else message+='RESETTING';
- ctx.save();ctx.textAlign='center';ctx.font='900 12px system-ui';
- ctx.fillStyle=phase==='warning'||phase==='drop'?'#ffb9c2':'#eaf5ff';ctx.shadowColor='#080d18';ctx.shadowBlur=7;
- ctx.fillText(message,W/2,105);ctx.restore();
+ const state=spikeyArena,pairName=state.activePair===0?'LEFT PAIR':'RIGHT PAIR',nextName=state.activePair===0?'RIGHT PAIR':'LEFT PAIR';
+ const remaining=duration=>Math.max(0,duration-state.timer).toFixed(1);
+ let message='',color='#eaf5ff';
+ if(state.phase==='warning'){message=pairName+' DROPS IN '+remaining(state.warningDuration)+'s';color='#ffbdc5'}
+ else if(state.phase==='drop'){message=pairName+' DESCENDING '+remaining(state.dropDuration)+'s';color='#ff8c9c'}
+ else if(state.phase==='hold'){message=pairName+' STAYS DOWN - LIFTS IN '+remaining(state.holdDuration)+'s';color='#ffffff'}
+ else if(state.phase==='rise'){message=pairName+' LIFTING '+remaining(state.riseDuration)+'s';color='#c8e8ff'}
+ else{message=nextName+' DROPS IN '+remaining(state.intervalDuration)+'s';color='#c8e8ff'}
+ ctx.save();ctx.textAlign='center';ctx.font='900 13px system-ui';ctx.fillStyle=color;ctx.shadowColor='#080d18';ctx.shadowBlur=8;ctx.fillText(message,W/2,105);ctx.restore();
 }
 function drawTerrain(){
  if(activeMap===MAP_SPIKEY){drawSpikeyTerrain();return}
