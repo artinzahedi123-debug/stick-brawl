@@ -1015,9 +1015,9 @@ function drawArenaLaser(){
  ctx.beginPath();ctx.moveTo(ray.x1,ray.y1);ctx.lineTo(ray.x2,ray.y2);ctx.stroke();
  // Fixed ceiling mount and rotating emitter head.
  ctx.shadowBlur=12;ctx.fillStyle='#263951';ctx.strokeStyle='#92abc2';ctx.lineWidth=2;
- ctx.fillRect(arenaLaser.x-19-cameraX,ARENA_CEILING+3,38,22);
- ctx.strokeRect(arenaLaser.x-19-cameraX,ARENA_CEILING+3,38,22);
- ctx.translate(arenaLaser.x-cameraX,arenaLaser.y);ctx.rotate(arenaLaser.angle);
+ ctx.fillRect(arenaLaser.x-19,ARENA_CEILING+3,38,22);
+ ctx.strokeRect(arenaLaser.x-19,ARENA_CEILING+3,38,22);
+ ctx.translate(arenaLaser.x,arenaLaser.y);ctx.rotate(arenaLaser.angle);
  ctx.fillStyle='#263951';ctx.strokeStyle='#d0dfeb';ctx.lineWidth=2;
  ctx.fillRect(-13,-11,29,22);ctx.strokeRect(-13,-11,29,22);
  ctx.fillStyle='#ffcf4b';ctx.shadowColor='#ffcf4b';ctx.shadowBlur=20;
