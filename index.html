@@ -799,7 +799,6 @@ function aiPickupLandingY(q){
  for(const p of platforms){
   if(q.x>=p.x-7&&q.x<=p.x+p.w+7&&p.y>q.y&&p.y<surface)surface=p.y;
  }
- if(activeMap===MAP_SPIKEY)for(const p of spikeyPlatforms){if(q.x>=p.x-7&&q.x<=p.x+p.w+7&&p.y>q.y&&p.y<surface)surface=p.y}
  return surface-7;
 }
 function aiChoosePickup(f,o,range){
@@ -952,14 +951,15 @@ function spikeyAIPlan(f,o){
  if(activeMap!==MAP_SPIKEY||!f.aiBrain||spikeyPlatforms.length!==4)return null;
  const state=spikeyArena,b=f.aiBrain;
  const pair=spikeyActivePair(),left=pair[0].x-30,right=pair[1].x+pair[1].w+30,top=Math.min(pair[0].y,pair[1].y);
- const inDangerLane=f.x>left&&f.x<right&&f.y>top+18;
+ const inDangerLane=f.x>left&&f.x<right&&f.y>top-115&&f.y<ARENA_FLOOR+100;
  if(inDangerLane){
   const leftExit=pair[0].x-62,rightExit=pair[1].x+pair[1].w+62;
   const leftDistance=Math.abs(f.x-leftExit),rightDistance=Math.abs(rightExit-f.x);
   let dir=leftDistance<rightDistance?-1:1;
   if(o&&o.alive&&Math.abs(o.x-f.x)<160){if(dir<0&&o.x<left+35)dir=1;else if(dir>0&&o.x>right-35)dir=-1}
   const remaining=dir<0?leftDistance:rightDistance,dash=remaining>60&&f.dashCooldown<=0&&f.grounded;
-  const groundJump=f.grounded&&remaining>45&&state.phase==='warning'&&b.jumpLock<=0;
+  const standingOnCrusher=f.grounded&&f.y<top+20&&f.y>top-125;
+  const groundJump=f.grounded&&remaining>45&&b.jumpLock<=0&&(state.phase==='warning'||standingOnCrusher);
   const airJump=!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=9&&b.jumpLock<=0&&(state.phase==='warning'||state.phase==='interval');
   const jump=groundJump||airJump;
   if(jump){b.jumpLock=18;if(f.grounded){b.doubleJumpWanted=true;b.framesSinceJump=0}else b.doubleJumpWanted=false}
@@ -967,9 +967,9 @@ function spikeyAIPlan(f,o){
  }
  const aggressive=b.personality==='aggressive'||b.personality==='chaotic';
  const opponentInLane=o&&o.alive&&o.x>left&&o.x<right&&o.y>top-30,aiOutside=f.x<left||f.x>right;
- if(aggressive&&opponentInLane&&aiOutside){
+ if(opponentInLane&&aiOutside){
   const toward=Math.sign(o.x-f.x)||f.dir,distance=Math.abs(o.x-f.x);f.dir=toward;
-  if(distance<128&&Math.abs(o.y-f.y)<112&&f.cool.kick<=0&&b.attackPause<=0){b.attackPause=18;return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false}}
+  if(aggressive&&distance<128&&Math.abs(o.y-f.y)<112&&f.cool.kick<=0&&b.attackPause<=0){b.attackPause=18;return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false}}
   const stagingX=f.x<left?left-46:right+46,dx=stagingX-f.x,moveDir=Math.abs(dx)>14?Math.sign(dx):0;
   return{left:moveDir<0,right:moveDir>0,jump:false,dash:Math.abs(dx)>95&&f.dashCooldown<=0&&f.grounded,block:false,punch:false,kick:false,use:false};
  }
@@ -1625,9 +1625,6 @@ function findPickupLanding(x,oldY,newY,halfHeight){
   if(oldBottom<=p.y+2&&newBottom>=p.y&&newY>=oldY){
    if(landing===null||p.y<landing)landing=p.y;
   }
- }
- if(activeMap===MAP_SPIKEY){
-  for(const p of spikeyPlatforms)if(x>=p.x-8&&x<=p.x+p.w+8&&oldBottom<=p.y+2&&newBottom>=p.y&&newY>=oldY){if(landing===null||p.y<landing)landing=p.y}
  }
  if(activeMap===MAP_LASER){
   const c=arenaCrate;
