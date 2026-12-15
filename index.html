@@ -73,7 +73,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <section class="browser-section" id="arenaSection"><div class="section-heading"><h3>ARENAS</h3><span>Choose the battlefield</span></div><div class="arena-grid" id="arenaCards"></div></section></div>
 <div class="selection-bar"><div class="selection-summary"><strong id="selectionSummary">1 PLAYER / ORIGINAL ARENA</strong><span id="selectionHint">You versus an adaptive AI opponent.</span></div><button class="start-match" id="startMatch">START MATCH →</button></div></section>
 </div></div>
-<div class="info"><div><strong class="red">PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump <span class="key">Shift</span> dash <span class="key">S</span> guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump <span class="key">R-Shift</span> dash <span class="key">↓</span> guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Local play · wall jumps · movable crates · weapon pickups</div></div></div>
+<div class="info"><div><strong class="red">PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump <span class="key">Shift</span> dash <span class="key">S</span> guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">PLAYER 2</strong> <span class="muted">·</span> <span class="key">J</span><span class="key">L</span> move <span class="key">I</span> jump <span class="key">K</span> guard <span class="key">H</span> dash <span class="key">U</span> punch <span class="key">O</span> kick <span class="key">P</span> weapon</div><div class="muted">Local play · wall jumps · movable crates · weapon pickups</div></div></div>
 <script>
 (()=>{
 'use strict';
@@ -768,7 +768,7 @@ function getControls(f,other){
  if(f.ai)return aiThink(f,other);
  if((mode==='one'||mode==='classic')&&f.id===0)return{left:down('a','arrowleft'),right:down('d','arrowright'),jump:tapped('w','arrowup'),dash:tappedCode('ShiftLeft','ShiftRight'),block:tapped('s','arrowdown'),punch:tapped('f',','),kick:tapped('g','.'),use:down(' ','/'),useTap:tapped(' ','/')};
  if(f.id===0)return{left:down('a'),right:down('d'),jump:tapped('w'),dash:tappedCode('ShiftLeft'),block:tapped('s'),punch:tapped('f'),kick:tapped('g'),use:down(' '),useTap:tapped(' ')};
- return{left:down('arrowleft'),right:down('arrowright'),jump:tapped('arrowup'),dash:tappedCode('ShiftRight'),block:tapped('arrowdown'),punch:tapped(','),kick:tapped('.'),use:down('/'),useTap:tapped('/')};
+ return{left:down('j'),right:down('l'),jump:tapped('i'),dash:tapped('h'),block:tapped('k'),punch:tapped('u'),kick:tapped('o'),use:down('p'),useTap:tapped('p')};
 }
 // ================================================================
 // Tactical single-player opponent.
