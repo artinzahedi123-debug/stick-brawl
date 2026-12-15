@@ -941,7 +941,7 @@ function aiCoverPoint(f,o){
 }
 function spikeyAIPlan(f,o){
  if(activeMap!==MAP_SPIKEY||!f.aiBrain||spikeyPlatforms.length!==4)return null;
- const state=spikeyArena,b=f.aiBrain;if(state.phase==='interval')return null;
+ const state=spikeyArena,b=f.aiBrain;
  const pair=spikeyActivePair(),left=pair[0].x-30,right=pair[1].x+pair[1].w+30,top=Math.min(pair[0].y,pair[1].y);
  const inDangerLane=f.x>left&&f.x<right&&f.y>top+18;
  if(inDangerLane){
@@ -1127,6 +1127,7 @@ function aiThink(f,o){
  if(b.mode==='combat'&&b.repositionTimer<=0&&dist>=minRange&&dist<=maxRange&&!punch&&!kick&&!use&&Math.random()<(chaotic?.06:.018)){
   b.repositionDir=chaotic?(Math.random()<.5?-toward:b.strafeSign):-toward;b.repositionTimer=rand(10,24);
  }
+ if(activeMap===MAP_SPIKEY){b.doubleJumpWanted=false;if(!f.grounded)jump=false}
  return{left:moveDir<0,right:moveDir>0,jump,dash,block,punch,kick,use};
 }
 function startAttack(f,kind){
@@ -1223,6 +1224,7 @@ function updateFighter(f,other){
  if(f.stunTimer>0)f.stunTimer--;
  f.impactMeter=Math.max(0,f.impactMeter-TUNE.impactMeterDecay);
  const c=getControls(f,other),pelvis=root(f);
+ if(f.ai&&activeMap===MAP_SPIKEY){if(f.aiBrain)f.aiBrain.doubleJumpWanted=false;if(!f.grounded){c.jump=false;f.jumpBuffer=0}}
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
  if(downed||recovering||f.stunTimer>0){
   c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;
