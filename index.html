@@ -955,8 +955,7 @@ function spikeyAIPlan(f,o){
  if(inDangerLane){
   const leftExit=pair[0].x-62,rightExit=pair[1].x+pair[1].w+62;
   const leftDistance=Math.abs(f.x-leftExit),rightDistance=Math.abs(rightExit-f.x);
-  let dir=leftDistance<rightDistance?-1:1;
-  if(o&&o.alive&&Math.abs(o.x-f.x)<160){if(dir<0&&o.x<left+35)dir=1;else if(dir>0&&o.x>right-35)dir=-1}
+  let dir=state.activePair===0?1:-1; // Leave toward the open side of the arena; the outer wall blocks the opposite exit.
   const remaining=dir<0?leftDistance:rightDistance,dash=remaining>60&&f.dashCooldown<=0&&f.grounded;
   const standingOnCrusher=f.grounded&&f.y<top+20&&f.y>top-125;
   const groundJump=f.grounded&&remaining>45&&b.jumpLock<=0&&(state.phase==='warning'||standingOnCrusher);
