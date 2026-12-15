@@ -458,7 +458,10 @@ function collideJoint(j){
 // Game state, input, AI and rounds.
 // ================================================================
 function resetRound(){
- roundEnding=false;roundTimer=0;const center=WORLD/2;
+ roundEnding=false;roundTimer=0;
+ // Every new round gets a fresh Mad Ball run, including its 10-second warning.
+ if(activeMap===MAP_MADBALL)resetMadBallHazard();
+ const center=WORLD/2;
  if(mode==='classic'){
   const spawns=[center-310,center-175,center+175,center+310];
   players=[
