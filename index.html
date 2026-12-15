@@ -356,7 +356,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
 
-let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],particles=[],casings=[],slashes=[],saberTrails=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
+let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],poisonEffects=[],particles=[],casings=[],slashes=[],saberTrails=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
 function root(f){return f.nodes.pelvis}
 function nodeVelocity(n){return{x:n.x-n.px,y:n.y-n.py}}
 function impulseNode(n,ix,iy){n.px-=ix;n.py-=iy}
@@ -601,7 +601,7 @@ function resetRound(){
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:activeMap===MAP_LASER?LASER_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
  arenaCrate={x:center-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
- bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];saberTrails=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
+ bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];poisonEffects=[];particles=[];casings=[];slashes=[];saberTrails=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
 }
 function startGame(which,mapId=activeMap){
  initAudio();mode=which;gameMode=which;setArenaMap(mapId);
@@ -1283,7 +1283,7 @@ function tryMelee(attacker,target,kind){
   const contact=meleeContact(attacker,victim,kind);
   if(!contact)continue;
   const isKatana=kind==='katana',isLightsaber=kind==='lightsaber',isKick=kind==='kick',heavy=isKick||isKatana||isLightsaber;
-  const damage=isLightsaber?15:isKatana?17:isKick?13:8;
+  const damage=isLightsaber?30:isKatana?17:isKick?13:8;
   const scale=isLightsaber?2.7:isKatana?TUNE.heavyKnockback:isKick?TUNE.heavyKnockback:TUNE.knockback;
   const facingBlock=victim.block&&victim.dir===-attacker.dir,wasParried=facingBlock&&victim.parryTimer>0;
   applyHit(victim,attacker,damage,scale,heavy,kind,contact);
@@ -1319,7 +1319,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  }
  const guardBreak=facingBlock&&heavy&&damage>=13&&kind!=='lightsaber';
  const rawAmount=facingBlock?(guardBreak?Math.ceil(damage*.62):Math.max(1,Math.ceil(damage*.24))):damage;
- const amount=mode==='classic'?Math.max(1,Math.round(rawAmount*.85)):rawAmount;
+ const amount=mode==='classic'&&kind!=='lightsaber'?Math.max(1,Math.round(rawAmount*.85)):rawAmount;
  target.health=Math.max(0,target.health-amount);target.flash=7;
  const dir=Math.sign(target.x-source.x)||source.dir;
  if(facingBlock){
@@ -1408,7 +1408,7 @@ function useWeapon(f,other){
  if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=mode==='classic'?46:34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}
  if(f.weapon==='Snake Launcher'){
   const hand=f.nodes[f.dir>0?'handR':'handL'];
-  if(snakes.length<15){spawnSnake(f,other,hand.x+f.dir*15,hand.y-3,-.16);spawnSnake(f,other,hand.x+f.dir*15,hand.y+3,.16)}
+  if(snakes.length<=24){const spread=[[-6,-.28],[-2,-.09],[2,.09],[6,.28]];for(const [vertical,curve] of spread)spawnSnake(f,other,hand.x+f.dir*15,hand.y+vertical,curve)}
   f.cool.weapon=mode==='classic'?118:88;sfx('snake');screenShake=Math.max(screenShake,1.2);return;
  }
  const rifle=f.weapon==='Assault Rifle',hand=f.nodes[f.dir>0?'handR':'handL'];
@@ -1607,7 +1607,7 @@ function updateBullets(){
   if(snakeHit&&snakeT<blockerT&&snakeT<=targetT){
    snakeHit.health-=b.snakeDamage??(b.damage>=10?13:7);
    spawnBurst(snakeHit.x,snakeHit.y,'#79ed83',5);didHit=true;
-   if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)snakes.splice(idx,1)}
+   if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)removeSnakeAt(idx,true)}
   }else if(target&&targetT<blockerT){
    const source=players[b.owner],hitX=targetContact.x,hitY=targetContact.y;
    const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t},automaticRifle:b.automaticRifle===true};
@@ -1689,22 +1689,60 @@ function updateRockets(){
   if(rocket.life<=0||rocket.x<0||rocket.x>WORLD||rocket.y>H+70||rocket.y< -40){spawnBurst(rocket.x,rocket.y,'#929ca8',4);rockets.splice(i,1);}
  }
 }
+function removeSnakeAt(index,leavePoison=true){
+ const snake=snakes[index];if(!snake)return;
+ if(leavePoison&&snake.latchedTo!==null&&snake.latchedTo!==undefined){
+  const target=players[snake.latchedTo];
+  if(target&&target.alive){
+   poisonEffects.push({targetId:target.id,ownerId:snake.owner,timer:180,ticksLeft:3,fxTimer:0});
+   spawnBurst(target.nodes.chest.x,target.nodes.chest.y,'#8bff63',7);
+  }
+ }
+ snakes.splice(index,1);
+}
 function spawnSnake(owner,target,x,y,angleOffset=0){
  const aimY=(target&&target.nodes.chest?target.nodes.chest.y:target.y-24);const dx=(target?target.x:x+owner.dir*100)-x,dy=aimY-y;const d=Math.hypot(dx,dy)||1;
- const speed=3.15;snakes.push({owner:owner.id,targetId:target.id,x,y,vx:dx/d*speed,vy:dy/d*speed+angleOffset,life:540,health:22,biteCooldown:24,phase:rand(0,Math.PI*2),trail:[]});
+ const speed=3.15;snakes.push({owner:owner.id,targetId:target.id,x,y,vx:dx/d*speed,vy:dy/d*speed+angleOffset,life:540,health:22,biteCooldown:24,phase:rand(0,Math.PI*2),trail:[],latchedTo:null,latchOffsetX:0,latchOffsetY:0,incomingDir:owner.dir});
+}
+function snakeBite(s,target,incoming){
+ const guarded=target.block&&target.dir===-incoming;
+ if(guarded){spawnBurst(s.x,s.y,'#a7f1ff',5);s.biteCooldown=26;sfx('block');return false}
+ target.health=Math.max(0,target.health-(mode==='classic'?3.4:4));
+ target.flash=6;spawnBurst(s.x,s.y,'#7eea83',6);spawnActionSparks(s.x,s.y,'#a7ff79',4);
+ s.biteCooldown=36;sfx('snakeHit');
+ if(target.health<=0)killFighter(target,true,-incoming);
+ return true;
 }
 function hitEnemySnakeWithMelee(attacker,kind){
  const damage=kind==='lightsaber'?15:kind==='katana'?11:kind==='kick'?9:6,reach=kind==='lightsaber'?138:kind==='katana'?132:kind==='kick'?108:94;let best=-1,bestD=Infinity;
  for(let i=0;i<snakes.length;i++){const snake=snakes[i];if(snake.owner===attacker.id)continue;const dx=(snake.x-attacker.x)*attacker.dir,dy=snake.y-(attacker.y-25);if(dx< -10||dx>reach||Math.abs(dy)>58)continue;const d=Math.hypot(dx-48,dy);if(d<bestD&&d<53){bestD=d;best=i}}
- if(best<0)return false;const snake=snakes[best];snake.health-=damage;spawnBurst(snake.x,snake.y,'#8bf18a',7);if(snake.health<=0){spawnBurst(snake.x,snake.y,'#b5ffa8',13);snakes.splice(best,1)}sfx('block');return true;
+ if(best<0)return false;const snake=snakes[best];snake.health-=damage;spawnBurst(snake.x,snake.y,'#8bf18a',7);if(snake.health<=0){spawnBurst(snake.x,snake.y,'#b5ffa8',13);removeSnakeAt(best,true)}sfx('block');return true;
 }
 function updateSnakes(){
  for(let i=snakes.length-1;i>=0;i--){
-  const s=snakes[i],owner=players[s.owner];
+  const s=snakes[i];
+  if(s.latchedTo!==null&&s.latchedTo!==undefined){
+   const latchedTarget=players[s.latchedTo];
+   if(!latchedTarget||!latchedTarget.alive){removeSnakeAt(i,false);continue}
+   s.life--;s.phase+=.17;
+   const anchor=latchedTarget.nodes.chest;
+   s.x=anchor.x+s.latchOffsetX;s.y=anchor.y+s.latchOffsetY;s.vx=anchor.x-anchor.px;s.vy=anchor.y-anchor.py;
+   s.trail.unshift({x:s.x,y:s.y});if(s.trail.length>9)s.trail.pop();
+   if(s.biteCooldown>0)s.biteCooldown--;
+   if(s.biteCooldown<=0){
+    const incoming=s.incomingDir||1;
+    if(!snakeBite(s,latchedTarget,incoming)){
+     s.latchedTo=null;s.vx=-incoming*3.25;s.vy=rand(-1.8,1.8);s.latchOffsetX=0;s.latchOffsetY=0;
+    }
+   }
+   if(s.life<=0)removeSnakeAt(i,true);
+   continue;
+  }
+  const owner=players[s.owner];
   let target=players[s.targetId];
   if(!target||!target.alive){
    target=owner?nearestLivingOpponent(owner):null;
-   if(!target){snakes.splice(i,1);continue}
+   if(!target){removeSnakeAt(i,false);continue}
    s.targetId=target.id;
   }
   s.life--;s.phase+=.17;if(s.biteCooldown>0)s.biteCooldown--;
@@ -1715,12 +1753,36 @@ function updateSnakes(){
   const obstacleT=bulletWorldBlockTime(oldX,oldY,nextX,nextY,5);
   if(obstacleT<Infinity){
    s.x=oldX+(nextX-oldX)*obstacleT;s.y=oldY+(nextY-oldY)*obstacleT;
-   spawnBurst(s.x,s.y,activeMap===MAP_MADBALL?'#be3150':'#a5c4df',5);snakes.splice(i,1);continue;
+   spawnBurst(s.x,s.y,activeMap===MAP_MADBALL?'#be3150':'#a5c4df',5);removeSnakeAt(i,false);continue;
   }
   s.x=nextX;s.y=nextY;
   s.trail.unshift({x:s.x,y:s.y});if(s.trail.length>9)s.trail.pop();
-  if(d<22&&s.biteCooldown<=0){const incoming=Math.sign(s.vx)||Math.sign(dx),guarded=target.block&&target.dir===-incoming;if(guarded){spawnBurst(s.x,s.y,'#a7f1ff',4);s.biteCooldown=26;sfx('block')}else{target.health=Math.max(0,target.health-(mode==='classic'?1.7:2));target.flash=5;spawnBurst(s.x,s.y,'#7eea83',4);s.biteCooldown=36;sfx('snakeHit');if(target.health<=0)killFighter(target,true,-incoming)}}
-  if(s.life<=0){snakes.splice(i,1)}
+  if(d<22&&s.biteCooldown<=0){
+   const incoming=Math.sign(s.vx)||Math.sign(dx)||1;
+   s.latchedTo=target.id;s.incomingDir=incoming;
+   s.latchOffsetX=clamp(s.x-target.nodes.chest.x,-13,13);
+   s.latchOffsetY=clamp(s.y-target.nodes.chest.y,-13,13);
+   if(!snakeBite(s,target,incoming)){
+    s.latchedTo=null;s.vx=-incoming*3.25;s.vy=rand(-1.8,1.8);s.latchOffsetX=0;s.latchOffsetY=0;
+   }else{s.vx=0;s.vy=0}
+  }
+  if(s.life<=0)removeSnakeAt(i,true);
+ }
+}
+function updatePoisonEffects(){
+ for(let i=poisonEffects.length-1;i>=0;i--){
+  const poison=poisonEffects[i],target=players[poison.targetId];
+  if(!target||!target.alive){poisonEffects.splice(i,1);continue}
+  poison.timer--;poison.fxTimer--;
+  const chest=target.nodes.chest;
+  if(poison.fxTimer<=0){spawnActionSparks(chest.x+rand(-8,8),chest.y+rand(-8,8),'#8bff63',3);poison.fxTimer=12}
+  if(poison.timer>0)continue;
+  target.health=Math.max(0,target.health-5);target.flash=Math.max(target.flash,7);
+  spawnBurst(chest.x,chest.y,'#8bff63',9);spawnActionSparks(chest.x,chest.y,'#c6ff83',7);
+  const source=players[poison.ownerId];
+  poison.ticksLeft--;
+  if(target.health<=0){killFighter(target,true,Math.sign(target.x-(source?source.x:target.x-1))||1);poisonEffects.splice(i,1);continue}
+  if(poison.ticksLeft<=0)poisonEffects.splice(i,1);else poison.timer=180;
  }
 }
 function updateCasings(){for(let i=casings.length-1;i>=0;i--){const c=casings[i];c.vy+=.22;c.x+=c.vx;c.y+=c.vy;c.angle+=c.spin;const floor=groundY(c.x)-2;if(c.y>floor){c.y=floor;c.vy*=-.32;c.vx*=.72;c.spin*=.5}c.life--;if(c.life<=0)casings.splice(i,1)}}
@@ -2107,7 +2169,7 @@ function update(dt){
  if(mode==='menu'||mode==='finished')return;
  advanceMadBall(dt);
  updateOriginalBoxes();updateArenaCrate();carryFightersWithMovingSupports();
- for(const f of players)updateFighter(f,getCombatTarget(f));updateLightsaberBurns();updateSaberTrails();collideFighters();resolveMadBallHits();updateArenaLaser(dt);updateBullets();updateRockets();updateSnakes();updatePickups();updateCasings();updateParticles();
+ for(const f of players)updateFighter(f,getCombatTarget(f));updateLightsaberBurns();updateSaberTrails();collideFighters();resolveMadBallHits();updateArenaLaser(dt);updateBullets();updateRockets();updateSnakes();updatePoisonEffects();updatePickups();updateCasings();updateParticles();
  // Count every weapon pickup on the map, whether it is falling or settled.
  // Pause the spawn clock while the map is full; resume when one is collected.
  if(weaponMapCount()<TUNE.maxMapWeapons){crateTimer-=dt;if(crateTimer<=0)spawnWeaponDrop();}
