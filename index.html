@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stick Brawl — Combat Overhaul</title>
+<title>Stick Brawl — Laser Arena</title>
 <style>
 :root{color-scheme:dark;--ink:#edf5ff;--muted:#a9b8d0;--red:#ff596d;--blue:#55caff}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#080e18;color:var(--ink);font:15px/1.4 system-ui,Segoe UI,Arial,sans-serif}
@@ -16,10 +16,10 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 </head>
 <body>
 <div class="shell">
-<header><div><div class="brand">STICK BRAWL</div><div class="tag">Active ragdoll arena · advanced guard/parry · weapon drops · local multiplayer</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
+<header><div><div class="brand">STICK BRAWL</div><div class="tag">Laser arena · active ragdoll combat · movable crate · weapon drops</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
 <div class="stage">
 <canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Two fighters. One arena. A whole lot of loosely controlled limbs. Win five rounds to take the match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong></div></div></div>
+<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Four floating platforms, a movable centre crate and a rotating laser. Use the crate to climb, and keep moving when the beam sweeps your way.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>LASER:</strong> the rotating beam drains 110 HP per second. Push the centre crate, then double-jump and air-dash to the upper platforms.</div></div></div>
 </div>
 <div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump.</div></div>
 </div>
