@@ -255,7 +255,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
   attack:{punch:0,kick:0,katana:0},attackDone:{punch:false,kick:false,katana:false},cool:{punch:0,kick:0,weapon:0},weapon:null,flash:0,respawn:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
-  wallJumpCooldown:0,
+  wallJumpCooldown:0,shotgunRecoilFrames:0,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0}:null};
 }
 
@@ -945,7 +945,12 @@ function updateFighter(f,other){
  if(c.dash&&f.dashCooldown<=0)startDash(f);
  if(f.moveInput&&f.dashTimer<=0){impulseNode(pelvis,f.moveInput*(f.grounded?TUNE.groundedControl:TUNE.airControl),0);impulseNode(f.nodes.chest,f.moveInput*(f.grounded?.035:.018),0)}
  else if(!f.moveInput&&f.dashTimer<=0){const vx=pelvis.x-pelvis.px;pelvis.px=pelvis.x-vx*(f.grounded?.77:.985)}
- const rootSpeed=pelvis.x-pelvis.px;if(Math.abs(rootSpeed)>8.5&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*8.5;
+ if(f.shotgunRecoilFrames>0)f.shotgunRecoilFrames--;
+ const rootSpeed=pelvis.x-pelvis.px;
+ // The normal run-speed cap would erase most of a powerful shotgun launch.
+ // Temporarily lift that cap only for the recoil impulse.
+ const speedLimit=f.shotgunRecoilFrames>0?22:8.5;
+ if(Math.abs(rootSpeed)>speedLimit&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*speedLimit;
  if(!c.jump)f.jumpInputConsumed=false;
  if(c.jump&&!f.jumpInputConsumed){
   const wallSide=fighterWallSide(f);
@@ -1081,13 +1086,14 @@ function useWeapon(f,other){
   for(const spread of [-.19,-.095,0,.095,.19]){
    bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*13,vy:spread*13+rand(-.08,.08),owner:f.id,damage:4,knockback:1.7,snakeDamage:4,life:24,color:'#ffc46b',size:2.8});
   }
-  // Strong recoil makes the shotgun blast visibly launch its shooter backward
-  // and slightly upward, giving it a real movement use as well as damage.
-  impulseNode(root(f),-f.dir*6.6,-.85);
-  impulseNode(f.nodes.chest,-f.dir*2.4,-.32);
-  spawnBurst(hand.x+f.dir*13,hand.y,'#ffd58d',11);
+  // Heavy recoil launches the shooter backward and upward. A short temporary
+  // speed allowance lets the full blast survive the normal movement-speed cap.
+  f.shotgunRecoilFrames=17;
+  impulseNode(root(f),-f.dir*20.5,-3.0);
+  impulseNode(f.nodes.chest,-f.dir*8.0,-.9);
+  spawnBurst(hand.x+f.dir*13,hand.y,'#ffd58d',18);
   casings.push({x:hand.x,y:hand.y,vx:-f.dir*rand(2.3,3.1),vy:rand(-2.5,-1.3),angle:rand(0,6),spin:rand(-.24,.24),life:110});
-  f.cool.weapon=mode==='classic'?78:66;sfx('shot');screenShake=Math.max(screenShake,2.2);return;
+  f.cool.weapon=mode==='classic'?78:66;sfx('shot');screenShake=Math.max(screenShake,4.2);return;
  }
  if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=mode==='classic'?46:34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}
  if(f.weapon==='Snake Launcher'){
