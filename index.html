@@ -40,12 +40,12 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 // ================================================================
 const TUNE={
   gravity:.39,                    // gravity applied to every physical joint
-  jumpVelocity:10.8,              // first jump impulse; higher reaches the raised platforms
-  doubleJumpVelocity:8.4,         // extra upward burst added to current velocity on the second jump
-  dashSpeed:12.2,                 // horizontal dash speed in pixels per fixed step
-  dashDuration:10,                // dash length in fixed 60 Hz frames
-  dashBrakeSpeed:4.5,             // residual speed after dash, to avoid excessive skating
-  dashCooldown:72,                // cooldown in fixed 60 Hz frames
+  jumpVelocity:11.8,              // stronger first jump
+  doubleJumpVelocity:9.2,         // stronger second jump
+  dashSpeed:17.5,                 // fast arena-crossing burst
+  dashDuration:13,                // longer dash window
+  dashBrakeSpeed:8,               // preserve more dash momentum
+  dashCooldown:54,                // 0.9 second cooldown                // cooldown in fixed 60 Hz frames
   firstWeaponSpawnMin:1.8,         // first weapon falls soon after a round starts
   firstWeaponSpawnMax:3.0,
   weaponSpawnMin:4.8,              // subsequent weapon drops arrive every few seconds
@@ -55,7 +55,7 @@ const TUNE={
   guardDuration:28,                // timed guard window in 60 Hz frames
   parryWindow:8,                   // early frames of a guard can perfectly parry
   guardCooldown:84,                // cooldown between guard attempts
-  damping:.925,                    // horizontal velocity retention; lower = heavier damping, higher = more wobble
+  damping:.94,                    // horizontal velocity retention; lower = heavier damping, higher = more wobble
   verticalDamping:.99,              // keeps jumps buoyant without removing horizontal control
   muscleSpring:.135,               // normal pose spring strength
   constraintIterations:5,          // skeleton distance-constraint passes
@@ -64,8 +64,8 @@ const TUNE={
   footPlantSpring:.34,              // spring strength for a planted foot
   footSwingSpring:.18,              // spring strength for a swinging foot
   groundFriction:.10,              // planted feet retain very little sideways drift
-  groundedControl:.39,             // horizontal impulse when grounded
-  airControl:.19,                  // horizontal impulse while airborne
+  groundedControl:.55,             // horizontal impulse when grounded
+  airControl:.28,                  // horizontal impulse while airborne
   knockback:2.15,                  // standard melee impulse scale
   heavyKnockback:3.0,              // kick/katana impulse scale
   hitStopFrames:3,                 // default hit-stop; strong hits may use 4
@@ -75,10 +75,10 @@ const TUNE={
   contactSlop:.55,
   maxContactCorrection:5.5,
   contactSolverPasses:2,
-  knockdownImpactThreshold:3.5,
-  impactMeterDecay:.0065,
-  knockdownFrames:54,
-  getUpFrames:36
+  knockdownImpactThreshold:4.2,
+  impactMeterDecay:.010,
+  knockdownFrames:24,
+  getUpFrames:18
 };
 
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
@@ -90,32 +90,40 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 
 // Enclosed laser arena. World dimensions stay unchanged.
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball';
-const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=36,MADBALL_DIP_RAMP=18;
+const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=34,MADBALL_DIP_RAMP=24;
 // Duel modes have one central shelter; Classic keeps three for the four-way match.
-let MADBALL_DIPS=[310,950,1590];
+let MADBALL_DIPS=[510,950,1390];
 const MADBALL_RADIUS=175,MADBALL_SPIKES=30,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
 let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 const ARENA_CEILING=72,ARENA_FLOOR=512,ARENA_WALL=26;
 const ORIGINAL_PLATFORMS=[
- {x:150,y:368,w:155,h:15},{x:525,y:326,w:185,h:15},
- {x:870,y:362,w:165,h:15},{x:1260,y:305,w:190,h:15},
- {x:1590,y:355,w:150,h:15}
+ {x:130,y:385,w:175,h:16},{x:390,y:320,w:175,h:16},
+ {x:660,y:370,w:160,h:16},{x:855,y:285,w:190,h:16},
+ {x:1090,y:350,w:180,h:16},{x:1360,y:300,w:185,h:16},
+ {x:1610,y:375,w:160,h:16}
 ];
 const ORIGINAL_BOXES=[
- {x:395,y:414,w:48,h:38},{x:1018,y:414,w:58,h:42},
- {x:1504,y:388,w:42,h:46},{x:1685,y:405,w:55,h:38}
+ {x:315,y:455,w:48,h:42},{x:555,y:410,w:58,h:46},
+ {x:820,y:420,w:54,h:48},{x:1080,y:455,w:70,h:52},
+ {x:1400,y:388,w:58,h:50},{x:1680,y:390,w:62,h:48}
 ];
 const LASER_PLATFORMS=[
- {x:500,y:352,w:170,h:15},   // left lower
- {x:690,y:255,w:170,h:15},   // left upper
- {x:860,y:225,w:180,h:15},   // raised central laser-safe perch
- {x:1040,y:255,w:170,h:15},  // right upper
- {x:1230,y:352,w:170,h:15}   // right lower
+ {x:230,y:390,w:190,h:16},
+ {x:470,y:322,w:170,h:16},
+ {x:690,y:270,w:160,h:16},
+ {x:865,y:220,w:170,h:16},
+ {x:1060,y:270,w:160,h:16},
+ {x:1270,y:322,w:170,h:16},
+ {x:1490,y:390,w:190,h:16}
+];
+const LASER_BOXES=[
+ {x:760,y:442,w:66,h:70},
+ {x:1080,y:442,w:74,h:70}
 ];
 let activeMap=MAP_LASER,pendingGameMode='two';
 let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
-let arenaCrate={x:WORLD/2-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
-const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:.72,damagePerSecond:MAX_HEALTH*.5};
+let arenaCrate={x:WORLD/2-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
+const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX_HEALTH*.5};
 function resetMadBallHazard(){
  madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 }
@@ -126,7 +134,7 @@ function setArenaMap(mapId){
  MADBALL_DIPS=mode==='classic'?[310,950,1590]:[950];
  activeMap=nextMap;
  platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:activeMap===MAP_LASER?LASER_PLATFORMS:[]).map(p=>({...p}));
- boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
+ boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:activeMap===MAP_LASER?LASER_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
  // Clear any in-flight ball whenever the arena changes, including when
  // leaving Mad Ball Arena. This prevents a previous map's hazard leaking over.
  if(changed)resetMadBallHazard();
@@ -486,7 +494,7 @@ function collideJoint(j){
   j.contact=true;j.surfaceY=floor;
  }
  for(const p of platforms)resolvePlatformContact(j,p,prevX,prevY);
- const solids=activeMap===MAP_LASER?[arenaCrate]:boxes;
+ const solids=activeMap===MAP_LASER?[arenaCrate,...boxes]:boxes;
  for(const solid of solids)resolveSolidRect(j,solid,prevX,prevY);
  if(j.contact){
   const impact=j.y-prevY;
@@ -523,12 +531,12 @@ function resetRound(){
    makeFighter(spawns[3],'#ffc66d',3,true,'PLAYER 4','balanced')
   ];
  }else{
-  players=[makeFighter(center-130,'#ff586b',0,false,'PLAYER 1'),makeFighter(center+130,'#58caff',1,mode==='one','PLAYER 2',mode==='one'?'conservative':'balanced')];
+  players=[makeFighter(center-130,'#ff586b',0,false,'PLAYER 1'),makeFighter(center+130,'#58caff',1,mode==='one','PLAYER 2',mode==='one'?'aggressive':'balanced')];
  }
- if(activeMap===MAP_ORIGINAL)boxes=ORIGINAL_BOXES.map(b=>({...b,vx:0,vy:0}));
- arenaCrate={x:center-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
+ boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:activeMap===MAP_LASER?LASER_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
+ arenaCrate={x:center-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
- bullets=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=clamp(center-W/2,0,WORLD-W);
+ bullets=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
 }
 function startGame(which,mapId=activeMap){
  initAudio();mode=which;gameMode=which;setArenaMap(mapId);
@@ -694,7 +702,7 @@ function aiProjectileThreat(f){
 }
 function arenaSolidRects(){
  return activeMap===MAP_LASER
-  ?platforms.concat([{x:arenaCrate.x,y:arenaCrate.y,w:arenaCrate.w,h:arenaCrate.h}])
+  ?platforms.concat([arenaCrate],boxes)
   :platforms.concat(boxes);
 }
 function aiObstacleAhead(f,dir){
@@ -1578,7 +1586,7 @@ function collideFighters(){
  }
 }
 function updateOriginalBoxes(){
- if(activeMap!==MAP_ORIGINAL)return;
+ if(activeMap!==MAP_ORIGINAL&&activeMap!==MAP_LASER)return;
  for(const box of boxes){
   const oldBottom=box.y+box.h;
   // Pushes transfer momentum to a free crate. A dash creates a stronger shove.
@@ -1587,10 +1595,10 @@ function updateOriginalBoxes(){
    const bodyTop=f.y-58,bodyBottom=f.y+54;
    if(bodyBottom<box.y+3||bodyTop>box.y+box.h-3)continue;
    const playerLeft=f.x-15,playerRight=f.x+15;
-   if(f.moveInput>0&&playerRight>=box.x-7&&playerLeft<box.x+box.w*.55)box.vx+=f.dashTimer>0?.48:.16;
-   else if(f.moveInput<0&&playerLeft<=box.x+box.w+7&&playerRight>box.x+box.w*.45)box.vx-=f.dashTimer>0?.48:.16;
+   if(f.moveInput>0&&playerRight>=box.x-7&&playerLeft<box.x+box.w*.55)box.vx+=f.dashTimer>0?.78:.24;
+   else if(f.moveInput<0&&playerLeft<=box.x+box.w+7&&playerRight>box.x+box.w*.45)box.vx-=f.dashTimer>0?.78:.24;
   }
-  box.vx=clamp(box.vx,-5.2,5.2);
+  box.vx=clamp(box.vx,-6.4,6.4);
   box.x+=box.vx;box.vy=Math.min(11,(box.vy||0)+TUNE.gravity);box.y+=box.vy;
   let support=groundY(box.x+box.w*.5);
   for(const p of platforms){
@@ -1602,6 +1610,14 @@ function updateOriginalBoxes(){
   if(Math.abs(box.vx)<.035)box.vx=0;
   if(box.x<5){box.x=5;box.vx=0}
   if(box.x+box.w>WORLD-5){box.x=WORLD-5-box.w;box.vx=0}
+ }
+ if(activeMap===MAP_LASER)for(const box of boxes){
+  const ox=Math.min(box.x+box.w,arenaCrate.x+arenaCrate.w)-Math.max(box.x,arenaCrate.x);
+  const oy=Math.min(box.y+box.h,arenaCrate.y+arenaCrate.h)-Math.max(box.y,arenaCrate.y);
+  if(ox>0&&oy>0){
+   if(box.x+box.w*.5<arenaCrate.x+arenaCrate.w*.5){box.x=arenaCrate.x-box.w-.5;box.vx=Math.min(0,box.vx)}
+   else{box.x=arenaCrate.x+arenaCrate.w+.5;box.vx=Math.max(0,box.vx)}
+  }
  }
  for(let i=0;i<boxes.length;i++)for(let k=i+1;k<boxes.length;k++){
   const a=boxes[i],b=boxes[k];
@@ -1629,12 +1645,12 @@ function updateArenaCrate(){
   const verticalOverlap=f.y+58>c.y&&f.y-76<c.y+c.h;
   if(!verticalOverlap)continue;
   if(f.x<c.x&&c.x-f.x<82&&f.moveInput>0){
-   c.vx+=f.dashTimer>0?.42:.17;
+   c.vx+=f.dashTimer>0?.72:.25;
   }else if(f.x>c.x+c.w&&f.x-(c.x+c.w)<82&&f.moveInput<0){
-   c.vx-=f.dashTimer>0?.42:.17;
+   c.vx-=f.dashTimer>0?.72:.25;
   }
  }
- c.vx=clamp(c.vx,-4.4,4.4);
+ c.vx=clamp(c.vx,-6.2,6.2);
  c.x+=c.vx;c.y+=c.vy;c.vy=Math.min(12,c.vy+TUNE.gravity);
  c.vx*=.94;
  if(Math.abs(c.vx)<.025)c.vx=0;
@@ -1665,7 +1681,7 @@ function laserRay(){
  distance=Math.max(0,distance);
  // Solid scenery blocks the beam. In particular, the raised centre perch
  // casts a safe shadow so fighters can shelter above the lowered laser.
- const obstacles=platforms.concat([{x:arenaCrate.x,y:arenaCrate.y,w:arenaCrate.w,h:arenaCrate.h}]);
+ const obstacles=platforms.concat([arenaCrate],boxes);
  for(const obstacle of obstacles)distance=Math.min(distance,rayRectEntry(arenaLaser.x,arenaLaser.y,dx,dy,obstacle,distance));
  return{x1:arenaLaser.x,y1:arenaLaser.y,x2:arenaLaser.x+dx*distance,y2:arenaLaser.y+dy*distance};
 }
