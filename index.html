@@ -255,6 +255,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
   attack:{punch:0,kick:0,katana:0},attackDone:{punch:false,kick:false,katana:false},cool:{punch:0,kick:0,weapon:0},weapon:null,flash:0,respawn:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
+  wallJumpCooldown:0,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0}:null};
 }
 
@@ -600,6 +601,7 @@ function getControls(f,other){
 // rather than independent random button presses every frame.
 // ================================================================
 function aiWeaponQuality(name,range){
+ if(name==='Sawed-Off Shotgun')return range<150?1.62:range<225?1.08:.28;
  if(name==='Katana')return range<125?1.55:range<205?1.02:.48;
  if(name==='Assault Rifle')return range>175?1.48:range>95?1.12:.76;
  if(name==='Pistol')return range>85&&range<380?1.27:.88;
@@ -700,10 +702,10 @@ function aiThink(f,o){
  if(madPlan)return madPlan;
 
  const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir||1;
- const isRanged=f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher';
+ const isRanged=f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='Sawed-Off Shotgun';
  const ranged=isRanged,katana=f.weapon==='Katana';
- const minRange=ranged?(f.weapon==='Assault Rifle'?205:f.weapon==='Snake Launcher'?175:135):(katana?48:48);
- const maxRange=ranged?(f.weapon==='Assault Rifle'?335:f.weapon==='Snake Launcher'?345:255):(katana?91:75);
+ const minRange=ranged?(f.weapon==='Sawed-Off Shotgun'?38:f.weapon==='Assault Rifle'?205:f.weapon==='Snake Launcher'?175:135):(katana?48:48);
+ const maxRange=ranged?(f.weapon==='Sawed-Off Shotgun'?175:f.weapon==='Assault Rifle'?335:f.weapon==='Snake Launcher'?345:255):(katana?91:75);
  const dy=o.y-f.y;
  const enemyAttacking=o.attack.punch>0||o.attack.kick>0||o.attack.katana>0;
  const projectile=aiProjectileThreat(f);
@@ -785,7 +787,7 @@ function aiThink(f,o){
    if(dist>=35&&dist<=89&&f.cool.weapon<=1&&!o.block)use=true;
    else if(dist>=35&&dist<=89&&f.cool.weapon<=1&&o.block&&Math.random()<.035)use=true;
   }else if(ranged){
-   const inRange=dist<(f.weapon==='Assault Rifle'?590:f.weapon==='Snake Launcher'?500:420)&&dist>55;
+   const inRange=dist<(f.weapon==='Sawed-Off Shotgun'?205:f.weapon==='Assault Rifle'?590:f.weapon==='Snake Launcher'?500:420)&&dist>(f.weapon==='Sawed-Off Shotgun'?28:55);
    const sameLevel=Math.abs(dy)<100;
    const facing=toward===f.dir;
    if(inRange&&sameLevel&&facing&&f.cool.weapon<=1)use=true;
@@ -865,6 +867,33 @@ function doJump(f,isDouble=false){
  if(isDouble){sfx('doublejump');spawnBurst(f.x,f.y+8,'#a8eaff',13);for(let i=0;i<15;i++){const a=i*Math.PI*2/15;spawnStreak(f.x+Math.cos(a)*12,f.y+Math.sin(a)*12,'#c5f4ff',Math.sign(Math.cos(a))||1,10,2.6)}}
  else{sfx('jump');spawnBurst(f.x,f.y+48,'#c8eaff',7)}
 }
+function fighterWallSide(f){
+ const left=activeMap===MAP_LASER?ARENA_WALL:5;
+ const right=activeMap===MAP_LASER?WORLD-ARENA_WALL:WORLD-5;
+ const body=['head','neck','chest','pelvis','shoulderL','shoulderR','elbowL','elbowR','handL','handR','hipL','hipR','kneeL','kneeR'];
+ let touchingLeft=false,touchingRight=false;
+ for(const name of body){
+  const j=f.nodes[name];if(!j||Math.abs(j.y-f.y)>76)continue;
+  if(j.x-j.r<=left+2)touchingLeft=true;
+  if(j.x+j.r>=right-2)touchingRight=true;
+ }
+ if(touchingLeft&&!touchingRight)return -1;
+ if(touchingRight&&!touchingLeft)return 1;
+ return 0;
+}
+function doWallJump(f,side){
+ // A repeated jump input while pressing into a wall launches upward and
+ // slightly away from it. The next press can wall-jump again after contact.
+ for(const name of NODE_NAMES){const j=f.nodes[name];j.py=j.y+10.8}
+ impulseNode(f.nodes.pelvis,-side*1.25,-.25);
+ impulseNode(f.nodes.chest,-side*.55,-.12);
+ f.grounded=false;f.jumpCount=2;f.wallJumpCooldown=7;
+ f.nodes.footL.contact=false;f.nodes.footR.contact=false;
+ f.footPlant.L.active=false;f.footPlant.R.active=false;
+ f.squash=.34;f.doubleJumpFlash=9;
+ const wallX=side<0?(activeMap===MAP_LASER?ARENA_WALL:5):(activeMap===MAP_LASER?WORLD-ARENA_WALL:WORLD-5);
+ spawnBurst(wallX,f.y-25,'#a8eaff',8);sfx('doublejump');
+}
 function startGuard(f){
  if(!f.alive||f.guardCooldown>0)return false;
  f.guardTimer=TUNE.guardDuration;f.parryTimer=TUNE.parryWindow;f.guardCooldown=TUNE.guardCooldown;f.block=true;
@@ -902,6 +931,7 @@ function updateFighter(f,other){
  f.block=f.guardTimer>0;
  if(f.grounded)f.airDashUsed=false;
  f.cool.punch=Math.max(0,f.cool.punch-1);f.cool.kick=Math.max(0,f.cool.kick-1);f.cool.weapon=Math.max(0,f.cool.weapon-1);
+ if(f.wallJumpCooldown>0)f.wallJumpCooldown--;
  f.attack.punch=Math.max(0,f.attack.punch-1);f.attack.kick=Math.max(0,f.attack.kick-1);f.attack.katana=Math.max(0,f.attack.katana-1);
  f.moveInput=(c.right?1:0)-(c.left?1:0);
  if(f.ai){
@@ -918,7 +948,10 @@ function updateFighter(f,other){
  const rootSpeed=pelvis.x-pelvis.px;if(Math.abs(rootSpeed)>8.5&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*8.5;
  if(!c.jump)f.jumpInputConsumed=false;
  if(c.jump&&!f.jumpInputConsumed){
-  if(f.grounded&&f.jumpCount===0){doJump(f,false);f.jumpInputConsumed=true}
+  const wallSide=fighterWallSide(f);
+  if(!f.grounded&&wallSide!==0&&f.moveInput===wallSide&&f.wallJumpCooldown<=0){
+   doWallJump(f,wallSide);f.jumpInputConsumed=true;
+  }else if(f.grounded&&f.jumpCount===0){doJump(f,false);f.jumpInputConsumed=true}
   else if(!f.grounded&&f.jumpCount===1){doJump(f,true);f.jumpInputConsumed=true}
  }
  updateDash(f);
@@ -1041,6 +1074,20 @@ function killFighter(f,launch=true,dir=1){
 // Weapons are independent tumbling objects when dropped; falling drops can be caught in mid-air.
 // ================================================================
 function useWeapon(f,other){
+ if(f.weapon==='Sawed-Off Shotgun'){
+  const hand=f.nodes[f.dir>0?'handR':'handL'];
+  // Five pellets in a short, widening fan. Each pellet can contribute damage,
+  // but the damage and knockback stay moderate when several connect together.
+  for(const spread of [-.19,-.095,0,.095,.19]){
+   bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*13,vy:spread*13+rand(-.08,.08),owner:f.id,damage:4,knockback:1.7,snakeDamage:4,life:24,color:'#ffc46b',size:2.8});
+  }
+  // The blast pushes the shooter backward and gives a small upward kick.
+  impulseNode(root(f),-f.dir*3.15,-.35);
+  impulseNode(f.nodes.chest,-f.dir*1.25,-.16);
+  spawnBurst(hand.x+f.dir*13,hand.y,'#ffd58d',11);
+  casings.push({x:hand.x,y:hand.y,vx:-f.dir*rand(2.3,3.1),vy:rand(-2.5,-1.3),angle:rand(0,6),spin:rand(-.24,.24),life:110});
+  f.cool.weapon=mode==='classic'?78:66;sfx('shot');screenShake=Math.max(screenShake,2.2);return;
+ }
  if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=mode==='classic'?46:34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}
  if(f.weapon==='Snake Launcher'){
   const hand=f.nodes[f.dir>0?'handR':'handL'];
@@ -1071,7 +1118,7 @@ function dropWeapon(f,vx=0,vy=-1.8){
 let weaponSpawnBag=[];
 function nextSpawnWeapon(){
  if(!weaponSpawnBag.length){
-  weaponSpawnBag=['Pistol','Assault Rifle','Katana','Snake Launcher'];
+  weaponSpawnBag=['Pistol','Assault Rifle','Katana','Snake Launcher','Sawed-Off Shotgun'];
   for(let i=weaponSpawnBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[weaponSpawnBag[i],weaponSpawnBag[j]]=[weaponSpawnBag[j],weaponSpawnBag[i]]}
  }
  return weaponSpawnBag.pop();
@@ -1230,13 +1277,13 @@ function updateBullets(){
   }
   let didHit=false;
   if(snakeHit&&snakeT<blockerT&&snakeT<=targetT){
-   snakeHit.health-=b.damage>=10?13:7;
+   snakeHit.health-=b.snakeDamage??(b.damage>=10?13:7);
    spawnBurst(snakeHit.x,snakeHit.y,'#79ed83',5);didHit=true;
    if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)snakes.splice(idx,1)}
   }else if(target&&targetT<blockerT){
    const source=players[b.owner];
    const hitX=x1+(x2-x1)*targetT,hitY=y1+(y2-y1)*targetT;
-   const result=applyHit(target,source,b.damage,b.damage>10?2.2:1.35,false,'bullet');
+   const result=applyHit(target,source,b.damage,b.knockback??(b.damage>10?2.2:1.35),false,'bullet');
    if(result==='parry'){
     b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x=hitX+Math.sign(b.vx)*13;b.y=hitY;
     b.color='#9ef6ff';b.life=Math.min(b.life,48);spawnBurst(hitX,hitY,'#9ef6ff',7);
@@ -1791,7 +1838,12 @@ function drawFighter(f){
  ctx.beginPath();ctx.arc(headX,headY,headR,0,Math.PI*2);ctx.fill();
 
  if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);ctx.shadowBlur=12;
-  if(f.weapon==='Snake Launcher'){ctx.fillStyle='#123d25';ctx.strokeStyle='#70ff86';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(-5,-6,27,12,4);ctx.fill();ctx.stroke();ctx.fillStyle='#4de66d';ctx.fillRect(14,-3,13,6);ctx.beginPath();ctx.arc(-4,0,4,0,Math.PI*2);ctx.stroke()}
+  if(f.weapon==='Sawed-Off Shotgun'){
+   ctx.fillStyle='#70472f';ctx.fillRect(-7,1,10,6);
+   ctx.fillStyle='#394758';ctx.fillRect(0,-5,24,9);
+   ctx.fillStyle='#e1ba77';ctx.fillRect(17,-6,12,3);ctx.fillRect(17,-1,12,3);
+   ctx.strokeStyle='#172333';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(28,-6);ctx.lineTo(28,2);ctx.stroke();
+  }else if(f.weapon==='Snake Launcher'){ctx.fillStyle='#123d25';ctx.strokeStyle='#70ff86';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(-5,-6,27,12,4);ctx.fill();ctx.stroke();ctx.fillStyle='#4de66d';ctx.fillRect(14,-3,13,6);ctx.beginPath();ctx.arc(-4,0,4,0,Math.PI*2);ctx.stroke()}
   else{ctx.strokeStyle=f.weapon==='Katana'?'#eaf8ff':f.weapon==='Assault Rifle'?'#ffcf75':'#ffe2a0';ctx.lineWidth=f.weapon==='Katana'?4:5;ctx.beginPath();if(f.weapon==='Katana'){ctx.moveTo(0,0);ctx.lineTo(31,-12)}else{ctx.moveTo(0,0);ctx.lineTo(17,1)}ctx.stroke()}
   ctx.restore()}
  if(f.block){ctx.globalAlpha=.32;ctx.strokeStyle=f.parryTimer>0?'#9ef6ff':'#dff5ff';ctx.lineWidth=f.parryTimer>0?3:2;ctx.beginPath();ctx.arc(f.x,f.y-24,34,-1.15,1.15);ctx.stroke()}
@@ -1799,11 +1851,16 @@ function drawFighter(f){
 }
 function drawWeaponShape(q){
  ctx.save();ctx.translate(q.x-cameraX,q.y);ctx.rotate(q.angle||0);
- const color=q.weapon==='Katana'?'#eaf8ff':q.weapon==='Assault Rifle'?'#ffcf75':q.weapon==='Snake Launcher'?'#70ff86':'#a8eaff';
+ const color=q.weapon==='Sawed-Off Shotgun'?'#ffc46b':q.weapon==='Katana'?'#eaf8ff':q.weapon==='Assault Rifle'?'#ffcf75':q.weapon==='Snake Launcher'?'#70ff86':'#a8eaff';
  ctx.shadowColor=color;ctx.shadowBlur=12;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3.5;ctx.lineCap='round';
  if(q.weapon==='Katana'){
   ctx.beginPath();ctx.moveTo(-11,1);ctx.lineTo(20,-4);ctx.stroke();
   ctx.strokeStyle='#b88958';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-11,-5);ctx.lineTo(-8,7);ctx.stroke();
+ }else if(q.weapon==='Sawed-Off Shotgun'){
+  ctx.fillStyle='#70472f';ctx.fillRect(-15,-2,9,7);
+  ctx.fillStyle='#394758';ctx.fillRect(-7,-6,25,10);
+  ctx.fillStyle='#e1ba77';ctx.fillRect(13,-7,12,3);ctx.fillRect(13,-1,12,3);
+  ctx.strokeStyle='#172333';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(25,-7);ctx.lineTo(25,2);ctx.stroke();
  }else if(q.weapon==='Assault Rifle'){
   ctx.fillRect(-17,-3,35,6);ctx.fillRect(-9,2,5,9);ctx.fillRect(8,-6,7,3);ctx.fillRect(14,-1,8,3);
  }else if(q.weapon==='Snake Launcher'){
