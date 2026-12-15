@@ -95,6 +95,7 @@ const TUNE={
   weaponSpawnMax:6.8,
   maxMapWeapons:4,                 // total weapon pickups allowed on the map, falling or grounded
   weaponPickupRadius:29,
+  weaponPickupCooldown:180,        // 3 seconds at the fixed 60 Hz simulation rate
   rpgSpeed:10.8,
   rpgGravity:.035,
   rpgBlastRadius:132,
@@ -428,7 +429,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  const y=groundY(x)-57,nodes={},dir=id===0?1:-1;
  for(const name of NODE_NAMES){const [ox,oy]=REST[name];nodes[name]=makeNode(x+ox*dir,y+oy,name)}
  return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
-  attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,burn:null,flash:0,respawn:0,jumpBuffer:0,runDustTimer:0,
+  attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,pickupCooldown:0,burn:null,flash:0,respawn:0,jumpBuffer:0,runDustTimer:0,
   impactMeter:0,stunTimer:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   wallJumpCooldown:0,shotgunRecoilFrames:0,
@@ -795,6 +796,7 @@ function aiPickupLandingY(q){
  return surface-7;
 }
 function aiChoosePickup(f,o,range){
+ if(f.pickupCooldown>0)return null;
  let best=null,bestScore=0;
  for(const q of pickups){
   if(q.life<=0)continue;
@@ -1235,7 +1237,7 @@ function updateFighter(f,other){
  if(c.block&&f.guardCooldown<=0)startGuard(f);
  f.block=f.guardTimer>0;
  if(f.grounded)f.airDashUsed=false;
- f.cool.punch=Math.max(0,f.cool.punch-1);f.cool.kick=Math.max(0,f.cool.kick-1);f.cool.weapon=Math.max(0,f.cool.weapon-1);
+ f.cool.punch=Math.max(0,f.cool.punch-1);f.cool.kick=Math.max(0,f.cool.kick-1);f.cool.weapon=Math.max(0,f.cool.weapon-1);f.pickupCooldown=Math.max(0,f.pickupCooldown-1);
  if(f.wallJumpCooldown>0)f.wallJumpCooldown--;
  f.attack.punch=Math.max(0,f.attack.punch-1);f.attack.kick=Math.max(0,f.attack.kick-1);f.attack.katana=Math.max(0,f.attack.katana-1);f.attack.lightsaber=Math.max(0,f.attack.lightsaber-1);
  f.moveInput=(c.right?1:0)-(c.left?1:0);
@@ -1571,9 +1573,10 @@ function spawnWeaponDrop(){
  return true;
 }
 function pickupWeapon(f,q,index){
+ if(f.pickupCooldown>0)return;
  const picked=q.weapon;
  if(f.weapon)dropWeapon(f,f.dir*.8,-1.4);
- f.weapon=picked;f.weaponAmmo=picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):0;
+ f.weapon=picked;f.pickupCooldown=TUNE.weaponPickupCooldown;f.weaponAmmo=picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):0;
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ff334d':'#9ceeff',picked==='Lightsaber'?18:13);
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ffe1e5':'#fff0ba',5);
  callout=picked.toUpperCase()+'!';calloutTimer=.7;calloutAge=0;
@@ -1646,7 +1649,7 @@ function updatePickups(){
   q.life--;
   if(q.grace<=0){
    for(const f of players){
-    if(!f.alive)continue;
+    if(!f.alive||f.pickupCooldown>0)continue;
     if(q.ownerLock===f.id&&q.ownerLockTimer>0)continue;
     if(fighterTouchesWeapon(f,q)){pickupWeapon(f,q,i);break}
    }
