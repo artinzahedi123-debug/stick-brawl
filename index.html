@@ -445,7 +445,7 @@ function showMenu(title,text,final=false){
 document.getElementById('oneBtn').addEventListener('click',()=>showMapMenu('one'));
 document.getElementById('twoBtn').addEventListener('click',()=>showMapMenu('two'));
 document.getElementById('classicBtn').addEventListener('click',()=>startClassic());
-document.getElementById('classicBtn').addEventListener('click',()=>startClassic());
+
 document.getElementById('resetBtn').addEventListener('click',()=>{mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','Choose a mode: 1 Player, 2 Players or Classic.')});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(!keys.has(k))pressed.add(k);keys.add(k);if(!codes.has(e.code))pressedCodes.add(e.code);codes.add(e.code);if(k==='m'&&!e.repeat)toggleSound()});
 addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());codes.delete(e.code)});
