@@ -243,9 +243,12 @@ function impulseNode(n,ix,iy){n.px-=ix;n.py-=iy}
 function impulseMany(f,names,ix,iy){for(const name of names)impulseNode(f.nodes[name],ix,iy)}
 function worldTarget(f,localX,localY){return{x:f.x+localX*f.dir,y:f.y+localY}}
 function madBallInsideDip(f){
+ // Begin tucking as soon as the body starts descending into a dip, not only
+ // after the pelvis reaches the bottom. This prevents the outside arm from
+ // being dragged through the dirt lip during entry and exit.
  return activeMap===MAP_MADBALL&&MADBALL_DIPS.some(center=>
-  Math.abs(f.x-center)<=MADBALL_DIP_HALF-2&&
-  f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-100
+  Math.abs(f.x-center)<=MADBALL_DIP_HALF+MADBALL_DIP_RAMP+34&&
+  f.y>MADBALL_FLOOR-57+6
  );
 }
 function poseTargets(f){
@@ -308,8 +311,8 @@ function poseTargets(f){
   // Compact arms stay inside the flat-bottom footprint; legs settle into
   // a relaxed crouch instead of running a gait cycle against the pit walls.
   p.chest[0]=0;p.neck[0]=0;p.head[0]=0;
-  p.shoulderL=[-12,-30];p.elbowL=[-24,-14];p.handL=[-25,2];
-  p.shoulderR=[12,-30];p.elbowR=[24,-14];p.handR=[25,2];
+  p.shoulderL=[-12,-30];p.elbowL=[-16,-48];p.handL=[-17,-31];
+  p.shoulderR=[12,-30];p.elbowR=[16,-48];p.handR=[17,-31];
   p.hipL=[-9,3];p.kneeL=[-11,28];p.footL=[-13,53];
   p.hipR=[9,3];p.kneeR=[11,28];p.footR=[13,53];
  }
