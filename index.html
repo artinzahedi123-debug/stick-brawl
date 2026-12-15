@@ -940,39 +940,27 @@ function aiCoverPoint(f,o){
  return bestDistance<230?best:null;
 }
 function spikeyAIPlan(f,o){
- if(activeMap!==MAP_SPIKEY||!f.aiBrain||!spikeyPlatforms.length)return null;
- const state=spikeyArena,p=spikeyPlatforms[state.activeIndex],b=f.aiBrain;
- if(!p||state.phase==='rise')return null;
- const dangerPhase=state.phase==='warning'||state.phase==='drop'||state.phase==='hold';
- if(!dangerPhase)return null;
- const left=p.x-28,right=p.x+p.w+28;
- const belowPlatform=f.y>p.y+18;
- const inDangerLane=f.x>left&&f.x<right&&belowPlatform;
+ if(activeMap!==MAP_SPIKEY||!f.aiBrain||spikeyPlatforms.length!==4)return null;
+ const state=spikeyArena,b=f.aiBrain;if(state.phase==='interval')return null;
+ const pair=spikeyActivePair(),left=pair[0].x-30,right=pair[1].x+pair[1].w+30,top=Math.min(pair[0].y,pair[1].y);
+ const inDangerLane=f.x>left&&f.x<right&&f.y>top+18;
  if(inDangerLane){
-  const leftExit=p.x-54,rightExit=p.x+p.w+54;
-  let dir=(f.x-leftExit)<(rightExit-f.x)?-1:1;
-  if(o&&o.alive&&Math.abs(o.x-f.x)<155){
-   if(dir<0&&o.x<p.x+28)dir=1;
-   else if(dir>0&&o.x>p.x+p.w-28)dir=-1;
-  }
-  const exitX=dir<0?leftExit:rightExit,remaining=Math.abs(exitX-f.x);
-  const dash=remaining>76&&f.dashCooldown<=0&&f.grounded;
-  return{left:dir<0,right:dir>0,jump:false,dash,block:false,punch:false,kick:false,use:false};
+  const leftExit=pair[0].x-62,rightExit=pair[1].x+pair[1].w+62;
+  const leftDistance=Math.abs(f.x-leftExit),rightDistance=Math.abs(rightExit-f.x);
+  let dir=leftDistance<rightDistance?-1:1;
+  if(o&&o.alive&&Math.abs(o.x-f.x)<160){if(dir<0&&o.x<left+35)dir=1;else if(dir>0&&o.x>right-35)dir=-1}
+  const remaining=dir<0?leftDistance:rightDistance,dash=remaining>60&&f.dashCooldown<=0&&f.grounded;
+  const jump=f.grounded&&remaining>45&&state.phase==='warning'&&b.jumpLock<=0;
+  if(jump)b.jumpLock=18;
+  return{left:dir<0,right:dir>0,jump,dash,block:false,punch:false,kick:false,use:false};
  }
  const aggressive=b.personality==='aggressive'||b.personality==='chaotic';
- const opponentInLane=o&&o.alive&&o.x>p.x-12&&o.x<p.x+p.w+12&&o.y>p.y-35;
- const aiOutside=f.x<left||f.x>right;
+ const opponentInLane=o&&o.alive&&o.x>left&&o.x<right&&o.y>top-30,aiOutside=f.x<left||f.x>right;
  if(aggressive&&opponentInLane&&aiOutside){
-  const toward=Math.sign(o.x-f.x)||f.dir;
-  const distance=Math.abs(o.x-f.x);
-  f.dir=toward;
-  if(distance<122&&Math.abs(o.y-f.y)<105&&f.cool.kick<=0&&b.attackPause<=0){
-   b.attackPause=18;
-   return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false};
-  }
-  const stagingX=f.x<p.x?p.x-48:p.x+p.w+48;
-  const dx=stagingX-f.x,moveDir=Math.abs(dx)>18?Math.sign(dx):0;
-  return{left:moveDir<0,right:moveDir>0,jump:false,dash:Math.abs(dx)>110&&f.dashCooldown<=0&&f.grounded,block:false,punch:false,kick:false,use:false};
+  const toward=Math.sign(o.x-f.x)||f.dir,distance=Math.abs(o.x-f.x);f.dir=toward;
+  if(distance<128&&Math.abs(o.y-f.y)<112&&f.cool.kick<=0&&b.attackPause<=0){b.attackPause=18;return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false}}
+  const stagingX=f.x<left?left-46:right+46,dx=stagingX-f.x,moveDir=Math.abs(dx)>14?Math.sign(dx):0;
+  return{left:moveDir<0,right:moveDir>0,jump:false,dash:Math.abs(dx)>95&&f.dashCooldown<=0&&f.grounded,block:false,punch:false,kick:false,use:false};
  }
  return null;
 }
