@@ -1689,27 +1689,30 @@ function updateRockets(){
   if(rocket.life<=0||rocket.x<0||rocket.x>WORLD||rocket.y>H+70||rocket.y< -40){spawnBurst(rocket.x,rocket.y,'#929ca8',4);rockets.splice(i,1);}
  }
 }
+function startSnakePoison(target,ownerId){
+ if(!target||!target.alive)return;
+ // Poison remains visible for five seconds after a snake detaches.
+ // It deals one 5 HP tick three seconds into that window.
+ poisonEffects.push({targetId:target.id,ownerId,life:300,timer:180,didDamage:false,fxTimer:0});
+ spawnBurst(target.nodes.chest.x,target.nodes.chest.y,'#8bff63',7);
+}
 function removeSnakeAt(index,leavePoison=true){
  const snake=snakes[index];if(!snake)return;
  if(leavePoison&&snake.latchedTo!==null&&snake.latchedTo!==undefined){
-  const target=players[snake.latchedTo];
-  if(target&&target.alive){
-   poisonEffects.push({targetId:target.id,ownerId:snake.owner,timer:180,ticksLeft:3,fxTimer:0});
-   spawnBurst(target.nodes.chest.x,target.nodes.chest.y,'#8bff63',7);
-  }
+  startSnakePoison(players[snake.latchedTo],snake.owner);
  }
  snakes.splice(index,1);
 }
 function spawnSnake(owner,target,x,y,angleOffset=0){
  const aimY=(target&&target.nodes.chest?target.nodes.chest.y:target.y-24);const dx=(target?target.x:x+owner.dir*100)-x,dy=aimY-y;const d=Math.hypot(dx,dy)||1;
- const speed=3.15;snakes.push({owner:owner.id,targetId:target.id,x,y,vx:dx/d*speed,vy:dy/d*speed+angleOffset,life:540,health:22,biteCooldown:24,phase:rand(0,Math.PI*2),trail:[],latchedTo:null,latchOffsetX:0,latchOffsetY:0,incomingDir:owner.dir});
+ const speed=3.15;snakes.push({owner:owner.id,targetId:target.id,x,y,vx:dx/d*speed,vy:dy/d*speed+angleOffset,life:540,health:22,biteCooldown:24,phase:rand(0,Math.PI*2),trail:[],latchedTo:null,latchTimer:0,latchOffsetX:0,latchOffsetY:0,incomingDir:owner.dir});
 }
 function snakeBite(s,target,incoming){
  const guarded=target.block&&target.dir===-incoming;
- if(guarded){spawnBurst(s.x,s.y,'#a7f1ff',5);s.biteCooldown=26;sfx('block');return false}
- target.health=Math.max(0,target.health-(mode==='classic'?3.4:4));
+ if(guarded){spawnBurst(s.x,s.y,'#a7f1ff',5);s.biteCooldown=180;sfx('block');return false}
+ target.health=Math.max(0,target.health-2);
  target.flash=6;spawnBurst(s.x,s.y,'#7eea83',6);spawnActionSparks(s.x,s.y,'#a7ff79',4);
- s.biteCooldown=36;sfx('snakeHit');
+ s.biteCooldown=180;sfx('snakeHit');
  if(target.health<=0)killFighter(target,true,-incoming);
  return true;
 }
@@ -1724,7 +1727,9 @@ function updateSnakes(){
   if(s.latchedTo!==null&&s.latchedTo!==undefined){
    const latchedTarget=players[s.latchedTo];
    if(!latchedTarget||!latchedTarget.alive){removeSnakeAt(i,false);continue}
-   s.life--;s.phase+=.17;
+   s.latchTimer--;
+   if(s.latchTimer<=0){removeSnakeAt(i,true);continue}
+   s.phase+=.17;
    const anchor=latchedTarget.nodes.chest;
    s.x=anchor.x+s.latchOffsetX;s.y=anchor.y+s.latchOffsetY;s.vx=anchor.x-anchor.px;s.vy=anchor.y-anchor.py;
    s.trail.unshift({x:s.x,y:s.y});if(s.trail.length>9)s.trail.pop();
@@ -1732,10 +1737,10 @@ function updateSnakes(){
    if(s.biteCooldown<=0){
     const incoming=s.incomingDir||1;
     if(!snakeBite(s,latchedTarget,incoming)){
-     s.latchedTo=null;s.vx=-incoming*3.25;s.vy=rand(-1.8,1.8);s.latchOffsetX=0;s.latchOffsetY=0;
+     startSnakePoison(latchedTarget,s.owner);
+     s.latchedTo=null;s.latchTimer=0;s.vx=-incoming*3.25;s.vy=rand(-1.8,1.8);s.latchOffsetX=0;s.latchOffsetY=0;
     }
    }
-   if(s.life<=0)removeSnakeAt(i,true);
    continue;
   }
   const owner=players[s.owner];
@@ -1759,30 +1764,30 @@ function updateSnakes(){
   s.trail.unshift({x:s.x,y:s.y});if(s.trail.length>9)s.trail.pop();
   if(d<22&&s.biteCooldown<=0){
    const incoming=Math.sign(s.vx)||Math.sign(dx)||1;
-   s.latchedTo=target.id;s.incomingDir=incoming;
+   s.latchedTo=target.id;s.incomingDir=incoming;s.latchTimer=600;s.biteCooldown=180;
    s.latchOffsetX=clamp(s.x-target.nodes.chest.x,-13,13);
    s.latchOffsetY=clamp(s.y-target.nodes.chest.y,-13,13);
-   if(!snakeBite(s,target,incoming)){
-    s.latchedTo=null;s.vx=-incoming*3.25;s.vy=rand(-1.8,1.8);s.latchOffsetX=0;s.latchOffsetY=0;
-   }else{s.vx=0;s.vy=0}
+   s.vx=0;s.vy=0;
+   continue;
   }
-  if(s.life<=0)removeSnakeAt(i,true);
+  if(s.life<=0)removeSnakeAt(i,false);
  }
 }
 function updatePoisonEffects(){
  for(let i=poisonEffects.length-1;i>=0;i--){
   const poison=poisonEffects[i],target=players[poison.targetId];
   if(!target||!target.alive){poisonEffects.splice(i,1);continue}
-  poison.timer--;poison.fxTimer--;
+  poison.life--;poison.timer--;poison.fxTimer--;
   const chest=target.nodes.chest;
   if(poison.fxTimer<=0){spawnActionSparks(chest.x+rand(-8,8),chest.y+rand(-8,8),'#8bff63',3);poison.fxTimer=12}
-  if(poison.timer>0)continue;
-  target.health=Math.max(0,target.health-5);target.flash=Math.max(target.flash,7);
-  spawnBurst(chest.x,chest.y,'#8bff63',9);spawnActionSparks(chest.x,chest.y,'#c6ff83',7);
-  const source=players[poison.ownerId];
-  poison.ticksLeft--;
-  if(target.health<=0){killFighter(target,true,Math.sign(target.x-(source?source.x:target.x-1))||1);poisonEffects.splice(i,1);continue}
-  if(poison.ticksLeft<=0)poisonEffects.splice(i,1);else poison.timer=180;
+  if(poison.timer<=0&&!poison.didDamage){
+   target.health=Math.max(0,target.health-5);target.flash=Math.max(target.flash,7);
+   spawnBurst(chest.x,chest.y,'#8bff63',9);spawnActionSparks(chest.x,chest.y,'#c6ff83',7);
+   const source=players[poison.ownerId];
+   poison.didDamage=true;
+   if(target.health<=0){killFighter(target,true,Math.sign(target.x-(source?source.x:target.x-1))||1);poisonEffects.splice(i,1);continue}
+  }
+  if(poison.life<=0)poisonEffects.splice(i,1);
  }
 }
 function updateCasings(){for(let i=casings.length-1;i>=0;i--){const c=casings[i];c.vy+=.22;c.x+=c.vx;c.y+=c.vy;c.angle+=c.spin;const floor=groundY(c.x)-2;if(c.y>floor){c.y=floor;c.vy*=-.32;c.vx*=.72;c.spin*=.5}c.life--;if(c.life<=0)casings.splice(i,1)}}
