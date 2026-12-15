@@ -81,7 +81,7 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 
 // Enclosed laser arena. World dimensions stay unchanged.
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball';
-const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=23,MADBALL_DIP_RAMP=9;
+const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=36,MADBALL_DIP_RAMP=18;
 const MADBALL_DIPS=[310,950,1590];
 const MADBALL_RADIUS=175,MADBALL_SPIKES=30,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
 let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
@@ -124,11 +124,12 @@ function randomArenaMap(excluding=null){
 function madBallGroundY(x){
  let y=MADBALL_FLOOR;
  for(const center of MADBALL_DIPS){
-  const d=x-center,ad=Math.abs(d);
+  const ad=Math.abs(x-center);
   if(ad<=MADBALL_DIP_HALF)return MADBALL_FLOOR+MADBALL_DIP_DEPTH;
   if(ad<MADBALL_DIP_HALF+MADBALL_DIP_RAMP){
-   const t=(MADBALL_DIP_HALF+MADBALL_DIP_RAMP-ad)/MADBALL_DIP_RAMP;
-   y=Math.max(y,MADBALL_FLOOR+MADBALL_DIP_DEPTH*t);
+   const t=clamp((MADBALL_DIP_HALF+MADBALL_DIP_RAMP-ad)/MADBALL_DIP_RAMP,0,1);
+   const smooth=t*t*(3-2*t);
+   y=Math.max(y,MADBALL_FLOOR+MADBALL_DIP_DEPTH*smooth);
   }
  }
  return y;
@@ -241,9 +242,16 @@ function nodeVelocity(n){return{x:n.x-n.px,y:n.y-n.py}}
 function impulseNode(n,ix,iy){n.px-=ix;n.py-=iy}
 function impulseMany(f,names,ix,iy){for(const name of names)impulseNode(f.nodes[name],ix,iy)}
 function worldTarget(f,localX,localY){return{x:f.x+localX*f.dir,y:f.y+localY}}
+function madBallInsideDip(f){
+ return activeMap===MAP_MADBALL&&MADBALL_DIPS.some(center=>
+  Math.abs(f.x-center)<=MADBALL_DIP_HALF-2&&
+  f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-100
+ );
+}
 function poseTargets(f){
  const speed=nodeVelocity(root(f)).x*f.dir;
- const run=f.grounded&&Math.abs(f.moveInput)>.05&&f.dashTimer<=0;
+ const insideMadBallDip=madBallInsideDip(f);
+ const run=f.grounded&&!insideMadBallDip&&Math.abs(f.moveInput)>.05&&f.dashTimer<=0;
  if(run)f.gaitPhase+=.155+Math.min(.09,Math.abs(speed)*.008);
  const phase=f.gaitPhase,lean=clamp(nodeVelocity(root(f)).x*1.5*f.dir,-10,10);
  const p={};for(const name of NODE_NAMES)p[name]=REST[name].slice();
@@ -264,7 +272,7 @@ function poseTargets(f){
    plant.x+=sx-plant.supportX;plant.y+=sy-plant.supportY;
    plant.supportX=sx;plant.supportY=sy;
   }
-  if(!f.grounded||f.muscleShock>.42)plant.active=false;
+  if(insideMadBallDip||!f.grounded||f.muscleShock>.42)plant.active=false;
   else if(swing)plant.active=false;
   else if(foot.contact){
    if(!plant.active){plant.active=true;plant.x=foot.x;plant.y=foot.surfaceY-foot.r;plant.support=foot.support||null;
@@ -296,6 +304,15 @@ function poseTargets(f){
  // Dash posture: chest and head pitch into the burst, legs trail and arms counterbalance.
  if(f.dashTimer>0){p.chest[0]+=9;p.chest[1]+=2;p.neck[0]+=12;p.head[0]+=16;p.shoulderL=[-20,-30];p.handL=[-35,-16];p.shoulderR=[-16,-27];p.handR=[-33,-10];p.kneeL[0]-=5;p.kneeR[0]-=5;p.footL[0]-=8;p.footR[0]-=8}
  if(f.doubleJumpFlash>0){p.chest[0]+=Math.sin(f.doubleJumpFlash*.7)*5;p.handL[0]-=9;p.handR[0]+=9;p.kneeL[1]-=5;p.kneeR[1]-=5}
+ if(insideMadBallDip){
+  // Compact arms stay inside the flat-bottom footprint; legs settle into
+  // a relaxed crouch instead of running a gait cycle against the pit walls.
+  p.chest[0]=0;p.neck[0]=0;p.head[0]=0;
+  p.shoulderL=[-12,-30];p.elbowL=[-24,-14];p.handL=[-25,2];
+  p.shoulderR=[12,-30];p.elbowR=[24,-14];p.handR=[25,2];
+  p.hipL=[-9,3];p.kneeL=[-11,28];p.footL=[-13,53];
+  p.hipR=[9,3];p.kneeR=[11,28];p.footR=[13,53];
+ }
  return p;
 }
 function muscleStrength(f){return f.alive?clamp(1-f.muscleShock,.08,1):0}
@@ -308,7 +325,7 @@ function integrateSkeleton(f){
    if(name==='footL'||name==='footR'){
     const side=name.endsWith('L')?'L':'R',plant=f.footPlant[side];
     if(plant.active)k=Math.max(k,TUNE.footPlantSpring*strength);
-    else if(f.grounded&&Math.abs(f.moveInput)>.05)k=Math.max(k,TUNE.footSwingSpring*strength);
+    else if(f.grounded&&Math.abs(f.moveInput)>.05&&!madBallInsideDip(f))k=Math.max(k,TUNE.footSwingSpring*strength);
    }
    j.x+=(target.x-j.x)*k;j.y+=(target.y-j.y)*k;
   }
