@@ -2288,7 +2288,7 @@ function update(dt){
  if(mode==='menu'||mode==='finished')return;
  advanceMadBall(dt);updateSpikeyArena(dt);
  updateOriginalBoxes();updateArenaCrate();carryFightersWithMovingSupports();resolveSpikeyCrushes();
- for(const f of players)updateFighter(f,getCombatTarget(f));updateLightsaberBurns();updateSaberTrails();collideFighters();resolveMadBallHits();updateArenaLaser(dt);updateBullets();updateRockets();updateSnakes();updatePoisonEffects();updatePickups();updateCasings();updateParticles();
+ for(const f of players)updateFighter(f,getCombatTarget(f));updateLightsaberBurns();updateSaberTrails();collideFighters();resolveSpikeyCrushes();resolveMadBallHits();updateArenaLaser(dt);updateBullets();updateRockets();updateSnakes();updatePoisonEffects();updatePickups();updateCasings();updateParticles();
  // Count every weapon pickup on the map, whether it is falling or settled.
  // Pause the spawn clock while the map is full; resume when one is collected.
  if(weaponMapCount()<TUNE.maxMapWeapons){crateTimer-=dt;if(crateTimer<=0)spawnWeaponDrop();}
