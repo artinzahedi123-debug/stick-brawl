@@ -1353,7 +1353,13 @@ function updateArenaLaser(dt){
  }
 }
 function madBallIsSafe(f){
- return MADBALL_DIPS.some(center=>Math.abs(f.x-center)<=MADBALL_DIP_HALF-4&&f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
+ const center=MADBALL_DIPS.find(value=>Math.abs(f.x-value)<=MADBALL_DIP_HALF-4&&f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
+ if(center===undefined)return false;
+ // A dip protects only the fighter closest to its centre. Anyone else who
+ // squeezes into the same shelter is exposed to the rolling ball.
+ const occupants=players.filter(p=>p.alive&&Math.abs(p.x-center)<=MADBALL_DIP_HALF-4&&p.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
+ occupants.sort((a,b)=>Math.abs(a.x-center)-Math.abs(b.x-center)||a.id-b.id);
+ return occupants[0]?.id===f.id;
 }
 function madBallNearestDip(x,dips=MADBALL_DIPS){
  let best=dips[0]??MADBALL_DIPS[0],distance=Infinity;
