@@ -81,7 +81,7 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 
 // Enclosed laser arena. World dimensions stay unchanged.
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball';
-const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=22,MADBALL_DIP_RAMP=9;
+const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=23,MADBALL_DIP_RAMP=9;
 const MADBALL_DIPS=[310,950,1590];
 const MADBALL_RADIUS=175,MADBALL_SPIKES=30,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
 let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
@@ -1231,8 +1231,20 @@ function collideFighters(){
  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
   const a=players[i],b=players[j];if(!a.alive||!b.alive)continue;
   const dx=b.x-a.x,dy=b.y-a.y;
-  if(Math.abs(dx)<31&&Math.abs(dy)<58){
-   const dir=Math.sign(dx)||1,push=(31-Math.abs(dx))*.5;
+  let minGap=31,verticalReach=58;
+  if(activeMap===MAP_MADBALL){
+   const nearSameDip=MADBALL_DIPS.some(center=>
+    Math.abs(a.x-center)<MADBALL_DIP_HALF+MADBALL_DIP_RAMP+52&&
+    Math.abs(b.x-center)<MADBALL_DIP_HALF+MADBALL_DIP_RAMP+52
+   );
+   if(nearSameDip){
+    // Actual fighter body clearance around the narrow shelters. This is a
+    // pairwise physical collision, not an occupancy flag or AI restriction.
+    minGap=64;verticalReach=132;
+   }
+  }
+  if(Math.abs(dx)<minGap&&Math.abs(dy)<verticalReach){
+   const dir=Math.sign(dx)||1,push=(minGap-Math.abs(dx))*.5;
    for(const f of [a,b])for(const name of ['pelvis','chest','hipL','hipR']){
     const n=f.nodes[name];n.x+=(f===a?-dir:dir)*push;n.px+=(f===a?-dir:dir)*push;
    }
