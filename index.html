@@ -187,7 +187,7 @@ const BONDS=[
 ];
 const RADII={head:8,neck:3,chest:5,pelvis:5,shoulderL:4,elbowL:3,handL:3,shoulderR:4,elbowR:3,handR:3,hipL:3,kneeL:3,footL:4,hipR:3,kneeR:3,footR:4};
 const MUSCLE_K={head:.105,neck:.145,chest:.17,shoulderL:.12,elbowL:.105,handL:.08,shoulderR:.12,elbowR:.105,handR:.08,hipL:.15,kneeL:.13,footL:.075,hipR:.15,kneeR:.13,footR:.075};
-function makeNode(x,y,name){return{x,y,px:x,py:y,name,r:RADII[name]||3,contact:false,surfaceY:Infinity}}
+function makeNode(x,y,name){return{x,y,px:x,py:y,name,r:RADII[name]||3,contact:false,surfaceY:Infinity,support:null}}
 function makeFighter(x,color,id,ai=false){
  const y=groundY(x)-57,nodes={},dir=id===0?1:-1;
  for(const name of NODE_NAMES){const [ox,oy]=REST[name];nodes[name]=makeNode(x+ox*dir,y+oy,name)}
@@ -221,10 +221,16 @@ function poseTargets(f){
   p['elbow'+suffix]=[side*23,-15-s*4];p['hand'+suffix]=[side*28,1-s*7];
   const foot=f.nodes['foot'+suffix],plant=f.footPlant[suffix];
   const swing=run&&c>.15;
+  if(plant.active&&plant.support){
+   const sx=plant.support.x??plant.supportX,sy=plant.support.y??plant.supportY;
+   plant.x+=sx-plant.supportX;plant.y+=sy-plant.supportY;
+   plant.supportX=sx;plant.supportY=sy;
+  }
   if(!f.grounded||f.muscleShock>.42)plant.active=false;
   else if(swing)plant.active=false;
   else if(foot.contact){
-   if(!plant.active){plant.active=true;plant.x=foot.x;plant.y=foot.surfaceY-foot.r}
+   if(!plant.active){plant.active=true;plant.x=foot.x;plant.y=foot.surfaceY-foot.r;plant.support=foot.support||null;
+    plant.supportX=plant.support?plant.support.x:0;plant.supportY=plant.support?plant.support.y:0}
   }
   if(plant.active&&f.grounded){
    p['foot'+suffix][0]=(plant.x-f.x)*f.dir;
@@ -299,10 +305,10 @@ function resolvePlatformContact(j,p,prevX,prevY){
  if(j.x+j.r<p.x||j.x-j.r>p.x+p.w)return false;
  const oldBottom=prevY+j.r,newBottom=j.y+j.r,descending=j.y>=prevY-.5;
  if(descending&&oldBottom<=p.y+12&&newBottom>=p.y){
-  j.y=p.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=p.y;return true;
+  j.y=p.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=p.y;j.support=p;return true;
  }
  if(descending&&prevY<p.y&&newBottom>p.y&&j.y-j.r<p.y+p.h+2){
-  j.y=p.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=p.y;return true;
+  j.y=p.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=p.y;j.support=p;return true;
  }
  const oldTop=prevY-j.r,newTop=j.y-j.r;
  if(j.y<prevY&&oldTop>=p.y+p.h-8&&newTop<=p.y+p.h){
@@ -322,7 +328,7 @@ function resolveSolidRect(j,rect,prevX,prevY){
  if(!overlaps)return false;
  const oldBottom=prevY+j.r,oldTop=prevY-j.r,oldRight=prevX+j.r,oldLeft=prevX-j.r;
  if(oldBottom<=rect.y+10&&j.y>=prevY-.5){
-  j.y=rect.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=rect.y;return true;
+  j.y=rect.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=rect.y;j.support=rect;return true;
  }
  if(oldTop>=rect.y+rect.h-10&&j.y<prevY){
   j.y=rect.y+rect.h+j.r;j.py=j.y;return true;
@@ -343,15 +349,13 @@ function resolveSolidRect(j,rect,prevX,prevY){
 }
 function collideJoint(j){
  const prevX=j.px,prevY=j.py;
- j.contact=false;j.surfaceY=Infinity;
+ j.contact=false;j.surfaceY=Infinity;j.support=null;
  const floor=groundY(j.x);
  if(j.y+j.r>=floor&&j.py<=floor+j.r+12){
   j.y=floor-j.r;j.py=j.y;j.contact=true;j.surfaceY=floor;
  }
  for(const p of platforms)resolvePlatformContact(j,p,prevX,prevY);
- const solids=activeMap===MAP_LASER
-  ?[{x:arenaCrate.x,y:arenaCrate.y,w:arenaCrate.w,h:arenaCrate.h}]
-  :boxes;
+ const solids=activeMap===MAP_LASER?[arenaCrate]:boxes;
  for(const solid of solids)resolveSolidRect(j,solid,prevX,prevY);
  if(j.contact&&(j.name==='footL'||j.name==='footR')){
   const vx=j.x-j.px;j.px=j.x-vx*TUNE.groundFriction;
@@ -1026,6 +1030,21 @@ function updateOriginalBoxes(){
   if(Math.abs(box.vx)<.035)box.vx=0;
   if(box.x<5){box.x=5;box.vx=0}
   if(box.x+box.w>WORLD-5){box.x=WORLD-5-box.w;box.vx=0}
+ }
+ for(let i=0;i<boxes.length;i++)for(let k=i+1;k<boxes.length;k++){
+  const a=boxes[i],b=boxes[k];
+  const ox=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+  const oy=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+  if(ox<=0||oy<=0)continue;
+  if(ox<oy){
+   const dir=(a.x+a.w*.5)<(b.x+b.w*.5)?-1:1,shift=ox*.5+.1;
+   a.x+=dir*shift;b.x-=dir*shift;
+   const av=a.vx,bv=b.vx;a.vx=bv*.35;b.vx=av*.35;
+  }else{
+   const dir=(a.y+a.h*.5)<(b.y+b.h*.5)?-1:1,shift=oy*.5+.1;
+   a.y+=dir*shift;b.y-=dir*shift;
+   const av=a.vy,bv=b.vy;a.vy=bv*.25;b.vy=av*.25;
+  }
  }
 }
 function updateArenaCrate(){
