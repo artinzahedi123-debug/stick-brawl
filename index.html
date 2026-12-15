@@ -81,7 +81,7 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 
 // Enclosed laser arena. World dimensions stay unchanged.
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball';
-const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=36,MADBALL_DIP_RAMP=50;
+const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=22,MADBALL_DIP_RAMP=9;
 const MADBALL_DIPS=[310,950,1590];
 const MADBALL_RADIUS=175,MADBALL_SPIKES=30,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
 let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
@@ -1360,30 +1360,22 @@ function updateArenaLaser(dt){
  }
 }
 function madBallIsSafe(f){
- const center=MADBALL_DIPS.find(value=>Math.abs(f.x-value)<=MADBALL_DIP_HALF-4&&f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
- if(center===undefined)return false;
- // A dip protects only the fighter closest to its centre. Anyone else who
- // squeezes into the same shelter is exposed to the rolling ball.
- const occupants=players.filter(p=>p.alive&&Math.abs(p.x-center)<=MADBALL_DIP_HALF-4&&p.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
- occupants.sort((a,b)=>Math.abs(a.x-center)-Math.abs(b.x-center)||a.id-b.id);
- return occupants[0]?.id===f.id;
+ // Shelter is purely geometric. No reserved-slot or occupant rule:
+ // the terrain and ragdoll collisions determine who can actually fit.
+ return MADBALL_DIPS.some(center=>
+  Math.abs(f.x-center)<=MADBALL_DIP_HALF-3&&
+  f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110
+ );
 }
 function madBallNearestDip(x,dips=MADBALL_DIPS){
  let best=dips[0]??MADBALL_DIPS[0],distance=Infinity;
  for(const center of dips){const d=Math.abs(center-x);if(d<distance){distance=d;best=center}}
  return best;
 }
-function madBallDipOccupied(center,f){
- return players.some(p=>p.id!==f.id&&p.alive&&Math.abs(p.x-center)<MADBALL_DIP_HALF-3&&p.y>MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
-}
 function madBallShelterFor(f){
- const b=f.aiBrain,assigned=b.madBallShelterX;
- const otherReservation=center=>players.some(p=>p.id!==f.id&&p.alive&&p.aiBrain&&p.aiBrain.madBallShelterX===center);
- if(assigned!==undefined&&!madBallDipOccupied(assigned,f)&&!otherReservation(assigned))return assigned;
- const open=MADBALL_DIPS.filter(center=>!madBallDipOccupied(center,f)&&!otherReservation(center));
- const goal=madBallNearestDip(f.x,open.length?open:MADBALL_DIPS);
- b.madBallShelterX=goal;
- return goal;
+ // AI simply heads for the nearest physical hole. If another fighter is in
+ // the way, joint-vs-terrain and fighter collisions decide whether it fits.
+ return madBallNearestDip(f.x);
 }
 function madBallAIPlan(f,o){
  if(activeMap!==MAP_MADBALL||!f.aiBrain||madBallHazard.passed)return null;
