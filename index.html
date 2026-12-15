@@ -949,7 +949,7 @@ function updateFighter(f,other){
  const rootSpeed=pelvis.x-pelvis.px;
  // The normal run-speed cap would erase most of a powerful shotgun launch.
  // Temporarily lift that cap only for the recoil impulse.
- const speedLimit=f.shotgunRecoilFrames>0?22:8.5;
+ const speedLimit=f.shotgunRecoilFrames>0?52:8.5;
  if(Math.abs(rootSpeed)>speedLimit&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*speedLimit;
  if(!c.jump)f.jumpInputConsumed=false;
  if(c.jump&&!f.jumpInputConsumed){
@@ -1086,11 +1086,11 @@ function useWeapon(f,other){
   for(const spread of [-.19,-.095,0,.095,.19]){
    bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*13,vy:spread*13+rand(-.08,.08),owner:f.id,damage:4,knockback:1.7,snakeDamage:4,life:24,color:'#ffc46b',size:2.8});
   }
-  // Heavy recoil launches the shooter backward and upward. A short temporary
-  // speed allowance lets the full blast survive the normal movement-speed cap.
-  f.shotgunRecoilFrames=17;
-  impulseNode(root(f),-f.dir*20.5,-3.0);
-  impulseNode(f.nodes.chest,-f.dir*8.0,-.9);
+  // Maximum-power recoil: the blast throws the shooter hard backward and up.
+  // A longer, very high temporary speed cap preserves the full launch impulse.
+  f.shotgunRecoilFrames=26;
+  impulseNode(root(f),-f.dir*46,-7.5);
+  impulseNode(f.nodes.chest,-f.dir*18,-2.2);
   spawnBurst(hand.x+f.dir*13,hand.y,'#ffd58d',18);
   casings.push({x:hand.x,y:hand.y,vx:-f.dir*rand(2.3,3.1),vy:rand(-2.5,-1.3),angle:rand(0,6),spin:rand(-.24,.24),life:110});
   f.cool.weapon=mode==='classic'?78:66;sfx('shot');screenShake=Math.max(screenShake,4.2);return;
