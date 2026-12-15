@@ -1292,7 +1292,7 @@ function tryMelee(attacker,target,kind){
   impulseNode(attacker.nodes.chest,-attacker.dir*((isKatana||isLightsaber)?.52:.25),-.10);
   if(isKick){impulseNode(attacker.nodes.footL,-attacker.dir*.22,-.12);impulseNode(attacker.nodes.footR,-attacker.dir*.22,-.12)}
   if(isLightsaber&&!wasParried){spawnSaberSparks(contact.point.x,contact.point.y,facingBlock?8:17);slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:11,kind:'lightsaber-impact'})}
-  else spawnBurst(contact.point.x,contact.point.y,isKatana?'#e7f4ff':'#ffd7bd',isKatana?14:9);
+  else{spawnBurst(contact.point.x,contact.point.y,isKatana?'#e7f4ff':'#ffd7bd',isKatana?14:9);spawnActionSparks(contact.point.x,contact.point.y,isKick?'#fff0ad':'#dff3ff',isKick?9:6)}
   if(isKatana)slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:15,kind:'katana'});
   connected=true;
  }
