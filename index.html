@@ -984,7 +984,10 @@ function spikeyAIPlan(f,o){
   for(const candidate of players){
    if(!candidate.alive||!candidate.ai||candidate.id===f.id)continue;
    const targetSafeDistance=zones.safeDir>0?candidate.x-zones.redRight:zones.redLeft-candidate.x;
-   if(targetSafeDistance< -24||targetSafeDistance>780||Math.abs(candidate.y-f.y)>160)continue;
+   const selfSafeDistance=zones.safeDir>0?f.x-zones.redRight:zones.redLeft-f.x;
+   // Only pursue bots closer to red than this attacker. This gives the
+   // push order a clear direction and prevents two bots chasing each other.
+   if(targetSafeDistance< -24||targetSafeDistance>780||targetSafeDistance>=selfSafeDistance-18||Math.abs(candidate.y-f.y)>160)continue;
    const stagingX=clamp(candidate.x+zones.safeDir*52,ARENA_WALL+42,WORLD-ARENA_WALL-42);
    const routeDistance=Math.abs(stagingX-f.x);
    const alreadyTargeted=players.filter(p=>p.ai&&p.id!==f.id&&p.alive&&p.aiBrain?.spikeyPushTargetId===candidate.id).length;
