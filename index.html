@@ -770,6 +770,7 @@ function aiPickupLandingY(q){
  for(const p of platforms){
   if(q.x>=p.x-7&&q.x<=p.x+p.w+7&&p.y>q.y&&p.y<surface)surface=p.y;
  }
+ if(activeMap===MAP_SPIKEY)for(const p of spikeyPlatforms){if(q.x>=p.x-7&&q.x<=p.x+p.w+7&&p.y>q.y&&p.y<surface)surface=p.y}
  return surface-7;
 }
 function aiChoosePickup(f,o,range){
@@ -1602,6 +1603,9 @@ function findPickupLanding(x,oldY,newY,halfHeight){
   if(oldBottom<=p.y+2&&newBottom>=p.y&&newY>=oldY){
    if(landing===null||p.y<landing)landing=p.y;
   }
+ }
+ if(activeMap===MAP_SPIKEY){
+  for(const p of spikeyPlatforms)if(x>=p.x-8&&x<=p.x+p.w+8&&oldBottom<=p.y+2&&newBottom>=p.y&&newY>=oldY){if(landing===null||p.y<landing)landing=p.y}
  }
  if(activeMap===MAP_LASER){
   const c=arenaCrate;
