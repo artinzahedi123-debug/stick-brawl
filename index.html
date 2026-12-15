@@ -173,10 +173,10 @@ let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
 let arenaCrate={x:WORLD/2-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
 const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX_HEALTH*.5};
 let spikeyPlatforms=[];
-let spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:1.2,dropDuration:.52,holdDuration:10,riseDuration:1.55,intervalDuration:10};
+let spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:5,dropDuration:.52,holdDuration:10,riseDuration:1.55,intervalDuration:10};
 function resetSpikeyArena(){
  spikeyPlatforms=[0,1,2,3].map(index=>({index,x:70+index*440,y:208,prevY:208,homeY:208,w:410,h:46,spikeDepth:46}));
- spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:1.2,dropDuration:.52,holdDuration:10,riseDuration:1.55,intervalDuration:10};
+ spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:5,dropDuration:.52,holdDuration:10,riseDuration:1.55,intervalDuration:10};
 }
 function spikeyActivePair(){return spikeyPlatforms.slice(spikeyArena.activePair*2,spikeyArena.activePair*2+2)}
 function updateSpikeyArena(dt){
@@ -197,7 +197,7 @@ function updateSpikeyArena(dt){
   if(state.timer>=state.holdDuration){state.phase='rise';state.timer=0}
  }else if(state.phase==='rise'){
   const t=clamp(state.timer/state.riseDuration,0,1),ease=t*t*(3-2*t);movePair(downY,pair[0].homeY,ease);
-  if(t>=1){movePair(pair[0].homeY,pair[0].homeY,0);state.activePair=1-state.activePair;state.activeIndex=state.activePair*2;state.phase='interval';state.timer=0}
+  if(t>=1){movePair(pair[0].homeY,pair[0].homeY,0);state.activePair=1-state.activePair;state.activeIndex=state.activePair*2;state.warningDuration=1.2;state.phase='interval';state.timer=0}
  }else if(state.phase==='interval'&&state.timer>=state.intervalDuration){state.phase='warning';state.timer=0}
 }
 function triangleContainsPoint(px,py,ax,ay,bx,by,cx,cy){
