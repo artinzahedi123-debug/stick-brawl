@@ -200,6 +200,56 @@ function updateSpikeyArena(dt){
   if(t>=1){movePair(pair[0].homeY,pair[0].homeY,0);state.activePair=1-state.activePair;state.activeIndex=state.activePair*2;state.phase='interval';state.timer=0}
  }else if(state.phase==='interval'&&state.timer>=state.intervalDuration){state.phase='warning';state.timer=0}
 }
+function triangleContainsPoint(px,py,ax,ay,bx,by,cx,cy){
+ const cross=(x1,y1,x2,y2,x3,y3)=>(x1-x3)*(y2-y3)-(x2-x3)*(y1-y3);
+ const d1=cross(px,py,ax,ay,bx,by),d2=cross(px,py,bx,by,cx,cy),d3=cross(px,py,cx,cy,ax,ay);
+ return !((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0));
+}
+function spikeTriangleTouchesFighter(f,ax,ay,bx,by,cx,cy){
+ const edges=[[ax,ay,bx,by],[bx,by,cx,cy],[cx,cy,ax,ay]];
+ for(const name of NODE_NAMES){
+  const n=f.nodes[name];
+  if(triangleContainsPoint(n.x,n.y,ax,ay,bx,by,cx,cy))return true;
+  for(const e of edges)if(pointSegmentDistanceSq(n.x,n.y,e[0],e[1],e[2],e[3])<=n.r*n.r)return true;
+ }
+ for(const [a,b] of BONDS){
+  const p=f.nodes[a],q=f.nodes[b];
+  for(const e of edges)if(closestSegmentPair(p,q,{x:e[0],y:e[1]},{x:e[2],y:e[3]}).distance<=3.8)return true;
+ }
+ return false;
+}
+function resolveSpikeyCrushes(){
+ if(activeMap!==MAP_SPIKEY||spikeyPlatforms.length!==4)return;
+ const roofY=172,roofTip=199,roofStart=72,roofEnd=WORLD-72;
+ for(const f of players){
+  if(!f.alive)continue;
+  let hit=false,hitX=f.x,hitY=roofTip;
+  for(let x=roofStart+14;x<roofEnd-8&&!hit;x+=35){
+   if(spikeTriangleTouchesFighter(f,x,roofY,x+12,roofTip,x+25,roofY)){hit=true;hitX=x+12.5}
+  }
+  for(const p of spikeyPlatforms){
+   if(hit)break;
+   const teeth=Math.floor(p.w/31),step=p.w/teeth;
+   const travel=Math.abs(p.y-p.prevY),samples=Math.max(1,Math.ceil(travel/5));
+   for(let sample=0;sample<=samples&&!hit;sample++){
+    const py=p.prevY+(p.y-p.prevY)*(sample/samples),baseY=py+p.h-1,tipY=py+p.h+p.spikeDepth;
+    for(let tooth=0;tooth<teeth;tooth++){
+     const x=p.x+tooth*step+step*.08;
+     if(spikeTriangleTouchesFighter(f,x,baseY,x+step*.48,tipY,x+step*.92,baseY)){hit=true;hitX=x+step*.48;hitY=tipY;break}
+    }
+   }
+   if(!hit&&spikeyArena.phase==='drop')for(const name of NODE_NAMES){
+    const n=f.nodes[name];
+    if(n.x+n.r>p.x&&n.x-n.r<p.x+p.w&&n.y+n.r>p.y+p.h-3&&n.y-n.r<p.y+p.h){hit=true;hitX=n.x;hitY=n.y;break}
+   }
+  }
+  if(hit){
+   spawnBurst(hitX,hitY,'#e9f4ff',16);spawnActionSparks(hitX,hitY,'#ff4258',14);
+   killFighter(f,true,Math.sign(f.x-hitX)||((f.id%2)?1:-1));
+   callout='SPIKED!';calloutTimer=.95;calloutAge=0;screenShake=Math.max(screenShake,6);
+  }
+ }
+}
 function resetMadBallHazard(){
  madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 }
