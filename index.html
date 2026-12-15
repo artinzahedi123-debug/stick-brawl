@@ -966,7 +966,7 @@ function spikeyAIPlan(f,o){
   return{left:dir<0,right:dir>0,jump,dash,block:false,punch:false,kick:false,use:false};
  }
  const aggressive=b.personality==='aggressive'||b.personality==='chaotic';
- const opponentInLane=o&&o.alive&&o.x>left&&o.x<right&&o.y>top-30,aiOutside=f.x<left||f.x>right;
+ const opponentInLane=o&&o.alive&&o.x>left&&o.x<right&&o.y>top-115&&o.y<ARENA_FLOOR+100,aiOutside=f.x<left||f.x>right;
  if(opponentInLane&&aiOutside){
   const toward=Math.sign(o.x-f.x)||f.dir,distance=Math.abs(o.x-f.x);f.dir=toward;
   if(aggressive&&distance<128&&Math.abs(o.y-f.y)<112&&f.cool.kick<=0&&b.attackPause<=0){b.attackPause=18;return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false}}
