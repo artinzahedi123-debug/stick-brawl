@@ -132,7 +132,7 @@ const overlay=document.getElementById('overlay'),overlayTitle=document.getElemen
 const menuHome=document.getElementById('menuHome'),menuBrowser=document.getElementById('menuBrowser'),menuShell=document.querySelector('.shell');menuShell.classList.add('menu-active');
 let selectedMenuMode='one',selectedMenuArena='original';
 const soundBtn=document.getElementById('soundBtn');
-const W=1000,H=580,WORLD=1900,STEP=1/60,MAX_HEALTH=220;
+const W=1000,H=580,WORLD=1900,STEP=1/60,MAX_HEALTH=220,LIGHTSABER_BLADE_LENGTH=84;
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
@@ -233,7 +233,7 @@ function groundY(x){
 // ================================================================
 // Web Audio: synthesized hits, weapons, ambience and round stings.
 // ================================================================
-let audioCtx=null,masterGain=null,soundOn=true,bgMusic=null;
+let audioCtx=null,masterGain=null,soundOn=true,bgMusic=null,saberHumOsc=null,saberHumGain=null,saberHumEnabled=false;
 const BG_MUSIC_URL='https://incompetech.com/music/royalty-free/mp3-royaltyfree/Run%20Amok.mp3';
 function syncBackgroundMusic(){
  try{
@@ -256,6 +256,13 @@ function initAudio(){
   if(audioCtx.state==='suspended')audioCtx.resume();
   masterGain.gain.setTargetAtTime(soundOn ? .43 : 0,audioCtx.currentTime,.04);
  }catch(e){/* Audio is optional; the game remains playable if browser audio is unavailable. */}
+}
+function syncLightsaberHum(){
+ const active=soundOn&&mode!=='menu'&&mode!=='finished'&&players.some(f=>f.alive&&f.weapon==='Lightsaber');
+ if(!active){if(saberHumGain&&saberHumEnabled&&audioCtx)saberHumGain.gain.setTargetAtTime(.0001,audioCtx.currentTime,.09);saberHumEnabled=false;return}
+ if(!audioCtx||!masterGain)initAudio();if(!audioCtx||!masterGain)return;
+ if(!saberHumOsc){const osc=audioCtx.createOscillator(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.value=58;filter.type='lowpass';filter.frequency.value=390;gain.gain.value=.0001;osc.connect(filter);filter.connect(gain);gain.connect(masterGain);osc.start();saberHumOsc=osc;saberHumGain=gain}
+ if(!saberHumEnabled){saberHumGain.gain.setTargetAtTime(.018,audioCtx.currentTime,.12);saberHumEnabled=true}
 }
 function fiftyFour(){return 54}
 function tone(freq,duration,wave='sine',volume=.1,endFreq=freq){
@@ -284,6 +291,11 @@ function sfx(name){
   case'rpgLaunch':tone(205,.16,'sawtooth',.11,78);noise(.14,.075,720);tone(520,.07,'triangle',.045,180);break;
   case'rpgBoom':tone(92,.34,'sawtooth',.18,28);noise(.30,.18,560);tone(330,.16,'triangle',.065,74);break;
   case'katana':tone(720,.13,'sawtooth',.055,260);noise(.09,.045,3200);break;
+  case'lightsaberSwing':tone(410,.14,'sawtooth',.045,145);noise(.12,.025,2300);break;
+  case'lightsaberHit':tone(165,.16,'sawtooth',.12,58);tone(760,.075,'sine',.055,390);noise(.11,.075,3200);break;
+  case'lightsaberIgnite':tone(115,.18,'sawtooth',.08,560);tone(690,.24,'sine',.045,245);break;
+  case'lightsaberOff':tone(520,.16,'sine',.045,95);break;
+  case'lightsaberBurn':tone(330,.08,'triangle',.025,165);break;
   case'pickup':tone(520,.10,'sine',.08,820);tone(760,.14,'sine',.055,1080);break;
   case'crate':tone(185,.18,'triangle',.075,82);break;
   case'win':tone(440,.16,'triangle',.11,660);setTimeout(()=>tone(660,.23,'triangle',.095,880),120);break;
@@ -337,14 +349,14 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  const y=groundY(x)-57,nodes={},dir=id===0?1:-1;
  for(const name of NODE_NAMES){const [ox,oy]=REST[name];nodes[name]=makeNode(x+ox*dir,y+oy,name)}
  return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
-  attack:{punch:0,kick:0,katana:0},attackDone:{punch:false,kick:false,katana:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,flash:0,respawn:0,
+  attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,burn:null,flash:0,respawn:0,
   impactMeter:0,stunTimer:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   wallJumpCooldown:0,shotgunRecoilFrames:0,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
 
-let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],particles=[],casings=[],slashes=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
+let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],particles=[],casings=[],slashes=[],saberTrails=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
 function root(f){return f.nodes.pelvis}
 function nodeVelocity(n){return{x:n.x-n.px,y:n.y-n.py}}
 function impulseNode(n,ix,iy){n.px-=ix;n.py-=iy}
@@ -412,6 +424,8 @@ function poseTargets(f){
  }
  const katT=f.attack.katana>0?1-f.attack.katana/24:-1;
  if(katT>=0){const swing=Math.sin(katT*Math.PI);p.chest[0]+=8*swing;p.neck[0]+=4*swing;p['shoulder'+front]=[20,-32];p['elbow'+front]=[36+10*swing,-12];p['hand'+front]=[44+15*swing,4];p['shoulder'+back]=[-17,-28];p['hand'+back]=[-38,-2]}
+ const saberT=f.attack.lightsaber>0?1-f.attack.lightsaber/25:-1;
+ if(saberT>=0){const sweep=Math.sin(saberT*Math.PI);p.chest[0]+=7*sweep;p.neck[0]+=3*sweep;p['shoulder'+front]=[19,-31];p['elbow'+front]=[35+13*sweep,-17-5*sweep];p['hand'+front]=[45+15*sweep,2+5*sweep];p['shoulder'+back]=[-17,-29];p['hand'+back]=[-37,-3]}
  // Dash posture: chest and head pitch into the burst, legs trail and arms counterbalance.
  if(f.dashTimer>0){p.chest[0]+=9;p.chest[1]+=2;p.neck[0]+=12;p.head[0]+=16;p.shoulderL=[-20,-30];p.handL=[-35,-16];p.shoulderR=[-16,-27];p.handR=[-33,-10];p.kneeL[0]-=5;p.kneeR[0]-=5;p.footL[0]-=8;p.footR[0]-=8}
  if(f.doubleJumpFlash>0){p.chest[0]+=Math.sin(f.doubleJumpFlash*.7)*5;p.handL[0]-=9;p.handR[0]+=9;p.kneeL[1]-=5;p.kneeR[1]-=5}
@@ -436,6 +450,7 @@ function poseTargets(f){
   if(f.attack.katana>0){
    p['shoulder'+front]=[13,-30];p['elbow'+front]=[19,-32];p['hand'+front]=[24,-25];
   }
+  if(f.attack.lightsaber>0){p['shoulder'+front]=[13,-30];p['elbow'+front]=[20,-34];p['hand'+front]=[27,-28]}
  }
  return p;
 }
@@ -586,7 +601,7 @@ function resetRound(){
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:activeMap===MAP_LASER?LASER_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
  arenaCrate={x:center-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
- bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
+ bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];saberTrails=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
 }
 function startGame(which,mapId=activeMap){
  initAudio();mode=which;gameMode=which;setArenaMap(mapId);
@@ -652,7 +667,7 @@ function getCombatTarget(f){
  let best=null,bestScore=Infinity;
  for(const candidate of opponents){
   const distance=Math.hypot(candidate.x-f.x,(candidate.y-f.y)*.72);
-  const attacking=candidate.attack.punch>0||candidate.attack.kick>0||candidate.attack.katana>0;
+  const attacking=candidate.attack.punch>0||candidate.attack.kick>0||candidate.attack.katana>0||candidate.attack.lightsaber>0;
   const armed=candidate.weapon?1:0;
   const alreadyTargeted=players.filter(p=>p.ai&&p.id!==f.id&&p.alive&&p.aiBrain?.targetId===candidate.id).length;
   let value=distance;
@@ -681,6 +696,7 @@ function getControls(f,other){
 function aiWeaponQuality(name,range){
  if(name==='Sawed-Off Shotgun')return range<150?1.62:range<225?1.08:.28;
  if(name==='Katana')return range<125?1.55:range<205?1.02:.48;
+ if(name==='Lightsaber')return range<145?1.72:range<225?1.10:.46;
  if(name==='Assault Rifle')return range>175?1.48:range>95?1.12:.76;
  if(name==='RPG')return range>175&&range<590?1.58:range>105&&range<650?1.12:.42;
  if(name==='Pistol')return range>85&&range<380?1.27:.88;
@@ -828,7 +844,7 @@ function aiLaserEscapePlan(f,b){
  return{left:dx<-18,right:dx>18,jump,dash,block:false,punch:false,kick:false,use:false};
 }
 function aiCoverPoint(f,o){
- if(!o||!o.weapon||o.weapon==='Katana')return null;
+ if(!o||!o.weapon||o.weapon==='Katana'||o.weapon==='Lightsaber')return null;
  const low=Math.min(f.x,o.x),high=Math.max(f.x,o.x),lineY=(f.nodes.chest.y+o.nodes.chest.y)*.5;
  let best=null,bestDistance=Infinity;
  for(const rect of arenaSolidRects()){
@@ -871,13 +887,13 @@ function aiThink(f,o){
 
  const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir||1,dy=o.y-f.y;
  const isRanged=f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='Sawed-Off Shotgun'||f.weapon==='RPG';
- const katana=f.weapon==='Katana',aggressive=b.personality==='aggressive',calm=b.personality==='conservative',chaotic=b.personality==='chaotic';
- const minRange=!f.weapon?42:f.weapon==='Sawed-Off Shotgun'?38:f.weapon==='Assault Rifle'?100:f.weapon==='Snake Launcher'?125:f.weapon==='RPG'?145:f.weapon==='Pistol'?90:38;
- const maxRange=!f.weapon?100:f.weapon==='Sawed-Off Shotgun'?205:f.weapon==='Assault Rifle'?520:f.weapon==='Snake Launcher'?455:f.weapon==='RPG'?640:f.weapon==='Pistol'?390:112;
- const enemyAttacking=o.attack.punch>0||o.attack.kick>0||o.attack.katana>0;
+ const katana=f.weapon==='Katana',lightsaber=f.weapon==='Lightsaber',aggressive=b.personality==='aggressive',calm=b.personality==='conservative',chaotic=b.personality==='chaotic';
+ const minRange=!f.weapon?42:f.weapon==='Sawed-Off Shotgun'?38:f.weapon==='Assault Rifle'?100:f.weapon==='Snake Launcher'?125:f.weapon==='RPG'?145:f.weapon==='Pistol'?90:lightsaber?34:38;
+ const maxRange=!f.weapon?100:f.weapon==='Sawed-Off Shotgun'?205:f.weapon==='Assault Rifle'?520:f.weapon==='Snake Launcher'?455:f.weapon==='RPG'?640:f.weapon==='Pistol'?390:lightsaber?132:112;
+ const enemyAttacking=o.attack.punch>0||o.attack.kick>0||o.attack.katana>0||o.attack.lightsaber>0;
  const projectile=aiProjectileThreat(f);
  const incomingMelee=enemyAttacking&&dist<125&&Math.abs(dy)<82;
- const imminentMelee=incomingMelee&&((o.attack.punch>=8&&o.attack.punch<=19)||(o.attack.kick>=9&&o.attack.kick<=20)||(o.attack.katana>=8&&o.attack.katana<=18));
+ const imminentMelee=incomingMelee&&((o.attack.punch>=8&&o.attack.punch<=19)||(o.attack.kick>=9&&o.attack.kick<=20)||(o.attack.katana>=8&&o.attack.katana<=18)||(o.attack.lightsaber>=7&&o.attack.lightsaber<=17));
  if(imminentMelee&&dist<112&&b.blockTimer<=0&&b.guardCooldown<=0){
   const readChance=calm?.68:aggressive?.30:chaotic?.22:(f.health<o.health?.58:.43);
   if(Math.random()<readChance)b.blockTimer=rand(3,6);
@@ -886,7 +902,7 @@ function aiThink(f,o){
  if(projectile&&projectile.frames>=9&&projectile.frames<14&&projectile.from===f.dir&&b.blockTimer<=0&&Math.random()<(calm?.55:.23))b.blockTimer=3;
 
  const pickup=aiChoosePickup(f,o,dist);
- const danger=dist<95&&(o.weapon==='Katana'||enemyAttacking||o.health>f.health+35);
+ const danger=dist<110&&(o.weapon==='Katana'||o.weapon==='Lightsaber'||enemyAttacking||o.health>f.health+35);
  const lootLimit=aggressive?250:calm?150:chaotic?275:205;
  const lootCommit=!!pickup&&(!f.weapon||pickup.distance<lootLimit||(chaotic&&b.mood==='scavenge'))&&!danger;
  let moveDir=0,jump=false,dash=false,block=b.blockTimer>0,punch=false,kick=false,use=false,desiredJumpY=null;
@@ -908,7 +924,7 @@ function aiThink(f,o){
   b.targetPickup=null;b.mode='combat';f.dir=toward;
   const idealRange=f.weapon==='RPG'?(aggressive?285:calm?355:chaotic?260:315):f.weapon==='Assault Rifle'?(aggressive?190:calm?285:chaotic?225:245):
    f.weapon==='Pistol'?(aggressive?145:calm?245:190):
-   f.weapon==='Snake Launcher'?(aggressive?180:calm?255:205):f.weapon==='Sawed-Off Shotgun'?105:katana?62:57;
+   f.weapon==='Snake Launcher'?(aggressive?180:calm?255:205):f.weapon==='Sawed-Off Shotgun'?105:lightsaber?76:katana?62:57;
   if(aggressive){
    if(!f.weapon)moveDir=dist>36?toward:0;
    else if(dist>idealRange+95)moveDir=toward;
@@ -935,7 +951,7 @@ function aiThink(f,o){
 
   const lineOfSight=aiHasLineOfSight(f,o);
   if(o.block&&dist<128){
-   if(!isRanged&&!katana&&dist<104&&f.cool.kick<=1&&b.attackPause<=0&&Math.random()<(aggressive?.78:calm?.62:.88)){
+   if(!isRanged&&!katana&&!lightsaber&&dist<104&&f.cool.kick<=1&&b.attackPause<=0&&Math.random()<(aggressive?.78:calm?.62:.88)){
     kick=true;b.attackPause=chaotic?rand(14,25):rand(22,38);
    }else if(dist<90&&(!isRanged||!lineOfSight))moveDir=chaotic&&Math.random()<.4?b.strafeSign:-toward;
   }else if(!f.weapon){
@@ -944,8 +960,9 @@ function aiThink(f,o){
    }else if(dist>43&&dist<=112&&f.cool.kick<=1&&b.attackPause<=0&&(aggressive||chaotic||f.health<58||o.attack.punch>0||Math.random()<.035)){
     kick=true;b.attackPause=aggressive?rand(18,30):chaotic?rand(14,34):rand(30,48);
    }
-  }else if(katana){
-   if(dist>=30&&dist<=115&&f.cool.weapon<=1&&(!o.block||Math.random()<.18))use=true;
+  }else if(katana||lightsaber){
+   const bladeRange=lightsaber?132:115;
+   if(dist>=30&&dist<=bladeRange&&f.cool.weapon<=1&&(!o.block||Math.random()<.18))use=true;
   }else if(isRanged){
    const maxShot=f.weapon==='Sawed-Off Shotgun'?220:f.weapon==='Assault Rifle'?570:f.weapon==='Snake Launcher'?510:f.weapon==='RPG'?640:440;
    const minShot=f.weapon==='Sawed-Off Shotgun'?24:f.weapon==='RPG'?125:42,sameLevel=Math.abs(dy)<(f.weapon==='RPG'?220:155);
@@ -967,7 +984,7 @@ function aiThink(f,o){
   if(incomingMelee&&dist<54&&f.grounded&&f.dashCooldown<=0&&!block&&Math.random()<(aggressive?.35:calm?.72:.64)){
    moveDir=chaotic&&Math.random()<.5?b.strafeSign:-toward;dash=true;
   }
-  if(calm&&o.weapon&&o.weapon!=='Katana'){
+  if(calm&&o.weapon&&o.weapon!=='Katana'&&o.weapon!=='Lightsaber'){
    const coverX=aiCoverPoint(f,o);
    if(coverX!==null&&dist>105){moveDir=Math.abs(coverX-f.x)>20?Math.sign(coverX-f.x):0;b.mode='use cover'}
   }
@@ -1104,7 +1121,7 @@ function updateFighter(f,other){
  if(f.grounded)f.airDashUsed=false;
  f.cool.punch=Math.max(0,f.cool.punch-1);f.cool.kick=Math.max(0,f.cool.kick-1);f.cool.weapon=Math.max(0,f.cool.weapon-1);
  if(f.wallJumpCooldown>0)f.wallJumpCooldown--;
- f.attack.punch=Math.max(0,f.attack.punch-1);f.attack.kick=Math.max(0,f.attack.kick-1);f.attack.katana=Math.max(0,f.attack.katana-1);
+ f.attack.punch=Math.max(0,f.attack.punch-1);f.attack.kick=Math.max(0,f.attack.kick-1);f.attack.katana=Math.max(0,f.attack.katana-1);f.attack.lightsaber=Math.max(0,f.attack.lightsaber-1);
  f.moveInput=(c.right?1:0)-(c.left?1:0);
  if(f.ai){
   // Retreating/spacing must not make the AI turn its back on the player.
@@ -1142,6 +1159,7 @@ function updateFighter(f,other){
  if(f.attack.punch>0&&f.attack.punch<=15&&f.attack.punch>=7&&!f.attackDone.punch){f.attackDone.punch=tryMelee(f,other,'punch')}
  if(f.attack.kick>0&&f.attack.kick<=17&&f.attack.kick>=8&&!f.attackDone.kick){f.attackDone.kick=tryMelee(f,other,'kick')}
  if(f.attack.katana>0&&f.attack.katana<=16&&f.attack.katana>=8&&!f.attackDone.katana){f.attackDone.katana=tryMelee(f,other,'katana')}
+ if(f.attack.lightsaber>0&&f.attack.lightsaber<=17&&f.attack.lightsaber>=7&&!f.attackDone.lightsaber){f.attackDone.lightsaber=tryMelee(f,other,'lightsaber')}
  if(f.knockdownTimer>0||f.recoverPending)f.muscleShock=1;
  else if(f.getUpTimer<=0&&f.muscleShock>0)f.muscleShock=Math.max(0,f.muscleShock-.014);
  if(f.landing>0)f.landing=Math.max(0,f.landing-.065);if(f.squash>0)f.squash=Math.max(0,f.squash-.065);
@@ -1163,6 +1181,14 @@ function pointSegmentDistance(px,py,a,b){
  const t=len2>0?clamp(((px-a.x)*dx+(py-a.y)*dy)/len2,0,1):0;
  return Math.hypot(px-(a.x+dx*t),py-(a.y+dy*t));
 }
+function lightsaberAngle(f){
+ if(!f.attack||f.attack.lightsaber<=0)return -.12;
+ const progress=1-f.attack.lightsaber/25;return -.78+progress*1.42;
+}
+function lightsaberBladeSegment(f,previous=false){
+ const hand=f.nodes[f.dir>0?'handR':'handL'],hx=previous?hand.px:hand.x,hy=previous?hand.py:hand.y,angle=lightsaberAngle(f),dx=f.dir*Math.cos(angle),dy=Math.sin(angle);
+ return{a:{x:hx+dx*7,y:hy+dy*7},b:{x:hx+dx*LIGHTSABER_BLADE_LENGTH,y:hy+dy*LIGHTSABER_BLADE_LENGTH}};
+}
 function meleeContact(attacker,target,kind){
  const n=attacker.nodes,side=attacker.dir>0?'R':'L',attacks=[];
  const addAttack=(aName,bName,radius)=>{
@@ -1183,6 +1209,9 @@ function meleeContact(attacker,target,kind){
    attacks.push({a:{x:hand.x,y:hand.y},b:tip,r:4.8});
    attacks.push({a:{x:hand.px,y:hand.py},b:oldTip,r:4.8});
    attacks.push({a:oldTip,b:tip,r:5.4});
+  }else if(kind==='lightsaber'){
+   const current=lightsaberBladeSegment(attacker,false),previous=lightsaberBladeSegment(attacker,true);
+   attacks.push({a:current.a,b:current.b,r:5.8});attacks.push({a:previous.a,b:previous.b,r:5.8});attacks.push({a:previous.b,b:current.b,r:6.4});
   }
  }
  let best=null;
@@ -1248,14 +1277,17 @@ function tryMelee(attacker,target,kind){
  for(const victim of candidates){
   const contact=meleeContact(attacker,victim,kind);
   if(!contact)continue;
-  const isKatana=kind==='katana',isKick=kind==='kick',heavy=isKick||isKatana;
-  const damage=isKatana?17:isKick?13:8;
-  const scale=isKatana?TUNE.heavyKnockback:isKick?TUNE.heavyKnockback:TUNE.knockback;
+  const isKatana=kind==='katana',isLightsaber=kind==='lightsaber',isKick=kind==='kick',heavy=isKick||isKatana||isLightsaber;
+  const damage=isLightsaber?15:isKatana?17:isKick?13:8;
+  const scale=isLightsaber?2.7:isKatana?TUNE.heavyKnockback:isKick?TUNE.heavyKnockback:TUNE.knockback;
+  const facingBlock=victim.block&&victim.dir===-attacker.dir,wasParried=facingBlock&&victim.parryTimer>0;
   applyHit(victim,attacker,damage,scale,heavy,kind,contact);
-  impulseNode(root(attacker),-attacker.dir*(isKick?.48:.24),isKick?-.10:0);
-  impulseNode(attacker.nodes.chest,-attacker.dir*(isKatana?.52:.25),-.10);
+  if(isLightsaber&&!facingBlock&&victim.alive)applyLightsaberBurn(victim,attacker);
+  impulseNode(root(attacker),-attacker.dir*(isKick?.48:isLightsaber?.34:.24),isKick?-.10:0);
+  impulseNode(attacker.nodes.chest,-attacker.dir*((isKatana||isLightsaber)?.52:.25),-.10);
   if(isKick){impulseNode(attacker.nodes.footL,-attacker.dir*.22,-.12);impulseNode(attacker.nodes.footR,-attacker.dir*.22,-.12)}
-  spawnBurst(contact.point.x,contact.point.y,isKatana?'#e7f4ff':'#ffd7bd',isKatana?14:9);
+  if(isLightsaber&&!wasParried){spawnSaberSparks(contact.point.x,contact.point.y,facingBlock?8:17);slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:11,kind:'lightsaber-impact'})}
+  else spawnBurst(contact.point.x,contact.point.y,isKatana?'#e7f4ff':'#ffd7bd',isKatana?14:9);
   if(isKatana)slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:15,kind:'katana'});
   connected=true;
  }
@@ -1274,13 +1306,13 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  if(facingBlock&&target.parryTimer>0){
   target.parryTimer=0;target.flash=0;source.muscleShock=Math.max(source.muscleShock,.48);
   impulseMany(source,['pelvis','chest','neck','head'],-source.dir*2.6,-.35);
-  source.attack.punch=0;source.attack.kick=0;source.attack.katana=0;
+  source.attack.punch=0;source.attack.kick=0;source.attack.katana=0;source.attack.lightsaber=0;
   source.cool.punch=Math.max(source.cool.punch,18);source.cool.kick=Math.max(source.cool.kick,22);source.cool.weapon=Math.max(source.cool.weapon,10);
   spawnBurst((target.x+source.x)*.5,(target.y+source.y)*.5,'#9ef6ff',16);sfx('parry');
   callout='PARRY!';calloutTimer=.62;calloutAge=0;screenShake=Math.max(screenShake,2.4);hitStop=Math.max(hitStop,3/60);
   return 'parry';
  }
- const guardBreak=facingBlock&&heavy&&damage>=13;
+ const guardBreak=facingBlock&&heavy&&damage>=13&&kind!=='lightsaber';
  const rawAmount=facingBlock?(guardBreak?Math.ceil(damage*.62):Math.max(1,Math.ceil(damage*.24))):damage;
  const amount=mode==='classic'?Math.max(1,Math.round(rawAmount*.85)):rawAmount;
  target.health=Math.max(0,target.health-amount);target.flash=7;
@@ -1312,7 +1344,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  }
  spawnBurst(target.x-dir*5,target.y-25,lightRifleBullet?'#ffe7a8':'#b94b62',lightRifleBullet?2:7);
  if(!lightRifleBullet)spawnBurst(target.x,target.y-22,'#fff0da',4);
- if(!lightRifleBullet)sfx(kind==='kick'||kind==='katana'?'hit':'punch');
+ if(!lightRifleBullet)sfx(kind==='lightsaber'?'lightsaberHit':kind==='kick'||kind==='katana'?'hit':'punch');
  screenShake=Math.max(screenShake,lightRifleBullet?.16:heavy?5:3.1);
  if(!lightRifleBullet)hitStop=Math.max(hitStop,(heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames)/60);
  if(!lightRifleBullet&&target.impactMeter>=TUNE.knockdownImpactThreshold)triggerKnockdown(target,dir,clamp(knockback,1.4,3.5));
@@ -1367,6 +1399,7 @@ function useWeapon(f,other){
   casings.push({x:hand.x,y:hand.y,vx:-f.dir*rand(2.3,3.1),vy:rand(-2.5,-1.3),angle:rand(0,6),spin:rand(-.24,.24),life:110});
   f.cool.weapon=mode==='classic'?78:66;sfx('shot');screenShake=Math.max(screenShake,4.2);return;
  }
+ if(f.weapon==='Lightsaber'){f.attack.lightsaber=25;f.attackDone.lightsaber=false;f.cool.weapon=40;f.attack.punch=0;f.attack.kick=0;f.attack.katana=0;sfx('lightsaberSwing');return}
  if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=mode==='classic'?46:34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}
  if(f.weapon==='Snake Launcher'){
   const hand=f.nodes[f.dir>0?'handR':'handL'];
@@ -1393,6 +1426,7 @@ function weaponMapCount(){
 }
 function dropWeapon(f,vx=0,vy=-1.8){
  if(!f.weapon)return;
+ if(f.weapon==='Lightsaber')sfx('lightsaberOff');
  // Keep the map-wide cap strict. A held weapon is not a map pickup until dropped.
  if(weaponMapCount()>=TUNE.maxMapWeapons){f.weapon=null;f.weaponAmmo=0;return}
  pickups.push({type:'weapon',weapon:f.weapon,ammo:f.weapon==='RPG'?f.weaponAmmo:0,x:f.x,y:f.y-28,vx:vx+(f.dir*.8),vy,angle:rand(-.3,.3),spin:rand(-.22,.22),life:2100,falling:true,grace:5,ownerLock:f.id,ownerLockTimer:38});
@@ -1412,7 +1446,7 @@ function nextSpawnWeapon(){
 function spawnWeaponDrop(){
  if(weaponMapCount()>=TUNE.maxMapWeapons)return false;
  const x=rand(cameraX+90,Math.min(WORLD-90,cameraX+W-90));
- const weapon=nextSpawnWeapon();
+ const weapon=Math.random()<.08?'Lightsaber':nextSpawnWeapon();
  pickups.push({type:'weapon',weapon,ammo:weapon==='RPG'?3:0,x,y:-22,vx:rand(-.35,.35),vy:0,angle:rand(-.25,.25),spin:rand(-.045,.045),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
  crateTimer=rand(TUNE.weaponSpawnMin,TUNE.weaponSpawnMax);
  return true;
@@ -1421,10 +1455,10 @@ function pickupWeapon(f,q,index){
  const picked=q.weapon;
  if(f.weapon)dropWeapon(f,f.dir*.8,-1.4);
  f.weapon=picked;f.weaponAmmo=picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):0;
- spawnBurst(q.x,q.y,'#9ceeff',13);
- spawnBurst(q.x,q.y,'#fff0ba',5);
+ spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ff334d':'#9ceeff',picked==='Lightsaber'?18:13);
+ spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ffe1e5':'#fff0ba',5);
  callout=picked.toUpperCase()+'!';calloutTimer=.7;calloutAge=0;
- sfx('pickup');pickups.splice(index,1);
+ sfx(picked==='Lightsaber'?'lightsaberIgnite':'pickup');pickups.splice(index,1);
 }
 function pointSegmentDistanceSq(px,py,ax,ay,bx,by){
  const dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;
@@ -1653,7 +1687,7 @@ function spawnSnake(owner,target,x,y,angleOffset=0){
  const speed=3.15;snakes.push({owner:owner.id,targetId:target.id,x,y,vx:dx/d*speed,vy:dy/d*speed+angleOffset,life:540,health:22,biteCooldown:24,phase:rand(0,Math.PI*2),trail:[]});
 }
 function hitEnemySnakeWithMelee(attacker,kind){
- const damage=kind==='katana'?11:kind==='kick'?9:6,reach=kind==='katana'?132:kind==='kick'?108:94;let best=-1,bestD=Infinity;
+ const damage=kind==='lightsaber'?15:kind==='katana'?11:kind==='kick'?9:6,reach=kind==='lightsaber'?138:kind==='katana'?132:kind==='kick'?108:94;let best=-1,bestD=Infinity;
  for(let i=0;i<snakes.length;i++){const snake=snakes[i];if(snake.owner===attacker.id)continue;const dx=(snake.x-attacker.x)*attacker.dir,dy=snake.y-(attacker.y-25);if(dx< -10||dx>reach||Math.abs(dy)>58)continue;const d=Math.hypot(dx-48,dy);if(d<bestD&&d<53){bestD=d;best=i}}
  if(best<0)return false;const snake=snakes[best];snake.health-=damage;spawnBurst(snake.x,snake.y,'#8bf18a',7);if(snake.health<=0){spawnBurst(snake.x,snake.y,'#b5ffa8',13);snakes.splice(best,1)}sfx('block');return true;
 }
@@ -1684,6 +1718,22 @@ function updateSnakes(){
 }
 function updateCasings(){for(let i=casings.length-1;i>=0;i--){const c=casings[i];c.vy+=.22;c.x+=c.vx;c.y+=c.vy;c.angle+=c.spin;const floor=groundY(c.x)-2;if(c.y>floor){c.y=floor;c.vy*=-.32;c.vx*=.72;c.spin*=.5}c.life--;if(c.life<=0)casings.splice(i,1)}}
 function spawnBurst(x,y,color,count=8){for(let i=0;i<count;i++)particles.push({x,y,vx:rand(-3.8,3.8),vy:rand(-4.2,2),life:rand(13,31),max:31,color,size:rand(1.4,3.4)})}
+function spawnSaberSparks(x,y,count=14){const colors=['#ff263f','#ff7180','#ffc3ca','#fff4f5'];for(let i=0;i<count;i++){const angle=rand(0,Math.PI*2),speed=rand(1.4,5.2);particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:rand(10,23),max:23,color:colors[Math.floor(Math.random()*colors.length)],size:rand(1.2,2.8),kind:'streak',length:rand(2,7)})}}
+function applyLightsaberBurn(target,source){if(!target.alive||(target.burn&&target.burn.ticksLeft>0))return;target.burn={ticksLeft:4,timer:15,fxTimer:0,sourceId:source.id}}
+function updateLightsaberBurns(){
+ for(const f of players){if(!f.burn)continue;if(!f.alive){f.burn=null;continue}
+  const burn=f.burn;burn.timer--;burn.fxTimer--;
+  if(burn.fxTimer<=0){const node=f.nodes[Math.random()<.5?'chest':'shoulder'+(Math.random()<.5?'L':'R')];particles.push({x:node.x+rand(-4,4),y:node.y+rand(-5,5),vx:rand(-.7,.7),vy:rand(-1.8,-.4),life:rand(8,14),max:14,color:Math.random()<.5?'#ff3c4f':'#ffad62',size:rand(1.5,2.8),kind:'streak',length:rand(2,5)});burn.fxTimer=5}
+  if(burn.timer>0)continue;f.health=Math.max(0,f.health-(mode==='classic'?.85:1));f.flash=Math.max(f.flash,2);spawnSaberSparks(f.nodes.chest.x,f.nodes.chest.y,3);burn.ticksLeft--;
+  if(f.health<=0){const source=players.find(p=>p.id===burn.sourceId);killFighter(f,true,Math.sign(f.x-(source?source.x:f.x-1))||-1);f.burn=null;continue}
+  if(burn.ticksLeft<=0)f.burn=null;else burn.timer=15;
+ }
+}
+function updateSaberTrails(){
+ for(let i=saberTrails.length-1;i>=0;i--){saberTrails[i].life--;if(saberTrails[i].life<=0)saberTrails.splice(i,1)}
+ for(const f of players){if(!f.alive||f.weapon!=='Lightsaber'||f.attack.lightsaber<=0)continue;const blade=lightsaberBladeSegment(f,false);saberTrails.push({x1:blade.a.x,y1:blade.a.y,x2:blade.b.x,y2:blade.b.y,life:9,maxLife:9})}
+ if(saberTrails.length>90)saberTrails.splice(0,saberTrails.length-90);
+}
 function updateParticles(){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=p.kind==='smoke'?.018:.12;p.vx*=p.kind==='smoke'?.96:.985;p.life--;if(p.life<=0)particles.splice(i,1)}for(let i=slashes.length-1;i>=0;i--){slashes[i].life--;if(slashes[i].life<=0)slashes.splice(i,1)}for(let i=explosions.length-1;i>=0;i--){explosions[i].life--;if(explosions[i].life<=0)explosions.splice(i,1)}}
 function closestSegmentPair(p1,q1,p2,q2){
  const d1={x:q1.x-p1.x,y:q1.y-p1.y},d2={x:q2.x-p2.x,y:q2.y-p2.y},r={x:p1.x-p2.x,y:p1.y-p2.y};
@@ -1956,7 +2006,7 @@ function madBallAIPlan(f,o){
   const dx=o&&o.alive?o.x-f.x:0,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir;
   f.dir=toward;
   const nearby=o&&o.alive&&dist<126;
-  const enemyAttacking=nearby&&(o.attack.punch>0||o.attack.kick>0||o.attack.katana>0);
+  const enemyAttacking=nearby&&(o.attack.punch>0||o.attack.kick>0||o.attack.katana>0||o.attack.lightsaber>0);
   const block=nearby&&enemyAttacking&&f.guardCooldown<=0&&b.personality==='conservative';
   let punch=false,kick=false,use=false;
   if(nearby&&!block&&f.weapon&&f.cool.weapon<=0&&dist<122)use=true;
@@ -2022,10 +2072,11 @@ function resolveMadBallHits(){
  for(const f of players)if(f.alive&&!madBallIsSafe(f)&&madBallTouchesFighter(f))killFighter(f,true,Math.sign(f.x-madBallHazard.x)||-1);
 }
 function update(dt){
+ syncLightsaberHum();
  if(mode==='menu'||mode==='finished')return;
  advanceMadBall(dt);
  updateOriginalBoxes();
- for(const f of players)updateFighter(f,getCombatTarget(f));collideFighters();resolveMadBallHits();updateArenaCrate();updateArenaLaser(dt);updateBullets();updateRockets();updateSnakes();updatePickups();updateCasings();updateParticles();
+ for(const f of players)updateFighter(f,getCombatTarget(f));updateLightsaberBurns();updateSaberTrails();collideFighters();resolveMadBallHits();updateArenaCrate();updateArenaLaser(dt);updateBullets();updateRockets();updateSnakes();updatePickups();updateCasings();updateParticles();
  // Count every weapon pickup on the map, whether it is falling or settled.
  // Pause the spawn clock while the map is full; resume when one is collected.
  if(weaponMapCount()<TUNE.maxMapWeapons){crateTimer-=dt;if(crateTimer<=0)spawnWeaponDrop();}
@@ -2351,6 +2402,11 @@ function drawWeaponSprite(weapon){
   path('#70472f','#bd986a',.8);ctx.fillRect(-15,-2,9,7);path('#394758','#8494a4',1);ctx.fillRect(-7,-6,25,10);
   path('#e1ba77','#e6d1a4',.7);ctx.fillRect(13,-7,12,3);ctx.fillRect(13,-1,12,3);
   line(25,-7,25,2,'#172333',1.3);
+ }else if(weapon==='Lightsaber'){
+  const flicker=.94+Math.sin(performance.now()*.031)*.035+Math.sin(performance.now()*.079)*.018;
+  ctx.save();ctx.globalAlpha=flicker;ctx.lineCap='round';ctx.shadowColor='#ff1a38';ctx.shadowBlur=23;line(7,-2,88,-10,'#e91d39',15);ctx.shadowBlur=15;line(8,-2,87,-10,'#ff4057',9);ctx.shadowBlur=7;line(9,-2,86,-10,'#fff0f2',3.2);
+  ctx.globalAlpha=.5+Math.sin(performance.now()*.047)*.18;ctx.shadowBlur=10;line(28,-4,34,-9,'#ff8c9b',1.4);line(55,-7,61,-12,'#ff8c9b',1.2);ctx.globalAlpha=1;ctx.shadowBlur=6;
+  path('#171c25','#8995a4',1.1);ctx.beginPath();ctx.moveTo(-15,-4);ctx.lineTo(5,-6);ctx.lineTo(11,-4);ctx.lineTo(11,3);ctx.lineTo(5,5);ctx.lineTo(-15,3);ctx.closePath();ctx.fill();ctx.stroke();path('#313b49','#d0d7e0',.85);ctx.fillRect(-5,-5,4,9);ctx.fillRect(2,-5,3,9);path('#8a2738','#ed7786',.8);ctx.fillRect(-13,-2,6,3);path('#252a34','#9aa6b3',1);ctx.fillRect(8,-6,4,11);ctx.restore();
  }else if(weapon==='Katana'){
   line(-11,1,20,-4,'#eaf8ff',3.5);line(-11,-5,-8,7,'#b88958',4);
  }else{
@@ -2397,22 +2453,22 @@ function drawFighter(f){
  // Flat, clean circular head, sized to read clearly at normal gameplay scale.
  ctx.beginPath();ctx.arc(headX,headY,headR,0,Math.PI*2);ctx.fill();
 
- if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);ctx.shadowBlur=12;drawWeaponSprite(f.weapon);ctx.restore()}
+ if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);if(f.weapon==='Lightsaber')ctx.rotate(lightsaberAngle(f));ctx.shadowBlur=f.weapon==='Lightsaber'?22:12;drawWeaponSprite(f.weapon);ctx.restore()}
  if(f.block){ctx.globalAlpha=.32;ctx.strokeStyle=f.parryTimer>0?'#9ef6ff':'#dff5ff';ctx.lineWidth=f.parryTimer>0?3:2;ctx.beginPath();ctx.arc(f.x,f.y-24,34,-1.15,1.15);ctx.stroke()}
  ctx.restore();
 }
 function drawWeaponShape(q){
  ctx.save();ctx.translate(q.x-cameraX,q.y);ctx.rotate(q.angle||0);
- ctx.shadowColor=q.weapon==='Snake Launcher'?'#45ff79':q.weapon==='RPG'?'#c4d19a':'#96abc0';
- ctx.shadowBlur=q.weapon==='Snake Launcher'?13:8;
+ ctx.shadowColor=q.weapon==='Lightsaber'?'#ff1a38':q.weapon==='Snake Launcher'?'#45ff79':q.weapon==='RPG'?'#c4d19a':'#96abc0';
+ ctx.shadowBlur=q.weapon==='Lightsaber'?20:q.weapon==='Snake Launcher'?13:8;
  drawWeaponSprite(q.weapon);
  ctx.restore();
 }
 function drawPickups(){
  for(const q of pickups){
-  const label=q.weapon==='Assault Rifle'?'RIFLE':q.weapon==='Snake Launcher'?'SNAKE LAUNCHER':q.weapon.toUpperCase();
-  if(q.falling){ctx.save();ctx.strokeStyle=q.weapon==='Snake Launcher'?'rgba(112,255,134,.45)':q.weapon==='RPG'?'rgba(255,171,101,.55)':'rgba(196,226,255,.35)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x-cameraX,q.y-8);ctx.lineTo(q.x-cameraX-q.vx*2,q.y-23);ctx.stroke();ctx.restore()}
-  ctx.save();ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle=q.weapon==='Snake Launcher'?'#9bffa8':q.weapon==='RPG'?'#d6e0bd':'#dceaff';ctx.shadowColor='#07111f';ctx.shadowBlur=5;ctx.fillText(label,q.x-cameraX,q.y-16);ctx.restore();drawWeaponShape(q);
+  const saber=q.weapon==='Lightsaber',label=q.weapon==='Assault Rifle'?'RIFLE':q.weapon==='Snake Launcher'?'SNAKE LAUNCHER':q.weapon.toUpperCase();
+  if(q.falling){ctx.save();ctx.strokeStyle=saber?'rgba(255,48,70,.72)':q.weapon==='Snake Launcher'?'rgba(112,255,134,.45)':q.weapon==='RPG'?'rgba(255,171,101,.55)':'rgba(196,226,255,.35)';ctx.lineWidth=saber?3:2;ctx.shadowColor=saber?'#ff1a38':'transparent';ctx.shadowBlur=saber?12:0;ctx.beginPath();ctx.moveTo(q.x-cameraX,q.y-8);ctx.lineTo(q.x-cameraX-q.vx*2,q.y-23);ctx.stroke();ctx.restore()}
+  ctx.save();ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle=saber?'#ff7d8d':q.weapon==='Snake Launcher'?'#9bffa8':q.weapon==='RPG'?'#d6e0bd':'#dceaff';ctx.shadowColor=saber?'#ff1a38':'#07111f';ctx.shadowBlur=saber?9:5;ctx.fillText(label,q.x-cameraX,q.y-16);ctx.restore();drawWeaponShape(q);
  }
 }
 function drawBullets(){ctx.save();ctx.translate(-cameraX,0);for(const b of bullets){ctx.strokeStyle=b.color;ctx.lineWidth=b.size;ctx.shadowColor=b.color;ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(b.x-b.vx*1.15,b.y-b.vy*1.15);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.shadowBlur=0}ctx.restore()}
@@ -2438,7 +2494,8 @@ function drawSnakes(){
 function drawEffects(){
  ctx.save();ctx.translate(-cameraX,0);
  for(const e of explosions){const t=1-e.life/e.maxLife,alpha=clamp(e.life/e.maxLife,0,1),radius=e.radius*(.22+t*.78);ctx.globalAlpha=alpha*.34;const glow=ctx.createRadialGradient(e.x,e.y,2,e.x,e.y,radius);glow.addColorStop(0,'#fff2b4');glow.addColorStop(.26,'#ffb14f');glow.addColorStop(.62,'#f05b32');glow.addColorStop(1,'rgba(103,39,34,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(e.x,e.y,radius,0,Math.PI*2);ctx.fill();ctx.globalAlpha=alpha*.9;ctx.strokeStyle='#ffd58a';ctx.lineWidth=7*(1-t)+1;ctx.shadowColor='#ff8b44';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(e.x,e.y,radius*.78,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;ctx.shadowBlur=0}
- for(const s of slashes){const alpha=clamp(s.life/18,0,1);ctx.globalAlpha=alpha;ctx.strokeStyle='#eaf8ff';ctx.shadowColor='#9ee9ff';ctx.shadowBlur=18;ctx.lineWidth=5;ctx.beginPath();const start=s.dir>0?-.9:Math.PI-.9, end=s.dir>0?.9:Math.PI+.9;ctx.arc(s.x,s.y,43,start,end);ctx.stroke();ctx.globalAlpha=1}
+ for(const t of saberTrails){const alpha=clamp(t.life/t.maxLife,0,1);ctx.lineCap='round';ctx.globalAlpha=alpha*.22;ctx.strokeStyle='#ff1537';ctx.shadowColor='#ff1738';ctx.shadowBlur=22;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.62;ctx.shadowBlur=12;ctx.lineWidth=8;ctx.strokeStyle='#ff4059';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.88;ctx.shadowBlur=7;ctx.lineWidth=2.4;ctx.strokeStyle='#ffe7ea';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke()}
+ for(const s of slashes){const alpha=clamp(s.life/(s.kind==='lightsaber-impact'?11:18),0,1);ctx.globalAlpha=alpha;if(s.kind==='lightsaber-impact'){const glow=ctx.createRadialGradient(s.x,s.y,1,s.x,s.y,19);glow.addColorStop(0,'rgba(255,247,248,.95)');glow.addColorStop(.22,'rgba(255,95,114,.86)');glow.addColorStop(1,'rgba(255,28,55,0)');ctx.fillStyle=glow;ctx.shadowColor='#ff203e';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(s.x,s.y,19*(1.12-alpha*.12),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;continue}if(s.kind==='lightsaber'){ctx.strokeStyle='#ff2545';ctx.shadowColor='#ff1b3d';ctx.shadowBlur=22;ctx.lineWidth=13;ctx.beginPath();const start=s.dir>0?-1.02:Math.PI-1.02,end=s.dir>0?1.02:Math.PI+1.02;ctx.arc(s.x,s.y,55,start,end);ctx.stroke();ctx.globalAlpha=alpha*.8;ctx.strokeStyle='#ffe5e8';ctx.shadowBlur=10;ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,55,start,end);ctx.stroke()}else{ctx.strokeStyle='#eaf8ff';ctx.shadowColor='#9ee9ff';ctx.shadowBlur=18;ctx.lineWidth=5;ctx.beginPath();const start=s.dir>0?-.9:Math.PI-.9,end=s.dir>0?.9:Math.PI+.9;ctx.arc(s.x,s.y,43,start,end);ctx.stroke()}ctx.globalAlpha=1}
  for(const p of particles){ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.color;ctx.strokeStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=p.kind==='smoke'?2:5;if(p.kind==='smoke'){ctx.beginPath();ctx.arc(p.x,p.y,p.size*(1+(1-p.life/p.max)*.75),0,Math.PI*2);ctx.fill()}else if(p.kind==='streak'){ctx.lineWidth=p.size;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*(p.length||12),p.y-p.vy*(p.length||12));ctx.stroke()}else ctx.fillRect(p.x,p.y,p.size,p.size)}ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore();
 }
 function drawCrown(x,y){ctx.save();ctx.translate(x-cameraX,y);ctx.fillStyle='#ffe17e';ctx.strokeStyle='#fff0b0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(-9,-11);ctx.lineTo(-3,-5);ctx.lineTo(0,-13);ctx.lineTo(4,-5);ctx.lineTo(10,-11);ctx.lineTo(9,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
