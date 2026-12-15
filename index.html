@@ -318,7 +318,7 @@ const BG_MUSIC_URL='https://incompetech.com/music/royalty-free/mp3-royaltyfree/R
 function syncBackgroundMusic(){
  try{
   if(!bgMusic){bgMusic=new Audio(BG_MUSIC_URL);bgMusic.loop=true;bgMusic.preload='auto';}
-  bgMusic.volume=soundOn?.34:0;
+  bgMusic.volume=soundOn?.16:0;
   if(soundOn&&bgMusic.paused){const attempt=bgMusic.play();if(attempt&&typeof attempt.catch==='function')attempt.catch(()=>{});}
  }catch(e){/* Music is optional if the browser or remote host cannot play it. */}
 }
