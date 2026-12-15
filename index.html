@@ -865,11 +865,44 @@ function drawTerrain(){
  ctx.restore();
 }
 function drawFighter(f){
- const n=f.nodes;if(!f.alive&&f.y>H+180)return;ctx.save();ctx.translate(-cameraX,0);const color=f.flash?'#fff':f.color;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=f.color;ctx.shadowBlur=f.alive?8:3;
- const bone=(a,b,w=5)=>{ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(n[a].x,n[a].y);ctx.lineTo(n[b].x,n[b].y);ctx.stroke()};
- // Keep the same simulated joints, but render them as one clean, connected stick figure.
- bone('head','neck',4.4);bone('neck','chest',5.1);bone('chest','pelvis',5.8);bone('shoulderL','shoulderR',4.8);bone('chest','shoulderL',4.6);bone('shoulderL','elbowL',4.8);bone('elbowL','handL',4.8);bone('chest','shoulderR',4.6);bone('shoulderR','elbowR',4.8);bone('elbowR','handR',4.8);bone('pelvis','hipL',4.7);bone('hipL','hipR',4.4);bone('hipL','kneeL',4.8);bone('kneeL','footL',4.8);bone('pelvis','hipR',4.7);bone('hipR','kneeR',4.8);bone('kneeR','footR',4.8);
- ctx.beginPath();ctx.arc(n.head.x,n.head.y,9,0,Math.PI*2);ctx.fill();
+ const n=f.nodes;if(!f.alive&&f.y>H+180)return;
+ ctx.save();ctx.translate(-cameraX,0);
+ const color=f.flash?'#fff':f.color;
+ ctx.strokeStyle=color;ctx.fillStyle=color;
+ ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.shadowColor=f.color;ctx.shadowBlur=f.alive?3:1;
+
+ // Render a simple Stick Fight-style silhouette. The invisible neck and
+ // joint nodes remain in the physical skeleton; they are not drawn as anatomy.
+ // The visual head follows both head and neck motion, but sits lower so it
+ // joins directly to the torso without a visible neck.
+ const headX=n.head.x*.25+n.neck.x*.75;
+ const headY=n.head.y*.20+n.neck.y*.80+8;
+ const headR=10;
+ const bone=(a,b,w=6)=>{ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(n[a].x,n[a].y);ctx.lineTo(n[b].x,n[b].y);ctx.stroke()};
+ const limb=(names,w=5.8)=>{
+  ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(n[names[0]].x,n[names[0]].y);
+  for(let i=1;i<names.length;i++)ctx.lineTo(n[names[i]].x,n[names[i]].y);
+  ctx.stroke();
+ };
+
+ // One uninterrupted spine, emerging from the bottom of the round head.
+ ctx.lineWidth=6.4;ctx.beginPath();
+ ctx.moveTo(headX,headY+headR*.82);
+ ctx.lineTo(n.chest.x,n.chest.y);
+ ctx.lineTo(n.pelvis.x,n.pelvis.y);
+ ctx.stroke();
+
+ // Minimal shoulder and hip joins. No drawn neck, exposed joints or circles.
+ bone('shoulderL','shoulderR',5.8);
+ limb(['shoulderL','elbowL','handL'],5.8);
+ limb(['shoulderR','elbowR','handR'],5.8);
+ limb(['pelvis','hipL','kneeL','footL'],6);
+ limb(['pelvis','hipR','kneeR','footR'],6);
+
+ // Flat, clean circular head, sized to read clearly at normal gameplay scale.
+ ctx.beginPath();ctx.arc(headX,headY,headR,0,Math.PI*2);ctx.fill();
+
  if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);ctx.shadowBlur=12;
   if(f.weapon==='Snake Launcher'){ctx.fillStyle='#123d25';ctx.strokeStyle='#70ff86';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(-5,-6,27,12,4);ctx.fill();ctx.stroke();ctx.fillStyle='#4de66d';ctx.fillRect(14,-3,13,6);ctx.beginPath();ctx.arc(-4,0,4,0,Math.PI*2);ctx.stroke()}
   else{ctx.strokeStyle=f.weapon==='Katana'?'#eaf8ff':f.weapon==='Assault Rifle'?'#ffcf75':'#ffe2a0';ctx.lineWidth=f.weapon==='Katana'?4:5;ctx.beginPath();if(f.weapon==='Katana'){ctx.moveTo(0,0);ctx.lineTo(31,-12)}else{ctx.moveTo(0,0);ctx.lineTo(17,1)}ctx.stroke()}
