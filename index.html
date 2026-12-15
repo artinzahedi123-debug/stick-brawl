@@ -1270,7 +1270,7 @@ function updateFighter(f,other){
  updateDash(f);
  if(c.punch&&f.cool.punch<=0)startAttack(f,'punch');
  if(c.kick&&f.cool.kick<=0)startAttack(f,'kick');
- const weaponTrigger=f.ai?c.use:(f.weapon==='Assault Rifle'?c.use:c.useTap);
+ const weaponTrigger=f.ai?c.use:((f.weapon==='Assault Rifle'||f.weapon==='Pistol')?c.use:c.useTap);
  if(weaponTrigger&&f.cool.weapon<=0&&f.weapon&&other)useWeapon(f,other);
  // Multi-frame active windows: a moving opponent should not make a single
  // frame decide whether the whole punch or kick connects. Mark the attack
@@ -1527,7 +1527,7 @@ function useWeapon(f,other){
   if(snakes.length<=24){const spread=[[-6,-.28],[-2,-.09],[2,.09],[6,.28]];for(const [vertical,curve] of spread)spawnSnake(f,other,hand.x+f.dir*15,hand.y+vertical,curve)}
   f.cool.weapon=mode==='classic'?118:88;sfx('snake');screenShake=Math.max(screenShake,1.2);return;
  }
- const rifle=f.weapon==='Assault Rifle',hand=f.nodes[f.dir>0?'handR':'handL'];
+ const rifle=f.weapon==='Assault Rifle',fullAuto=rifle||f.weapon==='Pistol',hand=f.nodes[f.dir>0?'handR':'handL'];
  let shotVy=rand(-.24,.24);
  if(f.ai&&other&&other.alive){
   const travel=clamp(Math.abs(other.nodes.chest.x-hand.x)/(rifle?13:15),5,36);
@@ -1539,7 +1539,7 @@ function useWeapon(f,other){
  spawnBurst(hand.x+f.dir*13,hand.y,'#fff000',7);spawnActionSparks(hand.x+f.dir*13,hand.y,'#fff9bd',4);
  impulseMany(f,['hand'+(f.dir>0?'R':'L'),'elbow'+(f.dir>0?'R':'L'),'chest','neck'], -f.dir*(rifle?.85:1.45),-.10);
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
- f.cool.weapon=rifle?5:(mode==='classic'?38:27);sfx('shot');screenShake=Math.max(screenShake,.9);
+ f.cool.weapon=fullAuto?5:(mode==='classic'?38:27);sfx('shot');screenShake=Math.max(screenShake,.9);
 }
 function weaponMapCount(){
  let count=0;for(const q of pickups)if(q.type==='weapon')count++;
