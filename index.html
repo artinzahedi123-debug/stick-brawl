@@ -987,7 +987,7 @@ function spikeyKeepAIInGreenZone(f,action){
  const distanceFromRed=zones.safeDir>0?f.x-zones.redRight:zones.redLeft-f.x;
  // This is an AI steering rule, not a solid wall: it redirects decisions
  // back toward green whenever a bot approaches the red-zone boundary.
- if(tryingToEnterRed&&distanceFromRed<180){
+ if(tryingToEnterRed&&distanceFromRed<330){
   action={...action,left:zones.safeDir<0,right:zones.safeDir>0};
   f.aiBrain.spikeyZoneIntent='HOLD GREEN SAFE ZONE';
  }
