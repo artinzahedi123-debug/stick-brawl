@@ -27,7 +27,7 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 <header><div><div class="brand">STICK BRAWL</div><div class="tag">Laser arena · active ragdoll combat · movable crate · weapon drops</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
 <div class="stage">
 <canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between Original Arena, Laser Crate Arena and Mad Ball Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> choose Original Arena, Laser Crate Arena or Mad Ball Arena with four hiding dips and a giant spiked ball.</div></div></div>
+<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between Original Arena, Laser Crate Arena and Mad Ball Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> choose Original Arena, Laser Crate Arena or Mad Ball Arena with one hiding dip in 1/2 Player and three in Classic.</div></div></div>
 </div>
 <div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump.</div><div class="muted">Music: <a href="https://incompetech.com/music/royalty-free/index.html?Search=Search&amp;isrc=USUAN1400024" target="_blank" rel="noopener">"Run Amok" Kevin MacLeod (incompetech.com)</a> · Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>.</div></div>
 </div>
@@ -82,7 +82,8 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 // Enclosed laser arena. World dimensions stay unchanged.
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball';
 const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=36,MADBALL_DIP_RAMP=18;
-const MADBALL_DIPS=[310,950,1590];
+// Duel modes have one central shelter; Classic keeps three for the four-way match.
+let MADBALL_DIPS=[310,950,1590];
 const MADBALL_RADIUS=175,MADBALL_SPIKES=30,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
 let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 const ARENA_CEILING=72,ARENA_FLOOR=512,ARENA_WALL=26;
@@ -112,6 +113,8 @@ function resetMadBallHazard(){
 function setArenaMap(mapId){
  const nextMap=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].includes(mapId)?mapId:MAP_LASER;
  const changed=nextMap!==activeMap;
+ // One shared shelter in 1 Player and 2 Players; three shelters in Classic.
+ MADBALL_DIPS=mode==='classic'?[310,950,1590]:[950];
  activeMap=nextMap;
  platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:activeMap===MAP_LASER?LASER_PLATFORMS:[]).map(p=>({...p}));
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
@@ -308,13 +311,26 @@ function poseTargets(f){
  if(f.dashTimer>0){p.chest[0]+=9;p.chest[1]+=2;p.neck[0]+=12;p.head[0]+=16;p.shoulderL=[-20,-30];p.handL=[-35,-16];p.shoulderR=[-16,-27];p.handR=[-33,-10];p.kneeL[0]-=5;p.kneeR[0]-=5;p.footL[0]-=8;p.footR[0]-=8}
  if(f.doubleJumpFlash>0){p.chest[0]+=Math.sin(f.doubleJumpFlash*.7)*5;p.handL[0]-=9;p.handR[0]+=9;p.kneeL[1]-=5;p.kneeR[1]-=5}
  if(insideMadBallDip){
-  // Compact arms stay inside the flat-bottom footprint; legs settle into
-  // a relaxed crouch instead of running a gait cycle against the pit walls.
+  // Keep every limb inside the shelter, but retain compact combat poses so
+  // two fighters can visibly punch, kick and guard while contesting it.
   p.chest[0]=0;p.neck[0]=0;p.head[0]=0;
   p.shoulderL=[-12,-30];p.elbowL=[-16,-48];p.handL=[-17,-31];
   p.shoulderR=[12,-30];p.elbowR=[16,-48];p.handR=[17,-31];
   p.hipL=[-9,3];p.kneeL=[-11,28];p.footL=[-13,53];
   p.hipR=[9,3];p.kneeR=[11,28];p.footR=[13,53];
+  if(f.block){
+   p['elbow'+front]=[15,-42];p['hand'+front]=[18,-36];
+   p['elbow'+back]=[-15,-42];p['hand'+back]=[-18,-36];
+  }
+  if(f.attack.punch>0){
+   p['shoulder'+front]=[12,-30];p['elbow'+front]=[19,-35];p['hand'+front]=[25,-31];
+  }
+  if(f.attack.kick>0){
+   p['knee'+front]=[13,25];p['foot'+front]=[18,49];
+  }
+  if(f.attack.katana>0){
+   p['shoulder'+front]=[13,-30];p['elbow'+front]=[19,-32];p['hand'+front]=[24,-25];
+  }
  }
  return p;
 }
@@ -483,7 +499,7 @@ function showMapMenu(which){
  laser.addEventListener('click',()=>startGame(pendingGameMode,MAP_LASER));
  const madball=document.createElement('button');
  madball.className='map-choice';
- madball.innerHTML='<span class="map-name">MAD BALL ARENA</span><span class="map-detail">Four safe ground dips. A giant spiked ball sweeps across after 10 seconds.</span>';
+ madball.innerHTML='<span class="map-name">MAD BALL ARENA</span><span class="map-detail">One central hiding dip in 1/2 Player (three in Classic). A giant spiked ball sweeps across after 10 seconds.</span>';
  madball.addEventListener('click',()=>startGame(pendingGameMode,MAP_MADBALL));
  const back=document.createElement('button');
  back.className='map-back';
@@ -1251,18 +1267,9 @@ function collideFighters(){
  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
   const a=players[i],b=players[j];if(!a.alive||!b.alive)continue;
   const dx=b.x-a.x,dy=b.y-a.y;
-  let minGap=31,verticalReach=58;
-  if(activeMap===MAP_MADBALL){
-   const nearSameDip=MADBALL_DIPS.some(center=>
-    Math.abs(a.x-center)<MADBALL_DIP_HALF+MADBALL_DIP_RAMP+52&&
-    Math.abs(b.x-center)<MADBALL_DIP_HALF+MADBALL_DIP_RAMP+52
-   );
-   if(nearSameDip){
-    // Actual fighter body clearance around the narrow shelters. This is a
-    // pairwise physical collision, not an occupancy flag or AI restriction.
-    minGap=64;verticalReach=132;
-   }
-  }
+  // Keep the normal light body contact in every arena. A special wide
+  // separation radius in Mad Ball used to shove both fighters up the pit walls.
+  const minGap=31,verticalReach=58;
   if(Math.abs(dx)<minGap&&Math.abs(dy)<verticalReach){
    const dir=Math.sign(dx)||1,push=(minGap-Math.abs(dx))*.5;
    for(const f of [a,b])for(const name of ['pelvis','chest','hipL','hipR']){
@@ -1412,7 +1419,26 @@ function madBallShelterFor(f){
 function madBallAIPlan(f,o){
  if(activeMap!==MAP_MADBALL||!f.aiBrain||madBallHazard.passed)return null;
  const b=f.aiBrain,t=madBallHazard.elapsed;
- if(madBallHazard.active&&madBallIsSafe(f))return{left:false,right:false,jump:false,dash:false,block:true,punch:false,kick:false,use:false};
+ if(madBallHazard.active&&madBallIsSafe(f)){
+  if(o&&o.alive&&madBallIsSafe(o)){
+   // Once both fighters reach the same shelter, stop treating it as a hide
+   // command: let the AI fight for the space without walking itself outside.
+   const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir;
+   f.dir=toward;
+   const enemyAttacking=o.attack.punch>0||o.attack.kick>0||o.attack.katana>0;
+   const block=b.personality==='conservative'&&enemyAttacking&&dist<88&&f.guardCooldown<=0;
+   let punch=false,kick=false,use=false;
+   if(!block&&f.weapon&&f.cool.weapon<=0&&dist<108)use=true;
+   else if(!block&&dist<104&&f.cool.kick<=0&&b.attackPause<=0&&
+           (b.personality==='aggressive'||o.block||f.health<o.health||Math.random()<.12)){
+    kick=true;b.attackPause=14;
+   }else if(!block&&dist<94&&f.cool.punch<=0&&b.attackPause<=0){
+    punch=true;b.attackPause=11;
+   }
+   return{left:false,right:false,jump:false,dash:false,block,punch,kick,use};
+  }
+  return{left:false,right:false,jump:false,dash:false,block:true,punch:false,kick:false,use:false};
+ }
  const start=b.personality==='conservative'?6.9:b.personality==='aggressive'?7.75:8.15;
  if(t<start)return null;
  if(!b.madBallDecision){
