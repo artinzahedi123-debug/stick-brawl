@@ -190,9 +190,10 @@ const RADII={head:8,neck:3,chest:5,pelvis:5,shoulderL:4,elbowL:3,handL:3,shoulde
 const MUSCLE_K={head:.105,neck:.145,chest:.17,shoulderL:.12,elbowL:.105,handL:.08,shoulderR:.12,elbowR:.105,handR:.08,hipL:.15,kneeL:.13,footL:.075,hipR:.15,kneeR:.13,footR:.075};
 function makeNode(x,y,name){return{x,y,px:x,py:y,name,r:RADII[name]||3,contact:false,surfaceY:Infinity,support:null}}
 function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
+ const maxHealth=mode==='classic'?330:MAX_HEALTH;
  const y=groundY(x)-57,nodes={},dir=id===0?1:-1;
  for(const name of NODE_NAMES){const [ox,oy]=REST[name];nodes[name]=makeNode(x+ox*dir,y+oy,name)}
- return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:MAX_HEALTH,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
+ return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
   attack:{punch:0,kick:0,katana:0},attackDone:{punch:false,kick:false,katana:false},cool:{punch:0,kick:0,weapon:0},weapon:null,flash:0,respawn:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0}:null};
@@ -385,9 +386,9 @@ function resetRound(){
   const spawns=[center-310,center-175,center+175,center+310];
   players=[
    makeFighter(spawns[0],'#ff586b',0,false,'YOU','human'),
-   makeFighter(spawns[1],'#58caff',1,true,'CAUTIOUS','cautious'),
-   makeFighter(spawns[2],'#9be36d',2,true,'AGGRESSIVE','aggressive'),
-   makeFighter(spawns[3],'#ffc66d',3,true,'BALANCED','balanced')
+   makeFighter(spawns[1],'#58caff',1,true,'PLAYER 2','conservative'),
+   makeFighter(spawns[2],'#9be36d',2,true,'PLAYER 3','aggressive'),
+   makeFighter(spawns[3],'#ffc66d',3,true,'PLAYER 4','balanced')
   ];
  }else{
   players=[makeFighter(center-130,'#ff586b',0,false,'PLAYER 1'),makeFighter(center+130,'#58caff',1,mode==='one','PLAYER 2')];
@@ -470,14 +471,15 @@ function getCombatTarget(f){
   const distance=Math.hypot(candidate.x-f.x,(candidate.y-f.y)*.72);
   const attacking=candidate.attack.punch>0||candidate.attack.kick>0||candidate.attack.katana>0;
   const armed=candidate.weapon?1:0;
+  const alreadyTargeted=players.filter(p=>p.ai&&p.id!==f.id&&p.alive&&p.aiBrain?.targetId===candidate.id).length;
   let value=distance;
-  if(brain.personality==='aggressive')value=distance*.70+candidate.health*.13-armed*22-(attacking?18:0);
-  else if(brain.personality==='cautious')value=distance*.92+armed*20-candidate.health*.035-(attacking?12:0);
-  else value=distance*.86+candidate.health*.075-armed*10-(attacking?10:0);
+  if(brain.personality==='aggressive')value=distance*.70+candidate.health*.13-armed*22-(attacking?18:0)+alreadyTargeted*38;
+  else if(brain.personality==='conservative')value=distance*.92+armed*20-candidate.health*.035-(attacking?24:0)+alreadyTargeted*165;
+  else value=distance*.86+candidate.health*.075-armed*10-(attacking?10:0)+alreadyTargeted*92;
   if(value<bestScore){bestScore=value;best=candidate}
  }
  brain.targetId=best?best.id:null;
- brain.targetSwapTimer=brain.personality==='aggressive'?rand(34,54):brain.personality==='cautious'?rand(55,82):rand(42,68);
+ brain.targetSwapTimer=brain.personality==='aggressive'?rand(72,108):brain.personality==='conservative'?rand(145,205):rand(105,155);
  return best;
 }
 function getControls(f,other){
@@ -524,7 +526,7 @@ function aiChoosePickup(f,o,range){
    const current=aiWeaponQuality(f.weapon,range);
    const upgrade=candidate-current;
    if(upgrade<(f.aiBrain.personality==='aggressive'?.04:.14))continue;
-   interest=(.62+upgrade*.9)*(f.aiBrain.personality==='aggressive'?1.28:f.aiBrain.personality==='cautious'?.88:1);
+   interest=(.62+upgrade*.9)*(f.aiBrain.personality==='aggressive'?1.28:f.aiBrain.personality==='conservative'?.88:1);
   }
   // A nearby human may win the race, but the AI still contests pickups
   // it can reach quickly rather than abandoning every contested crate.
@@ -607,7 +609,7 @@ function aiThink(f,o){
  // Defence has a reaction delay and cooldown; the AI cannot refresh a
  // guard throughout every frame of the player's attack animation.
  if(imminentMelee&&dist<104&&b.blockTimer<=0&&b.guardCooldown<=0){
-  const readChance=b.personality==='cautious'?.68:f.health<o.health?.60:.43;
+  const readChance=b.personality==='conservative'?.68:f.health<o.health?.60:.43;
   if(Math.random()<readChance)b.blockTimer=rand(3,5);
   b.guardCooldown=rand(34,48);
  }
@@ -616,7 +618,7 @@ function aiThink(f,o){
  // Decide whether going for a weapon is worth temporarily disengaging.
  const pickup=aiChoosePickup(f,o,dist);
  const immediateDanger=dist<88&&(o.weapon==='Katana'||enemyAttacking||o.health>f.health+30);
- const lootCommit=!!pickup&&(!f.weapon||pickup.distance<(b.personality==='aggressive'?285:b.personality==='cautious'?175:210))&&!immediateDanger;
+ const lootCommit=!!pickup&&(!f.weapon||pickup.distance<(b.personality==='aggressive'?285:b.personality==='conservative'?175:210))&&!immediateDanger;
  let moveDir=0,jump=false,dash=false,block=b.blockTimer>0,punch=false,kick=false,use=false;
  let desiredJumpY=null;
 
@@ -648,7 +650,7 @@ function aiThink(f,o){
 
   // Keep purposeful spacing instead of colliding with the player and
   // repeatedly attacking at point-blank range.
-  if(b.personality==='cautious'&&dist<minRange+24){moveDir=-toward;block=block||b.guardCooldown<12}
+  if(b.personality==='conservative'&&dist<minRange+24){moveDir=-toward;block=block||b.guardCooldown<12}
   else if(b.personality==='aggressive'&&dist<65){moveDir=toward}
   else if(dist<38){moveDir=-toward}
   else if(dist<minRange-18){moveDir=-toward}
@@ -663,10 +665,14 @@ function aiThink(f,o){
    else if(dist<75){moveDir=-toward}
   }else if(!f.weapon){
    if(dist>=34&&dist<=68&&f.cool.punch<=1&&b.attackPause<=0){
-    punch=true;b.attackPause=b.personality==='aggressive'?rand(13,23):b.personality==='cautious'?rand(29,40):rand(24,35);
+    punch=true;b.attackPause=mode==='classic'
+     ?(b.personality==='aggressive'?rand(27,39):b.personality==='conservative'?rand(56,78):rand(42,60))
+     :(b.personality==='aggressive'?rand(13,23):b.personality==='conservative'?rand(29,40):rand(24,35));
    }else if(dist>45&&dist<=82&&f.cool.kick<=1&&b.attackPause<=0&&
             (f.health<48||o.attack.punch>0||Math.random()<.018)){
-    kick=true;b.attackPause=b.personality==='aggressive'?rand(23,33):rand(32,43);
+    kick=true;b.attackPause=mode==='classic'
+     ?(b.personality==='aggressive'?rand(35,48):b.personality==='conservative'?rand(58,76):rand(46,62))
+     :(b.personality==='aggressive'?rand(23,33):rand(32,43));
    }
   }else if(katana){
    if(dist>=35&&dist<=89&&f.cool.weapon<=1&&!o.block)use=true;
@@ -685,13 +691,19 @@ function aiThink(f,o){
    else if(f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=19}
   }
   if(incomingMelee&&dist<48&&f.grounded&&f.dashCooldown<=0&&!block){moveDir=-toward;dash=true}
+  if(mode==='classic'&&b.personality==='conservative'&&f.health<f.maxHealth*.42&&o.health>f.health+25){
+   moveDir=-toward;
+   if(dist<155)block=true;
+   if(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher')use=dist<390&&dist>90&&f.cool.weapon<=1;
+   b.mode='recover';
+  }
   // A ranged opponent gets flanked vertically; don't run straight into bullets.
   if(o.weapon&&o.weapon!=='Katana'&&dist<210&&f.grounded&&b.jumpLock<=0&&Math.random()<.012){jump=true;b.jumpLock=20}
  }
 
  // The cautious Classic fighter tries to use crates/platforms as cover
  // when its selected opponent has a ranged weapon.
- if(b.personality==='cautious'&&o.weapon&&o.weapon!=='Katana'){
+ if(b.personality==='conservative'&&o.weapon&&o.weapon!=='Katana'){
   const coverX=aiCoverPoint(f,o);
   if(coverX!==null){moveDir=Math.abs(coverX-f.x)>20?Math.sign(coverX-f.x):0;b.mode='cover'}
  }
@@ -713,7 +725,8 @@ function aiThink(f,o){
  // Dash is reserved for a real purpose: closing a ranged gap, reaching loot,
  // escaping a corner, or avoiding a threatening close-range attack.
  if(!dash&&f.grounded&&f.dashCooldown<=0){
-  if(moveDir===toward&&dist>190&&!isRanged&&Math.random()<.07)dash=true;
+  const chaseDashChance=mode==='classic'?(b.personality==='aggressive'?.045:b.personality==='conservative'?.006:.02):.07;
+  if(moveDir===toward&&dist>190&&!isRanged&&Math.random()<chaseDashChance)dash=true;
   if(moveDir===-toward&&dist<82&&incomingMelee)dash=true;
  }
 
@@ -888,7 +901,8 @@ function applyHit(target,source,damage,knockback,heavy,kind){
   return 'parry';
  }
  const guardBreak=facingBlock&&heavy&&damage>=13;
- const amount=facingBlock?(guardBreak?Math.ceil(damage*.62):Math.max(1,Math.ceil(damage*.24))):damage;
+ const rawAmount=facingBlock?(guardBreak?Math.ceil(damage*.62):Math.max(1,Math.ceil(damage*.24))):damage;
+ const amount=mode==='classic'?Math.max(1,Math.round(rawAmount*.85)):rawAmount;
  target.health=Math.max(0,target.health-amount);target.flash=7;
  if(facingBlock){
   target.muscleShock=Math.max(target.muscleShock,guardBreak?.48:.22);
@@ -920,18 +934,18 @@ function killFighter(f,launch=true,dir=1){
 // Weapons are independent tumbling objects when dropped; falling drops can be caught in mid-air.
 // ================================================================
 function useWeapon(f,other){
- if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}
+ if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=mode==='classic'?46:34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}
  if(f.weapon==='Snake Launcher'){
   const hand=f.nodes[f.dir>0?'handR':'handL'];
   if(snakes.length<15){spawnSnake(f,other,hand.x+f.dir*15,hand.y-3,-.16);spawnSnake(f,other,hand.x+f.dir*15,hand.y+3,.16)}
-  f.cool.weapon=88;sfx('snake');screenShake=Math.max(screenShake,1.2);return;
+  f.cool.weapon=mode==='classic'?118:88;sfx('snake');screenShake=Math.max(screenShake,1.2);return;
  }
  const rifle=f.weapon==='Assault Rifle',hand=f.nodes[f.dir>0?'handR':'handL'];
  bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*(rifle?13:15),vy:rand(-.24,.24),owner:f.id,damage:rifle?5:13,life:rifle?60:55,color:rifle?'#ffcf75':'#fff0ad',size:rifle?2.4:3.4});
  spawnBurst(hand.x+f.dir*13,hand.y,'#ffe09b',7);
  impulseMany(f,['hand'+(f.dir>0?'R':'L'),'elbow'+(f.dir>0?'R':'L'),'chest','neck'], -f.dir*(rifle?.85:1.45),-.10);
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
- f.cool.weapon=rifle?8:27;sfx('shot');screenShake=Math.max(screenShake,.9);
+ f.cool.weapon=rifle?(mode==='classic'?15:8):(mode==='classic'?38:27);sfx('shot');screenShake=Math.max(screenShake,.9);
 }
 function weaponMapCount(){
  let count=0;for(const q of pickups)if(q.type==='weapon')count++;
@@ -1097,7 +1111,7 @@ function updateSnakes(){
   const speed=3.65,curve=Math.sin(s.phase)*.43,desiredVX=dx/d*speed-dy/d*curve,desiredVY=dy/d*speed+dx/d*curve;
   s.vx=lerp(s.vx,desiredVX,.105);s.vy=lerp(s.vy,desiredVY,.105);s.x=clamp(s.x+s.vx,8,WORLD-8);s.y=clamp(s.y+s.vy,24,H-18);
   s.trail.unshift({x:s.x,y:s.y});if(s.trail.length>9)s.trail.pop();
-  if(d<22&&s.biteCooldown<=0){const incoming=Math.sign(s.vx)||Math.sign(dx),guarded=target.block&&target.dir===-incoming;if(guarded){spawnBurst(s.x,s.y,'#a7f1ff',4);s.biteCooldown=26;sfx('block')}else{target.health=Math.max(0,target.health-2);target.flash=5;spawnBurst(s.x,s.y,'#7eea83',4);s.biteCooldown=36;sfx('snakeHit');if(target.health<=0)killFighter(target,true,-incoming)}}
+  if(d<22&&s.biteCooldown<=0){const incoming=Math.sign(s.vx)||Math.sign(dx),guarded=target.block&&target.dir===-incoming;if(guarded){spawnBurst(s.x,s.y,'#a7f1ff',4);s.biteCooldown=26;sfx('block')}else{target.health=Math.max(0,target.health-(mode==='classic'?1.7:2));target.flash=5;spawnBurst(s.x,s.y,'#7eea83',4);s.biteCooldown=36;sfx('snakeHit');if(target.health<=0)killFighter(target,true,-incoming)}}
   if(s.life<=0){snakes.splice(i,1)}
  }
 }
@@ -1229,7 +1243,7 @@ function updateArenaLaser(dt){
   if(!f.alive)continue;
   if(!laserHitsFighter(f,ray))continue;
   // Half of maximum HP per second while inside the beam (110 HP/sec).
-  f.health=Math.max(0,f.health-arenaLaser.damagePerSecond*dt);
+  f.health=Math.max(0,f.health-arenaLaser.damagePerSecond*dt*(mode==='classic'?.85:1));
   f.flash=Math.max(f.flash,1);
   f.laserFxTimer=(f.laserFxTimer||0)-dt;
   if(f.laserFxTimer<=0){spawnBurst(f.x,f.y-24,'#ffe36a',3);f.laserFxTimer=.16}
@@ -1275,7 +1289,9 @@ function update(dt){
   }
  }
  if(calloutTimer>0){calloutTimer-=dt;calloutAge+=dt}
- const mid=players.reduce((s,p)=>s+p.x,0)/players.length;cameraX+=(clamp(mid-W/2,0,WORLD-W)-cameraX)*.075;screenShake=Math.max(0,screenShake-dt*20);
+ if(mode==='classic')cameraX=0;
+ else{const mid=players.reduce((sum,p)=>sum+p.x,0)/players.length;cameraX+=(clamp(mid-W/2,0,WORLD-W)-cameraX)*.075}
+ screenShake=Math.max(0,screenShake-dt*20);
 }
 
 // ================================================================
@@ -1482,12 +1498,12 @@ function drawHUD(){
  if(mode==='classic'){
   ctx.textAlign='center';ctx.font='900 10px system-ui';ctx.fillStyle='#c4d2e6';
   ctx.fillText('CLASSIC FREE-FOR-ALL · ROUND '+round,W/2,11);
-  const names=['YOU','CAUTIOUS','AGGRESSIVE','BALANCED'],slotW=225,gap=8,startX=38;
+  const names=['YOU','PLAYER 2','PLAYER 3','PLAYER 4'],slotW=225,gap=8,startX=38;
   for(let i=0;i<players.length;i++){
    const f=players[i],x=startX+i*(slotW+gap),color=f.color;
    ctx.textAlign='left';ctx.font='900 11px system-ui';ctx.fillStyle=color;ctx.fillText(names[i]+'  '+(score[i]||0),x,27);
    ctx.fillStyle='#34445b';ctx.fillRect(x,33,slotW,10);
-   ctx.fillStyle=color;ctx.fillRect(x,33,slotW*clamp(f.health/MAX_HEALTH,0,1),10);
+   ctx.fillStyle=color;ctx.fillRect(x,33,slotW*clamp(f.health/(f.maxHealth||MAX_HEALTH),0,1),10);
    ctx.font='9px system-ui';ctx.fillStyle=f.alive?'#d2deef':'#8190a5';
    ctx.fillText((f.weapon||'FISTS')+(f.alive?'':' · OUT'),x,57);
    if(f.alive&&Math.max(...score)>0&&score[i]===Math.max(...score))drawCrown(f.x,f.nodes.head.y-20);
@@ -1514,7 +1530,22 @@ function drawHUD(){
 }
 function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,punchIn=1+Math.sin(Math.min(1,t*5)*Math.PI)*.16;ctx.save();ctx.globalAlpha=clamp(calloutTimer*2,0,1);ctx.translate(W/2,H*.34);ctx.scale(punchIn,punchIn);ctx.textAlign='center';ctx.font='1000 40px system-ui';ctx.fillStyle='#effaff';ctx.strokeStyle='#20344d';ctx.lineWidth=5;ctx.shadowColor='#62caff';ctx.shadowBlur=20;ctx.strokeText(callout,0,0);ctx.fillText(callout,0,0);ctx.restore()}
 function draw(){
- ctx.clearRect(0,0,W,H);ctx.save();if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));drawBackground();drawTerrain();if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();drawArenaPlatformCaps()}drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();if(mode!=='menu'){drawHUD();drawCallout()}else{ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56)}ctx.restore();
+ ctx.clearRect(0,0,W,H);ctx.save();
+ if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));
+ if(mode==='classic'){
+  cameraX=0;drawBackground();
+  const zoom=W/WORLD,top=88+(H-88-H*zoom)*.5;
+  ctx.save();ctx.translate(0,top);ctx.scale(zoom,zoom);
+  drawTerrain();if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();drawArenaPlatformCaps()}
+  drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();
+  ctx.restore();drawHUD();drawCallout();
+ }else{
+  drawBackground();drawTerrain();if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();drawArenaPlatformCaps()}
+  drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();
+  if(mode!=='menu'){drawHUD();drawCallout()}
+  else{ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56)}
+ }
+ ctx.restore();
 }
 
 // Fixed 60 Hz simulation keeps constraints and springs stable across screens.
