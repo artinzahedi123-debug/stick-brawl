@@ -1402,6 +1402,14 @@ function applyLocalizedImpact(target,dir,knockback,hitInfo,heavy){
   impulseNode(target.nodes[name],dir*knockback*.82*share,-knockback*lift*share);
  }
 }
+function applyMeleePush(target,dir,kind,scale=1){
+ if(kind!=='punch'&&kind!=='kick')return;
+ // Spread the shove across the whole ragdoll so a hit moves the fighter,
+ // rather than only flinging the arm or leg that made contact.
+ const strength=(kind==='kick'?2.35:1.55)*scale;
+ const lift=(kind==='kick'?.20:.06)*scale;
+ impulseMany(target,NODE_NAMES,dir*strength,-lift);
+}
 function triggerKnockdown(f,dir,force=2){
  if(!f.alive||f.knockdownTimer>0||f.recoverPending||f.getUpTimer>0)return false;
  f.knockdownTimer=TUNE.knockdownFrames;f.recoverPending=true;f.getUpTimer=0;
@@ -1466,6 +1474,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  if(facingBlock){
   const guardImpulse=lightRifleBullet?knockback*.08:guardBreak?knockback*.34:knockback*.13;
   applyLocalizedImpact(target,dir,guardImpulse,hitInfo,guardBreak);
+  applyMeleePush(target,dir,kind,guardBreak?.42:.16);
   target.muscleShock=Math.max(target.muscleShock,lightRifleBullet?.08:guardBreak?.52:.28);
   if(!lightRifleBullet)target.stunTimer=Math.max(target.stunTimer,guardBreak?8:3);
   if(guardBreak){
@@ -1480,6 +1489,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
   return;
  }
  applyLocalizedImpact(target,dir,lightRifleBullet?Math.min(knockback,.18):knockback,hitInfo,heavy);
+ applyMeleePush(target,dir,kind);
  target.muscleShock=Math.max(target.muscleShock,lightRifleBullet?.16:heavy?.78:.58);
  if(!lightRifleBullet){
   target.stunTimer=Math.max(target.stunTimer,heavy?10:5);
