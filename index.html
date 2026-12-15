@@ -375,12 +375,15 @@ function aiProjectileThreat(f){
  }
  return best;
 }
+function arenaSolidRects(){
+ return platforms.concat([{x:arenaCrate.x,y:arenaCrate.y,w:arenaCrate.w,h:arenaCrate.h}]);
+}
 function aiObstacleAhead(f,dir){
  if(!dir)return false;
  const footY=f.y+48;
- return boxes.some(box=>{
-  const gap=dir>0?box.x-(f.x+14):(f.x-14)-(box.x+box.w);
-  return gap>=-5&&gap<78&&footY>box.y-18&&f.y<box.y+box.h+30;
+ return arenaSolidRects().some(obstacle=>{
+  const gap=dir>0?obstacle.x-(f.x+14):(f.x-14)-(obstacle.x+obstacle.w);
+  return gap>=-5&&gap<78&&footY>obstacle.y-18&&f.y<obstacle.y+obstacle.h+30;
  });
 }
 function aiThink(f,o){
@@ -493,7 +496,7 @@ function aiThink(f,o){
   if(o.weapon&&o.weapon!=='Katana'&&dist<210&&f.grounded&&b.jumpLock<=0&&Math.random()<.012){jump=true;b.jumpLock=20}
  }
 
- // Jump over boxes, climb toward a raised opponent/item, or recover when trapped.
+ // Jump over the crate or climb toward a raised opponent/item.
  const obstacle=aiObstacleAhead(f,moveDir);
  if(obstacle&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=false}
  if(desiredJumpY===null&&dy< -62&&dist<215&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=true;b.framesSinceJump=0}
@@ -840,7 +843,7 @@ function updateBullets(){
  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx;b.y+=b.vy;b.vy+=.012;b.life--;let didHit=false;const target=players[1-b.owner];
   for(let si=snakes.length-1;si>=0;si--){const snake=snakes[si];if(snake.owner===b.owner)continue;if(Math.hypot(b.x-snake.x,b.y-snake.y)<13){snake.health-=b.damage>=10?13:7;spawnBurst(snake.x,snake.y,'#79ed83',5);didHit=true;if(snake.health<=0){spawnBurst(snake.x,snake.y,'#a5ff9d',12);snakes.splice(si,1)}break}}
   if(!didHit&&target&&target.alive){let closest=null,dist=Infinity;for(const name of ['head','chest','pelvis','shoulderL','shoulderR','armL','armR']){const j=target.nodes[name];if(!j)continue;const d=Math.hypot(b.x-j.x,b.y-j.y);if(d<dist){dist=d;closest=j}}if(dist<15){const result=applyHit(target,players[b.owner],b.damage,b.damage>10?2.2:1.35,false,'bullet');if(result==='parry'){b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x+=Math.sign(b.vx)*13;b.color='#9ef6ff';b.life=Math.min(b.life,48);spawnBurst(b.x,b.y,'#9ef6ff',7)}else{spawnBurst(b.x,b.y,'#fff4bd',9);didHit=true}}}
-  for(const box of boxes)if(!didHit&&b.x>box.x&&b.x<box.x+box.w&&b.y>box.y&&b.y<box.y+box.h){spawnBurst(b.x,b.y,'#ffd88a',5);didHit=true}
+  for(const obstacle of arenaSolidRects())if(!didHit&&b.x>obstacle.x&&b.x<obstacle.x+obstacle.w&&b.y>obstacle.y&&b.y<obstacle.y+obstacle.h){spawnBurst(b.x,b.y,'#ffd88a',5);didHit=true}
   if(b.x<0||b.x>WORLD||b.y>H+90||b.life<=0)didHit=true;if(didHit)bullets.splice(i,1);
  }
 }
