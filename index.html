@@ -175,7 +175,7 @@ const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX
 let spikeyPlatforms=[];
 let spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:5,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:5};
 function resetSpikeyArena(){
- spikeyPlatforms=[0,1,2,3].map(index=>({index,x:70+index*440,y:208,prevY:208,homeY:208,w:410,h:46,spikeDepth:46}));
+ spikeyPlatforms=[0,1,2,3].map(index=>({index,x:70+index*440,y:-40,prevY:-40,homeY:-40,w:410,h:46,spikeDepth:46}));
  spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:5,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:5};
 }
 function spikeyActivePair(){return spikeyPlatforms.slice(spikeyArena.activePair*2,spikeyArena.activePair*2+2)}
@@ -220,7 +220,7 @@ function spikeTriangleTouchesFighter(f,ax,ay,bx,by,cx,cy){
 }
 function resolveSpikeyCrushes(){
  if(activeMap!==MAP_SPIKEY||spikeyPlatforms.length!==4)return;
- const roofY=172,roofTip=199,roofStart=72,roofEnd=WORLD-72;
+ const roofY=-108,roofTip=-80,roofStart=72,roofEnd=WORLD-72;
  for(const f of players){
   if(!f.alive)continue;
   let hit=false,hitX=f.x,hitY=roofTip;
@@ -950,8 +950,10 @@ function spikeyAIPlan(f,o){
   let dir=leftDistance<rightDistance?-1:1;
   if(o&&o.alive&&Math.abs(o.x-f.x)<160){if(dir<0&&o.x<left+35)dir=1;else if(dir>0&&o.x>right-35)dir=-1}
   const remaining=dir<0?leftDistance:rightDistance,dash=remaining>60&&f.dashCooldown<=0&&f.grounded;
-  const jump=f.grounded&&remaining>45&&state.phase==='warning'&&b.jumpLock<=0;
-  if(jump)b.jumpLock=18;
+  const groundJump=f.grounded&&remaining>45&&state.phase==='warning'&&b.jumpLock<=0;
+  const airJump=!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=9&&b.jumpLock<=0&&(state.phase==='warning'||state.phase==='interval');
+  const jump=groundJump||airJump;
+  if(jump){b.jumpLock=18;if(f.grounded){b.doubleJumpWanted=true;b.framesSinceJump=0}else b.doubleJumpWanted=false}
   return{left:dir<0,right:dir>0,jump,dash,block:false,punch:false,kick:false,use:false};
  }
  const aggressive=b.personality==='aggressive'||b.personality==='chaotic';
@@ -1224,7 +1226,6 @@ function updateFighter(f,other){
  if(f.stunTimer>0)f.stunTimer--;
  f.impactMeter=Math.max(0,f.impactMeter-TUNE.impactMeterDecay);
  const c=getControls(f,other),pelvis=root(f);
- if(f.ai&&activeMap===MAP_SPIKEY){if(f.aiBrain)f.aiBrain.doubleJumpWanted=false;if(!f.grounded){c.jump=false;f.jumpBuffer=0}}
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
  if(downed||recovering||f.stunTimer>0){
   c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;
@@ -2508,7 +2509,7 @@ function drawSpikeyTerrain(){
  ctx.fillStyle=floorGrad;ctx.fillRect(0,ARENA_FLOOR,WORLD,H+100-ARENA_FLOOR);
  ctx.fillStyle='#dce8f1';ctx.shadowColor='#f5fbff';ctx.shadowBlur=12;
  ctx.fillRect(ARENA_WALL,ARENA_FLOOR-3,WORLD-ARENA_WALL*2,4);ctx.shadowBlur=0;
- const railX=72,railY=124,railW=WORLD-144,railH=48;
+ const railX=72,railY=-155,railW=WORLD-144,railH=48;
  ctx.fillStyle='#080a2a';ctx.fillRect(railX,railY,railW,railH);
  ctx.fillStyle='#11143a';ctx.fillRect(railX,railY+railH-5,railW,5);
  for(let x=railX+14;x<railX+railW-8;x+=35){
