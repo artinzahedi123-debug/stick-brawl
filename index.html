@@ -29,7 +29,7 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 <canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas>
 <div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between the classic Original Arena and the Laser Crate Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> choose Original Arena for classic terrain or Laser Crate Arena for the rotating laser challenge.</div></div></div>
 </div>
-<div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump.</div></div>
+<div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump.</div><div class="muted">Music: <a href="https://incompetech.com/music/royalty-free/index.html?Search=Search&amp;isrc=USUAN1400024" target="_blank" rel="noopener">"Run Amok" Kevin MacLeod (incompetech.com)</a> · Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>.</div></div>
 </div>
 <script>
 (()=>{
@@ -118,8 +118,17 @@ function groundY(x){
 // ================================================================
 // Web Audio: synthesized hits, weapons, ambience and round stings.
 // ================================================================
-let audioCtx=null,masterGain=null,soundOn=true;
+let audioCtx=null,masterGain=null,soundOn=true,bgMusic=null;
+const BG_MUSIC_URL='https://incompetech.com/music/royalty-free/mp3-royaltyfree/Run%20Amok.mp3';
+function syncBackgroundMusic(){
+ try{
+  if(!bgMusic){bgMusic=new Audio(BG_MUSIC_URL);bgMusic.loop=true;bgMusic.preload='auto';}
+  bgMusic.volume=soundOn?.34:0;
+  if(soundOn&&bgMusic.paused){const attempt=bgMusic.play();if(attempt&&typeof attempt.catch==='function')attempt.catch(()=>{});}
+ }catch(e){/* Music is optional if the browser or remote host cannot play it. */}
+}
 function initAudio(){
+ syncBackgroundMusic();
  try{
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   if(!audioCtx){
@@ -407,6 +416,7 @@ function startClassic(){
  startGame('classic',randomMap);
 }
 function showMapMenu(which){
+ initAudio();
  pendingGameMode=which;
  overlayTitle.textContent='CHOOSE YOUR MAP';
  overlayText.textContent=(which==='one'?'1 PLAYER':'2 PLAYERS')+' · Select an arena for this match.';
