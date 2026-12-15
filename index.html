@@ -27,7 +27,7 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 <header><div><div class="brand">STICK BRAWL</div><div class="tag">Laser arena · active ragdoll combat · movable crate · weapon drops</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
 <div class="stage">
 <canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between the classic Original Arena and the Laser Crate Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> choose Original Arena for classic terrain or Laser Crate Arena for the rotating laser challenge.</div></div></div>
+<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between Original Arena, Laser Crate Arena and Mad Ball Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> choose Original Arena, Laser Crate Arena or Mad Ball Arena with four hiding dips and a giant spiked ball.</div></div></div>
 </div>
 <div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump.</div><div class="muted">Music: <a href="https://incompetech.com/music/royalty-free/index.html?Search=Search&amp;isrc=USUAN1400024" target="_blank" rel="noopener">"Run Amok" Kevin MacLeod (incompetech.com)</a> · Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>.</div></div>
 </div>
@@ -106,10 +106,16 @@ let activeMap=MAP_LASER,pendingGameMode='two';
 let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
 let arenaCrate={x:WORLD/2-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
 const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:.72,damagePerSecond:MAX_HEALTH*.5};
+function resetMadBallHazard(){
+ madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
+}
 function setArenaMap(mapId){
- activeMap=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].includes(mapId)?mapId:MAP_LASER;
+ const nextMap=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].includes(mapId)?mapId:MAP_LASER;
+ const changed=nextMap!==activeMap;
+ activeMap=nextMap;
  platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:activeMap===MAP_LASER?LASER_PLATFORMS:[]).map(p=>({...p}));
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
+ if(changed&&activeMap===MAP_MADBALL)resetMadBallHazard();
 }
 function randomArenaMap(excluding=null){
  const choices=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].filter(map=>map!==excluding);
@@ -426,11 +432,11 @@ function resetRound(){
  if(activeMap===MAP_ORIGINAL)boxes=ORIGINAL_BOXES.map(b=>({...b,vx:0,vy:0}));
  arenaCrate={x:center-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
- madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
  bullets=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=clamp(center-W/2,0,WORLD-W);
 }
 function startGame(which,mapId=activeMap){
  initAudio();mode=which;gameMode=which;setArenaMap(mapId);
+ if(activeMap===MAP_MADBALL)resetMadBallHazard();
  score=which==='classic'?[0,0,0,0]:[0,0];round=1;matchWinner=-1;slowTimer=0;hitStop=0;resetRound();overlay.classList.add('hidden');
 }
 function startClassic(){
