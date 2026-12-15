@@ -42,7 +42,7 @@ const TUNE={
   firstWeaponSpawnMax:3.0,
   weaponSpawnMin:4.8,              // subsequent weapon drops arrive every few seconds
   weaponSpawnMax:6.8,
-  maxFallingWeapons:2,             // limit active falling drops
+  maxMapWeapons:4,                 // total weapon pickups allowed on the map, falling or grounded
   weaponPickupRadius:29,
   guardDuration:28,                // timed guard window in 60 Hz frames
   parryWindow:8,                   // early frames of a guard can perfectly parry
@@ -701,8 +701,14 @@ function useWeapon(f,other){
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
  f.cool.weapon=rifle?8:27;sfx('shot');screenShake=Math.max(screenShake,.9);
 }
+function weaponMapCount(){
+ let count=0;for(const q of pickups)if(q.type==='weapon')count++;
+ return count;
+}
 function dropWeapon(f,vx=0,vy=-1.8){
  if(!f.weapon)return;
+ // Keep the map-wide cap strict. A held weapon is not a map pickup until dropped.
+ if(weaponMapCount()>=TUNE.maxMapWeapons){f.weapon=null;return}
  pickups.push({type:'weapon',weapon:f.weapon,x:f.x,y:f.y-28,vx:vx+(f.dir*.8),vy,angle:rand(-.3,.3),spin:rand(-.22,.22),life:2100,falling:true,grace:5,ownerLock:f.id,ownerLockTimer:38});
  f.weapon=null;
 }
@@ -718,10 +724,12 @@ function nextSpawnWeapon(){
  return weaponSpawnBag.pop();
 }
 function spawnWeaponDrop(){
+ if(weaponMapCount()>=TUNE.maxMapWeapons)return false;
  const x=rand(cameraX+90,Math.min(WORLD-90,cameraX+W-90));
  const weapon=nextSpawnWeapon();
  pickups.push({type:'weapon',weapon,x,y:-22,vx:rand(-.35,.35),vy:0,angle:rand(-.25,.25),spin:rand(-.045,.045),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
  crateTimer=rand(TUNE.weaponSpawnMin,TUNE.weaponSpawnMax);
+ return true;
 }
 function pickupWeapon(f,q,index){
  const picked=q.weapon;
@@ -832,7 +840,9 @@ function collideFighters(){
 function update(dt){
  if(mode==='menu'||mode==='finished')return;
  for(const f of players)updateFighter(f,players[1-f.id]);collideFighters();updateBullets();updateSnakes();updatePickups();updateCasings();updateParticles();
- crateTimer-=dt;if(crateTimer<=0&&pickups.filter(q=>q.falling).length<TUNE.maxFallingWeapons)spawnWeaponDrop();
+ // Count every weapon pickup on the map, whether it is falling or settled.
+ // Pause the spawn clock while the map is full; resume when one is collected.
+ if(weaponMapCount()<TUNE.maxMapWeapons){crateTimer-=dt;if(crateTimer<=0)spawnWeaponDrop();}
  for(const f of players)if(f.alive&&f.grounded&&Math.abs(nodeVelocity(root(f)).x)>.9&&Math.random()<.12)spawnBurst(f.x+rand(-7,7),groundY(f.x)-2,'#91a9c5',1);
  const alive=players.filter(p=>p.alive);
  if(!roundEnding&&alive.length===1){roundEnding=true;score[alive[0].id]++;callout=['PURE SKILL!','STOMPED!','NICE ONE!','DOMINATION!','CRUSHED!','WOW!'][Math.floor(Math.random()*6)];calloutTimer=1.65;calloutAge=0;sfx('win');roundTimer=1.65;}
@@ -948,8 +958,8 @@ function drawEffects(){
 }
 function drawCrown(x,y){ctx.save();ctx.translate(x-cameraX,y);ctx.fillStyle='#ffe17e';ctx.strokeStyle='#fff0b0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(-9,-11);ctx.lineTo(-3,-5);ctx.lineTo(0,-13);ctx.lineTo(4,-5);ctx.lineTo(10,-11);ctx.lineTo(9,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
 function drawHUD(){
- const l=players[0],r=players[1];ctx.save();ctx.fillStyle='#07101ddd';ctx.fillRect(0,0,W,84);ctx.font='900 16px system-ui';ctx.fillStyle='#ff7584';ctx.fillText('RED',24,23);ctx.fillStyle='#f3f7ff';ctx.font='800 14px system-ui';ctx.fillText(score[0],24,47);ctx.fillStyle='#58caff';ctx.font='900 16px system-ui';ctx.textAlign='right';ctx.fillText('BLUE',W-24,23);ctx.textAlign='left';ctx.fillStyle='#f3f7ff';ctx.font='800 14px system-ui';ctx.fillText(score[1],W-74,47);
- const bw=310;ctx.fillStyle='#34445b';ctx.fillRect(80,15,bw,14);ctx.fillStyle='#ff596d';ctx.fillRect(80,15,bw*l.health/MAX_HEALTH,14);ctx.fillStyle='#34445b';ctx.fillRect(W-80-bw,15,bw,14);ctx.fillStyle='#55caff';ctx.fillRect(W-80-bw+(bw*(1-r.health/MAX_HEALTH)),15,bw*r.health/MAX_HEALTH,14);ctx.font='10px system-ui';ctx.fillStyle='#aebfd7';ctx.textAlign='left';ctx.fillText(l.weapon||'FISTS',80,47);ctx.textAlign='right';ctx.fillText(r.weapon||'FISTS',W-80,47);ctx.font='9px system-ui';ctx.fillStyle=l.dashCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='left';ctx.fillText(l.dashCooldown<=0?'DASH READY':'DASH '+(l.dashCooldown/60).toFixed(1)+'s',80,62);ctx.fillStyle=r.dashCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='right';ctx.fillText(r.dashCooldown<=0?'DASH READY':'DASH '+(r.dashCooldown/60).toFixed(1)+'s',W-80,62);ctx.font='9px system-ui';ctx.fillStyle=l.guardCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='left';ctx.fillText(l.guardCooldown<=0?'GUARD READY':'GUARD '+(l.guardCooldown/60).toFixed(1)+'s',80,77);ctx.fillStyle=r.guardCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='right';ctx.fillText(r.guardCooldown<=0?'GUARD READY':'GUARD '+(r.guardCooldown/60).toFixed(1)+'s',W-80,77);ctx.fillStyle='#c4d2e6';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('ROUND '+round,W/2,25);ctx.fillText(mode==='one'?'VS COMPUTER · '+(players[1].aiBrain?players[1].aiBrain.mode.toUpperCase():'AI'):'LOCAL 2 PLAYER',W/2,48);if(score[0]>score[1]&&l.alive)drawCrown(l.x,l.nodes.head.y-20);else if(score[1]>score[0]&&r.alive)drawCrown(r.x,r.nodes.head.y-20);ctx.textAlign='left';ctx.restore();
+ const l=players[0],r=players[1],mapWeapons=weaponMapCount();ctx.save();ctx.fillStyle='#07101ddd';ctx.fillRect(0,0,W,84);ctx.font='900 16px system-ui';ctx.fillStyle='#ff7584';ctx.fillText('RED',24,23);ctx.fillStyle='#f3f7ff';ctx.font='800 14px system-ui';ctx.fillText(score[0],24,47);ctx.fillStyle='#58caff';ctx.font='900 16px system-ui';ctx.textAlign='right';ctx.fillText('BLUE',W-24,23);ctx.textAlign='left';ctx.fillStyle='#f3f7ff';ctx.font='800 14px system-ui';ctx.fillText(score[1],W-74,47);
+ const bw=310;ctx.fillStyle='#34445b';ctx.fillRect(80,15,bw,14);ctx.fillStyle='#ff596d';ctx.fillRect(80,15,bw*l.health/MAX_HEALTH,14);ctx.fillStyle='#34445b';ctx.fillRect(W-80-bw,15,bw,14);ctx.fillStyle='#55caff';ctx.fillRect(W-80-bw+(bw*(1-r.health/MAX_HEALTH)),15,bw*r.health/MAX_HEALTH,14);ctx.font='10px system-ui';ctx.fillStyle='#aebfd7';ctx.textAlign='left';ctx.fillText(l.weapon||'FISTS',80,47);ctx.textAlign='right';ctx.fillText(r.weapon||'FISTS',W-80,47);ctx.font='9px system-ui';ctx.fillStyle=l.dashCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='left';ctx.fillText(l.dashCooldown<=0?'DASH READY':'DASH '+(l.dashCooldown/60).toFixed(1)+'s',80,62);ctx.fillStyle=r.dashCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='right';ctx.fillText(r.dashCooldown<=0?'DASH READY':'DASH '+(r.dashCooldown/60).toFixed(1)+'s',W-80,62);ctx.font='9px system-ui';ctx.fillStyle=l.guardCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='left';ctx.fillText(l.guardCooldown<=0?'GUARD READY':'GUARD '+(l.guardCooldown/60).toFixed(1)+'s',80,77);ctx.fillStyle=r.guardCooldown<=0?'#9ef0c0':'#9aabc0';ctx.textAlign='right';ctx.fillText(r.guardCooldown<=0?'GUARD READY':'GUARD '+(r.guardCooldown/60).toFixed(1)+'s',W-80,77);ctx.fillStyle='#c4d2e6';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('ROUND '+round,W/2,25);ctx.fillText(mode==='one'?'VS COMPUTER · '+(players[1].aiBrain?players[1].aiBrain.mode.toUpperCase():'AI'):'LOCAL 2 PLAYER',W/2,48);ctx.font='900 10px system-ui';ctx.fillStyle=mapWeapons>=TUNE.maxMapWeapons?'#ffd27a':'#b9c8dc';ctx.fillText('WEAPONS '+mapWeapons+'/'+TUNE.maxMapWeapons,W/2,70);if(score[0]>score[1]&&l.alive)drawCrown(l.x,l.nodes.head.y-20);else if(score[1]>score[0]&&r.alive)drawCrown(r.x,r.nodes.head.y-20);ctx.textAlign='left';ctx.restore();
 }
 function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,punchIn=1+Math.sin(Math.min(1,t*5)*Math.PI)*.16;ctx.save();ctx.globalAlpha=clamp(calloutTimer*2,0,1);ctx.translate(W/2,H*.34);ctx.scale(punchIn,punchIn);ctx.textAlign='center';ctx.font='1000 40px system-ui';ctx.fillStyle='#effaff';ctx.strokeStyle='#20344d';ctx.lineWidth=5;ctx.shadowColor='#62caff';ctx.shadowBlur=20;ctx.strokeText(callout,0,0);ctx.fillText(callout,0,0);ctx.restore()}
 function draw(){
