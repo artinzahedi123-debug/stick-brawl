@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 1</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 2</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 4 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -964,21 +964,61 @@ function spikeyAIPlan(f,o){
  const b=f.aiBrain,zones=spikeyAIZones(),pair=spikeyActivePair();
  const onGreenSide=zones.safeDir>0?f.x>zones.deepGreenBoundary:f.x<zones.deepGreenBoundary;
  b.spikeyHazardZone={redLeft:zones.redLeft,redRight:zones.redRight,greenSide:zones.safeDir>0?'right':'left',safeTargetX:zones.safeTargetX,phase:zones.phase};
- if(onGreenSide){b.spikeyZoneIntent='GREEN SAFE ZONE';return null}
- // The active pair is the RED no-go zone. The opposite half is the GREEN
- // safe zone. AI deliberately navigates all the way into that safe half.
- const dx=zones.safeTargetX-f.x,dir=Math.sign(dx)||zones.safeDir,remaining=Math.abs(dx);
- const standingOnCrusher=f.grounded&&pair.some(p=>f.x>=p.x-22&&f.x<=p.x+p.w+22&&f.y<p.y+14&&f.y>p.y-130);
- const groundJump=standingOnCrusher&&b.jumpLock<=0;
- const airJump=!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=8&&b.jumpLock<=0;
- const jump=groundJump||airJump;
- if(jump){b.jumpLock=16;if(f.grounded){b.doubleJumpWanted=true;b.framesSinceJump=0}else b.doubleJumpWanted=false}
- const dash=remaining>120&&f.dashCooldown<=0&&(f.grounded||!f.airDashUsed);
- b.spikeyZoneIntent='EVACUATE RED → GREEN SAFE ZONE';
- b.spikeySafeTargetX=zones.safeTargetX;
- b.targetPickup=null;
- b.mode='evacuating crusher danger zone';
- return{left:dir<0,right:dir>0,jump,dash,block:false,punch:false,kick:false,use:false};
+ if(!onGreenSide){
+  // First priority is surviving: leave the red drop zone for the green side.
+  const dx=zones.safeTargetX-f.x,dir=Math.sign(dx)||zones.safeDir,remaining=Math.abs(dx);
+  const standingOnCrusher=f.grounded&&pair.some(p=>f.x>=p.x-22&&f.x<=p.x+p.w+22&&f.y<p.y+14&&f.y>p.y-130);
+  const groundJump=standingOnCrusher&&b.jumpLock<=0;
+  const airJump=!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=8&&b.jumpLock<=0;
+  const jump=groundJump||airJump;
+  if(jump){b.jumpLock=16;if(f.grounded){b.doubleJumpWanted=true;b.framesSinceJump=0}else b.doubleJumpWanted=false}
+  const dash=remaining>120&&f.dashCooldown<=0&&(f.grounded||!f.airDashUsed);
+  b.spikeyPushTargetId=null;b.spikeyZoneIntent='EVACUATE RED → GREEN SAFE ZONE';
+  b.spikeySafeTargetX=zones.safeTargetX;b.targetPickup=null;b.mode='evacuating crusher danger zone';
+  return{left:dir<0,right:dir>0,jump,dash,block:false,punch:false,kick:false,use:false};
+ }
+ // In Classic, bots can deliberately attack other bots from the green side.
+ // Stage on the safe side of the opponent, then shove them toward the red zone.
+ let pushTarget=null,bestScore=Infinity;
+ if(mode==='classic'){
+  for(const candidate of players){
+   if(!candidate.alive||!candidate.ai||candidate.id===f.id)continue;
+   const targetSafeDistance=zones.safeDir>0?candidate.x-zones.redRight:zones.redLeft-candidate.x;
+   if(targetSafeDistance< -24||targetSafeDistance>780||Math.abs(candidate.y-f.y)>160)continue;
+   const stagingX=clamp(candidate.x+zones.safeDir*52,ARENA_WALL+42,WORLD-ARENA_WALL-42);
+   const routeDistance=Math.abs(stagingX-f.x);
+   const alreadyTargeted=players.filter(p=>p.ai&&p.id!==f.id&&p.alive&&p.aiBrain?.spikeyPushTargetId===candidate.id).length;
+   const score=routeDistance+targetSafeDistance*.07+alreadyTargeted*175;
+   if(score<bestScore){bestScore=score;pushTarget=candidate}
+  }
+ }
+ if(pushTarget){
+  b.spikeyPushTargetId=pushTarget.id;
+  b.spikeyZoneIntent='PUSH AI TOWARD RED ZONE';
+  b.spikeySafeTargetX=zones.safeTargetX;
+  b.targetPickup=null;b.mode='crusher push hunt';
+  const pushDirection=-zones.safeDir;
+  const stagingX=clamp(pushTarget.x+zones.safeDir*52,ARENA_WALL+42,WORLD-ARENA_WALL-42);
+  const approach=stagingX-f.x,gap=Math.abs(pushTarget.x-f.x),verticalGap=Math.abs(pushTarget.y-f.y);
+  const moveDir=Math.abs(approach)>13?Math.sign(approach):0;
+  if(gap<108&&verticalGap<112){
+   if(f.cool.kick<=0&&b.attackPause<=0){
+    b.attackPause=15;
+    return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false};
+   }
+   if(f.cool.punch<=0&&b.attackPause<=0){
+    b.attackPause=12;
+    return{left:false,right:false,jump:false,dash:false,block:false,punch:true,kick:false,use:false};
+   }
+   // Keep pressing into the opponent while the melee cooldown recovers.
+   return{left:pushDirection<0,right:pushDirection>0,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
+  }
+  const dash=Math.abs(approach)>105&&f.dashCooldown<=0&&f.grounded;
+  return{left:moveDir<0,right:moveDir>0,jump:false,dash,block:false,punch:false,kick:false,use:false};
+ }
+ b.spikeyPushTargetId=null;
+ b.spikeyZoneIntent='GREEN SAFE ZONE';
+ return null;
 }
 function spikeyKeepAIInGreenZone(f,action){
  if(activeMap!==MAP_SPIKEY||!f.aiBrain||spikeyPlatforms.length!==4||!action)return action;
@@ -1271,7 +1311,8 @@ function updateFighter(f,other){
   // Retreating/spacing must not make the AI turn its back on the player.
   // During a weapon hunt it faces the pickup; otherwise it keeps tracking you.
   const pickupTarget=f.aiBrain&&f.aiBrain.mode==='weapon hunt'?f.aiBrain.targetPickup:null;
-  const facingX=pickupTarget?pickupTarget.x:(other?other.x:f.x+f.dir);
+  const spikeyPushTarget=activeMap===MAP_SPIKEY&&f.aiBrain?.spikeyPushTargetId!=null?players.find(candidate=>candidate.id===f.aiBrain.spikeyPushTargetId&&candidate.alive):null;
+  const facingX=pickupTarget?pickupTarget.x:spikeyPushTarget?spikeyPushTarget.x:(other?other.x:f.x+f.dir);
   f.dir=Math.sign(facingX-f.x)||f.dir;
  }else if(f.moveInput)f.dir=f.moveInput;
  // Ground dash is initiated before normal movement is applied.
@@ -2037,6 +2078,7 @@ function collideFighters(){
   let anyContact=false;
   for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
    const a=players[i],b=players[j];if(!a.alive||!b.alive)continue;
+   let spikeyRamApplied=false;
    if(Math.abs(a.x-b.x)>150||Math.abs(a.y-b.y)>145)continue;
    const contacts=[];
    for(const ca of HURTBOXES){
@@ -2070,6 +2112,13 @@ function collideFighters(){
       const jt=clamp(-vt/invSum,-TUNE.fighterContactFriction*impulse,TUNE.fighterContactFriction*impulse);
       applyCapsuleVelocityImpulse(a,ca,hit.s,-tx*jt,-ty*jt);
       applyCapsuleVelocityImpulse(b,cb,hit.t,tx*jt,ty*jt);
+      if(!spikeyRamApplied&&activeMap===MAP_SPIKEY&&(ca.part==='head'||ca.part==='torso'||cb.part==='head'||cb.part==='torso')){
+       const redDirection=-spikeyAIZones().safeDir;
+       const aRams=b.ai&&a.ai&&a.aiBrain?.spikeyPushTargetId===b.id&&Math.sign(a.moveInput)===redDirection&&Math.sign(b.x-a.x)===redDirection;
+       const bRams=a.ai&&b.ai&&b.aiBrain?.spikeyPushTargetId===a.id&&Math.sign(b.moveInput)===redDirection&&Math.sign(a.x-b.x)===redDirection;
+       if(aRams){impulseMany(b,NODE_NAMES,redDirection*.82,-.045);spikeyRamApplied=true}
+       else if(bRams){impulseMany(a,NODE_NAMES,redDirection*.82,-.045);spikeyRamApplied=true}
+      }
       if(ca.part==='head'||ca.part==='torso')registerBodyImpact(a,-nx,Math.abs(vn));
       if(cb.part==='head'||cb.part==='torso')registerBodyImpact(b,nx,Math.abs(vn));
      }
