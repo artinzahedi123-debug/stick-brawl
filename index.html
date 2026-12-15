@@ -291,7 +291,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
   impactMeter:0,stunTimer:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   wallJumpCooldown:0,shotgunRecoilFrames:0,
-  aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0}:null};
+  aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
 
 let mode='menu',gameMode='two',players=[],bullets=[],pickups=[],snakes=[],particles=[],casings=[],slashes=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
@@ -526,12 +526,12 @@ function resetRound(){
   const spawns=[center-310,center-175,center+175,center+310];
   players=[
    makeFighter(spawns[0],'#ff586b',0,false,'YOU','human'),
-   makeFighter(spawns[1],'#58caff',1,true,'PLAYER 2','conservative'),
-   makeFighter(spawns[2],'#9be36d',2,true,'PLAYER 3','aggressive'),
-   makeFighter(spawns[3],'#ffc66d',3,true,'PLAYER 4','balanced')
+   makeFighter(spawns[1],'#58caff',1,true,'PLAYER 2','aggressive'),
+   makeFighter(spawns[2],'#9be36d',2,true,'PLAYER 3','conservative'),
+   makeFighter(spawns[3],'#ffc66d',3,true,'PLAYER 4','chaotic')
   ];
  }else{
-  players=[makeFighter(center-130,'#ff586b',0,false,'PLAYER 1'),makeFighter(center+130,'#58caff',1,mode==='one','PLAYER 2',mode==='one'?'aggressive':'balanced')];
+  players=[makeFighter(center-130,'#ff586b',0,false,'PLAYER 1'),makeFighter(center+130,'#58caff',1,mode==='one','PLAYER 2',mode==='one'?'chaotic':'balanced')];
  }
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:activeMap===MAP_LASER?LASER_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
  arenaCrate={x:center-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
@@ -610,7 +610,10 @@ function getCombatTarget(f){
  const opponents=players.filter(candidate=>candidate.alive&&candidate.id!==f.id);
  if(!opponents.length)return null;
  if(!f.ai||mode!=='classic')return nearestLivingOpponent(f);
- const brain=f.aiBrain,locked=opponents.find(p=>p.id===brain.targetId);
+ const brain=f.aiBrain;
+ const revenge=opponents.find(p=>p.id===brain.retaliateId);
+ if(brain.retaliateTimer>0&&revenge&&brain.personality!=='conservative')return revenge;
+ const locked=opponents.find(p=>p.id===brain.targetId);
  if(locked&&brain.targetSwapTimer>0){brain.targetSwapTimer--;return locked}
  let best=null,bestScore=Infinity;
  for(const candidate of opponents){
@@ -621,11 +624,12 @@ function getCombatTarget(f){
   let value=distance;
   if(brain.personality==='aggressive')value=distance*.70+candidate.health*.13-armed*22-(attacking?18:0)+alreadyTargeted*38;
   else if(brain.personality==='conservative')value=distance*.92+armed*20-candidate.health*.035-(attacking?24:0)+alreadyTargeted*165;
+  else if(brain.personality==='chaotic')value=distance*.77+candidate.health*.085-armed*24-(attacking?20:0)+alreadyTargeted*18+Math.random()*72;
   else value=distance*.86+candidate.health*.075-armed*10-(attacking?10:0)+alreadyTargeted*92;
   if(value<bestScore){bestScore=value;best=candidate}
  }
  brain.targetId=best?best.id:null;
- brain.targetSwapTimer=brain.personality==='aggressive'?rand(72,108):brain.personality==='conservative'?rand(145,205):rand(105,155);
+ brain.targetSwapTimer=brain.personality==='aggressive'?rand(65,100):brain.personality==='conservative'?rand(150,220):brain.personality==='chaotic'?rand(38,78):rand(85,145);
  return best;
 }
 function getControls(f,other){
@@ -672,8 +676,9 @@ function aiChoosePickup(f,o,range){
    const candidate=aiWeaponQuality(q.weapon,range);
    const current=aiWeaponQuality(f.weapon,range);
    const upgrade=candidate-current;
-   if(upgrade<(f.aiBrain.personality==='aggressive'?.04:.14))continue;
-   interest=(.62+upgrade*.9)*(f.aiBrain.personality==='aggressive'?1.28:f.aiBrain.personality==='conservative'?.88:1);
+   if(upgrade<(f.aiBrain.personality==='aggressive'?.04:f.aiBrain.personality==='chaotic'?.02:.14))continue;
+   const pickupBias=f.aiBrain.personality==='aggressive'?1.28:f.aiBrain.personality==='conservative'?.84:f.aiBrain.personality==='chaotic'?1.34:1;
+   interest=(.62+upgrade*.9)*pickupBias;
   }
   // A nearby human may win the race, but the AI still contests pickups
   // it can reach quickly rather than abandoning every contested crate.
