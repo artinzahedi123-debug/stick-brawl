@@ -1261,8 +1261,8 @@ function triggerKnockdown(f,dir,force=2){
  f.knockdownTimer=TUNE.knockdownFrames;f.recoverPending=true;f.getUpTimer=0;
  f.knockdownCount++;f.impactMeter=0;f.stunTimer=0;f.muscleShock=1;
  f.block=false;f.guardTimer=0;f.parryTimer=0;f.guardCooldown=Math.max(f.guardCooldown,24);
- f.dashTimer=0;f.attack.punch=0;f.attack.kick=0;f.attack.katana=0;
- f.attackDone.punch=true;f.attackDone.kick=true;f.attackDone.katana=true;
+ f.dashTimer=0;f.attack.punch=0;f.attack.kick=0;f.attack.katana=0;f.attack.lightsaber=0;
+ f.attackDone.punch=true;f.attackDone.kick=true;f.attackDone.katana=true;f.attackDone.lightsaber=true;
  impulseNode(f.nodes.pelvis,dir*force*.22,-force*.16);
  impulseNode(f.nodes.chest,dir*force*.16,-force*.24);
  spawnBurst(f.x,f.y-24,'#eaf5ff',12);
