@@ -80,7 +80,11 @@ const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
 // Enclosed laser arena. World dimensions stay unchanged.
-const MAP_ORIGINAL='original',MAP_LASER='laser';
+const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball';
+const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=168,MADBALL_DIP_HALF=72,MADBALL_DIP_RAMP=42;
+const MADBALL_DIPS=[260,720,1180,1640];
+const MADBALL_RADIUS=132,MADBALL_SPIKES=24,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
+let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 const ARENA_CEILING=72,ARENA_FLOOR=512,ARENA_WALL=26;
 const ORIGINAL_PLATFORMS=[
  {x:150,y:368,w:155,h:15},{x:525,y:326,w:185,h:15},
@@ -103,12 +107,29 @@ let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
 let arenaCrate={x:WORLD/2-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
 const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:.72,damagePerSecond:MAX_HEALTH*.5};
 function setArenaMap(mapId){
- activeMap=mapId===MAP_ORIGINAL?MAP_ORIGINAL:MAP_LASER;
- platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:LASER_PLATFORMS).map(p=>({...p}));
+ activeMap=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].includes(mapId)?mapId:MAP_LASER;
+ platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:activeMap===MAP_LASER?LASER_PLATFORMS:[]).map(p=>({...p}));
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
+}
+function randomArenaMap(excluding=null){
+ const choices=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].filter(map=>map!==excluding);
+ return choices[Math.floor(Math.random()*choices.length)];
+}
+function madBallGroundY(x){
+ let y=MADBALL_FLOOR;
+ for(const center of MADBALL_DIPS){
+  const d=x-center,ad=Math.abs(d);
+  if(ad<=MADBALL_DIP_HALF)return MADBALL_FLOOR+MADBALL_DIP_DEPTH;
+  if(ad<MADBALL_DIP_HALF+MADBALL_DIP_RAMP){
+   const t=(MADBALL_DIP_HALF+MADBALL_DIP_RAMP-ad)/MADBALL_DIP_RAMP;
+   y=Math.max(y,MADBALL_FLOOR+MADBALL_DIP_DEPTH*t);
+  }
+ }
+ return y;
 }
 function groundY(x){
  if(activeMap===MAP_LASER)return ARENA_FLOOR;
+ if(activeMap===MAP_MADBALL)return madBallGroundY(x);
  x=clamp(x,0,WORLD);
  const spans=[[0,265,512,512],[265,450,512,448],[450,700,448,448],[700,910,448,502],[910,1210,502,502],[1210,1390,502,444],[1390,1650,444,444],[1650,1900,444,512]];
  for(const span of spans)if(x>=span[0]&&x<=span[1]){const t=(x-span[0])/(span[1]-span[0]);return span[2]+(span[3]-span[2])*t}
@@ -400,11 +421,12 @@ function resetRound(){
    makeFighter(spawns[3],'#ffc66d',3,true,'PLAYER 4','balanced')
   ];
  }else{
-  players=[makeFighter(center-130,'#ff586b',0,false,'PLAYER 1'),makeFighter(center+130,'#58caff',1,mode==='one','PLAYER 2')];
+  players=[makeFighter(center-130,'#ff586b',0,false,'PLAYER 1'),makeFighter(center+130,'#58caff',1,mode==='one','PLAYER 2',mode==='one'?'conservative':'balanced')];
  }
  if(activeMap===MAP_ORIGINAL)boxes=ORIGINAL_BOXES.map(b=>({...b,vx:0,vy:0}));
  arenaCrate={x:center-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
+ madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
  bullets=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=clamp(center-W/2,0,WORLD-W);
 }
 function startGame(which,mapId=activeMap){
@@ -412,8 +434,7 @@ function startGame(which,mapId=activeMap){
  score=which==='classic'?[0,0,0,0]:[0,0];round=1;matchWinner=-1;slowTimer=0;hitStop=0;resetRound();overlay.classList.add('hidden');
 }
 function startClassic(){
- const randomMap=Math.random()<.5?MAP_ORIGINAL:MAP_LASER;
- startGame('classic',randomMap);
+ startGame('classic',randomArenaMap());
 }
 function showMapMenu(which){
  initAudio();
@@ -429,12 +450,16 @@ function showMapMenu(which){
  laser.className='map-choice';
  laser.innerHTML='<span class="map-name">LASER CRATE ARENA</span><span class="map-detail">Movable centre crate, five platforms and a rotating laser hazard.</span>';
  laser.addEventListener('click',()=>startGame(pendingGameMode,MAP_LASER));
+ const madball=document.createElement('button');
+ madball.className='map-choice';
+ madball.innerHTML='<span class="map-name">MAD BALL ARENA</span><span class="map-detail">Four safe ground dips. A giant spiked ball sweeps across after 10 seconds.</span>';
+ madball.addEventListener('click',()=>startGame(pendingGameMode,MAP_MADBALL));
  const back=document.createElement('button');
  back.className='map-back';
  back.textContent='BACK';
  back.addEventListener('click',()=>showMenu('STICK BRAWL','Choose a match.'));
  overlayActions.className='actions map-actions';
- overlayActions.append(original,laser,back);
+ overlayActions.append(original,laser,madball,back);
  overlay.classList.remove('hidden');
 }
 function showMenu(title,text,final=false){
@@ -1260,10 +1285,84 @@ function updateArenaLaser(dt){
   if(f.health<=0)killFighter(f,true,Math.sign(f.x-arenaLaser.x)||1);
  }
 }
+function madBallIsSafe(f){
+ return MADBALL_DIPS.some(center=>Math.abs(f.x-center)<=MADBALL_DIP_HALF-19&&f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-95);
+}
+function madBallNearestDip(x){
+ let best=MADBALL_DIPS[0],distance=Infinity;
+ for(const center of MADBALL_DIPS){const d=Math.abs(center-x);if(d<distance){distance=d;best=center}}
+ return best;
+}
+function madBallShelterFor(f,share=false){
+ if(share){
+  const occupied=MADBALL_DIPS.filter(center=>players.some(p=>p.id!==f.id&&p.alive&&Math.abs(p.x-center)<MADBALL_DIP_HALF-20&&p.y>MADBALL_FLOOR+MADBALL_DIP_DEPTH-95));
+  if(occupied.length)return occupied.sort((a,b)=>Math.abs(a-f.x)-Math.abs(b-f.x))[0];
+ }
+ return madBallNearestDip(f.x);
+}
+function madBallAIPlan(f,o){
+ if(activeMap!==MAP_MADBALL||!f.aiBrain||madBallHazard.passed)return null;
+ const b=f.aiBrain,t=madBallHazard.elapsed;
+ if(madBallHazard.active&&madBallIsSafe(f))return{left:false,right:false,jump:false,dash:false,block:true,punch:false,kick:false,use:false};
+ const start=b.personality==='conservative'?6.9:b.personality==='aggressive'?7.75:8.15;
+ if(t<start)return null;
+ if(!b.madBallDecision){
+  if(b.personality==='balanced'&&Math.random()<.24)b.madBallDecision='late';
+  else if(b.personality==='balanced'&&Math.random()<.58)b.madBallDecision='share';
+  else b.madBallDecision='shelter';
+ }
+ if(b.personality==='aggressive'&&t<9.05&&o&&o.alive&&!madBallIsSafe(o)){
+  const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir;
+  if(dist<115&&Math.abs(o.y-f.y)<85&&f.cool.kick<=1&&b.attackPause<=0){
+   f.dir=toward;b.attackPause=44;
+   return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false};
+  }
+  if(dist<155){f.dir=toward;return{left:dx<0,right:dx>0,jump:false,dash:false,block:false,punch:false,kick:false,use:false}}
+ }
+ if(b.madBallDecision==='late'&&t<9.55&&madBallHazard.elapsed<10&&o&&o.alive){
+  const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir;f.dir=toward;
+  if(dist<88&&f.cool.kick<=1&&b.attackPause<=0){b.attackPause=55;return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:true,use:false}}
+  if(dist<140)return{left:dx<0,right:dx>0,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
+ }
+ if(t>=9.55)b.madBallDecision='shelter';
+ const goal=madBallShelterFor(f,b.madBallDecision==='share'),dx=goal-f.x,dist=Math.abs(dx);
+ if(dist<16&&madBallHazard.active)return{left:false,right:false,jump:false,dash:false,block:true,punch:false,kick:false,use:false};
+ const moveDir=dist>13?Math.sign(dx):0;
+ const dash=dist>78&&f.grounded&&f.dashCooldown<=0&&t>8.2&&(b.personality!=='conservative'||dist>125);
+ const threatened=o&&o.alive&&Math.abs(o.x-f.x)<84;
+ return{left:moveDir<0,right:moveDir>0,jump:false,dash,block:!!threatened,punch:false,kick:false,use:false};
+}
+function advanceMadBall(dt){
+ if(activeMap!==MAP_MADBALL)return;
+ const h=madBallHazard;h.elapsed+=dt;
+ if(!h.active&&!h.passed&&h.elapsed>=MADBALL_START_TIME){
+  h.active=true;h.x=WORLD+MADBALL_OUTER+12;h.y=MADBALL_FLOOR-MADBALL_RADIUS;h.rotation=0;
+  callout='MAD BALL! FIND A DIP!';calloutTimer=1.25;calloutAge=0;screenShake=Math.max(screenShake,2.5);
+ }
+ if(h.active){
+  h.x-=MADBALL_SPEED*dt;h.rotation-=dt*1.45;
+  if(h.x<-MADBALL_OUTER-12){h.active=false;h.passed=true;callout='MAD BALL CLEARED!';calloutTimer=1.1;calloutAge=0}
+ }
+}
+function madBallTouchesFighter(f){
+ const h=madBallHazard;if(!h.active||!f.alive)return false;
+ const radius=MADBALL_OUTER+7,r2=radius*radius;
+ for(const name of NODE_NAMES){const n=f.nodes[name],dx=n.x-h.x,dy=n.y-h.y;if(dx*dx+dy*dy<=r2)return true}
+ for(const [a,b] of BONDS){
+  const p=f.nodes[a],q=f.nodes[b],mx=(p.x+q.x)*.5,my=(p.y+q.y)*.5,dx=mx-h.x,dy=my-h.y;
+  if(dx*dx+dy*dy<=r2)return true;
+ }
+ return false;
+}
+function resolveMadBallHits(){
+ if(activeMap!==MAP_MADBALL||!madBallHazard.active)return;
+ for(const f of players)if(f.alive&&madBallTouchesFighter(f))killFighter(f,true,Math.sign(f.x-madBallHazard.x)||-1);
+}
 function update(dt){
  if(mode==='menu'||mode==='finished')return;
+ advanceMadBall(dt);
  updateOriginalBoxes();
- for(const f of players)updateFighter(f,getCombatTarget(f));collideFighters();updateArenaCrate();updateArenaLaser(dt);updateBullets();updateSnakes();updatePickups();updateCasings();updateParticles();
+ for(const f of players)updateFighter(f,getCombatTarget(f));collideFighters();resolveMadBallHits();updateArenaCrate();updateArenaLaser(dt);updateBullets();updateSnakes();updatePickups();updateCasings();updateParticles();
  // Count every weapon pickup on the map, whether it is falling or settled.
  // Pause the spawn clock while the map is full; resume when one is collected.
  if(weaponMapCount()<TUNE.maxMapWeapons){crateTimer-=dt;if(crateTimer<=0)spawnWeaponDrop();}
@@ -1292,8 +1391,9 @@ function update(dt){
     }
    }else{
     round++;
-    // Classic has a fresh 50% chance to switch to the other arena each round.
-    if(mode==='classic'&&Math.random()<.5)setArenaMap(activeMap===MAP_ORIGINAL?MAP_LASER:MAP_ORIGINAL);
+    // Classic keeps its current arena half the time; otherwise it switches
+    // evenly between the other two maps, including Mad Ball Arena.
+    if(mode==='classic'&&Math.random()<.5)setArenaMap(randomArenaMap(activeMap));
     resetRound();
    }
   }
