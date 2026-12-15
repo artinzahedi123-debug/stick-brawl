@@ -189,12 +189,12 @@ function updateSpikeyArena(dt){
   if(state.timer>=state.warningDuration){
    state.phase='drop';state.timer=0;
    callout='PLATFORM '+(p.index+1)+' DROPPING!';calloutTimer=.95;calloutAge=0;
-   sfx('warning');screenShake=Math.max(screenShake,1.1);
+   sfx('guard');screenShake=Math.max(screenShake,1.1);
   }
  }else if(state.phase==='drop'){
   const t=clamp(state.timer/state.dropDuration,0,1),ease=t*t*(3-2*t);
   p.y=p.homeY+(downY-p.homeY)*ease;
-  if(t>=1){state.phase='hold';state.timer=0;p.y=downY;screenShake=Math.max(screenShake,2.1);sfx('thud')}
+  if(t>=1){state.phase='hold';state.timer=0;p.y=downY;screenShake=Math.max(screenShake,2.1);sfx('land')}
  }else if(state.phase==='hold'){
   p.y=downY;
   if(state.timer>=state.holdDuration){state.phase='rise';state.timer=0}
