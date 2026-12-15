@@ -1229,6 +1229,12 @@ function tryMelee(attacker,target,kind){
 }
 function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  if(!target.alive)return;
+ const lightRifleBullet=kind==='bullet'&&hitInfo?.automaticRifle===true;
+ if(target.aiBrain&&source&&source.alive){
+  target.aiBrain.retaliateId=source.id;
+  target.aiBrain.retaliateTimer=rand(95,165);
+  if(target.aiBrain.personality==='chaotic'){target.aiBrain.mood='rush';target.aiBrain.moodTimer=rand(35,70)}
+ }
  const facingBlock=target.block&&target.dir===-source.dir;
  if(facingBlock&&target.parryTimer>0){
   target.parryTimer=0;target.flash=0;source.muscleShock=Math.max(source.muscleShock,.48);
@@ -1245,31 +1251,39 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  target.health=Math.max(0,target.health-amount);target.flash=7;
  const dir=Math.sign(target.x-source.x)||source.dir;
  if(facingBlock){
-  applyLocalizedImpact(target,dir,guardBreak?knockback*.34:knockback*.13,hitInfo,guardBreak);
-  target.muscleShock=Math.max(target.muscleShock,guardBreak?.52:.28);
-  target.stunTimer=Math.max(target.stunTimer,guardBreak?8:3);
+  const guardImpulse=lightRifleBullet?knockback*.08:guardBreak?knockback*.34:knockback*.13;
+  applyLocalizedImpact(target,dir,guardImpulse,hitInfo,guardBreak);
+  target.muscleShock=Math.max(target.muscleShock,lightRifleBullet?.08:guardBreak?.52:.28);
+  if(!lightRifleBullet)target.stunTimer=Math.max(target.stunTimer,guardBreak?8:3);
   if(guardBreak){
    target.block=false;target.guardTimer=0;target.parryTimer=0;
    if(target.aiBrain){target.aiBrain.blockTimer=0;target.aiBrain.guardCooldown=78}
    spawnBurst(target.x-source.dir*14,target.y-26,'#fff0ad',14);
-  }else spawnBurst(target.x-source.dir*14,target.y-26,'#ffe7a1',9);
-  sfx('block');screenShake=Math.max(screenShake,guardBreak?4.0:1.8);hitStop=Math.max(hitStop,guardBreak?3/60:2/60);
+  }else if(!lightRifleBullet)spawnBurst(target.x-source.dir*14,target.y-26,'#ffe7a1',9);
+  if(!lightRifleBullet)sfx('block');
+  screenShake=Math.max(screenShake,lightRifleBullet?.12:guardBreak?4.0:1.8);
+  if(!lightRifleBullet)hitStop=Math.max(hitStop,guardBreak?3/60:2/60);
   if(target.health<=0)killFighter(target,true,dir);
   return;
  }
- applyLocalizedImpact(target,dir,knockback,hitInfo,heavy);
- target.muscleShock=Math.max(target.muscleShock,heavy?.78:.58);
- target.stunTimer=Math.max(target.stunTimer,heavy?10:5);
- const partMultiplier=hitInfo?.part==='head'?1.25:1;
- const impactGain=(damage*.072+knockback*.32+(heavy?.35:0))*partMultiplier;
- target.impactMeter=Math.min(6,target.impactMeter+impactGain);
- if(target.weapon&&(heavy||damage>=13)&&Math.random()<(heavy?.62:.22))dropWeapon(target,dir*(heavy?2.5:1.2),-2.0);
- spawnBurst(target.x-dir*5,target.y-25,'#b94b62',7);spawnBurst(target.x,target.y-22,'#fff0da',4);
- sfx(kind==='kick'||kind==='katana'?'hit':'punch');
- screenShake=Math.max(screenShake,heavy?5:3.1);hitStop=Math.max(hitStop,(heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames)/60);
- if(target.impactMeter>=TUNE.knockdownImpactThreshold)triggerKnockdown(target,dir,clamp(knockback,1.4,3.5));
+ applyLocalizedImpact(target,dir,lightRifleBullet?Math.min(knockback,.18):knockback,hitInfo,heavy);
+ target.muscleShock=Math.max(target.muscleShock,lightRifleBullet?.16:heavy?.78:.58);
+ if(!lightRifleBullet){
+  target.stunTimer=Math.max(target.stunTimer,heavy?10:5);
+  const partMultiplier=hitInfo?.part==='head'?1.25:1;
+  const impactGain=(damage*.072+knockback*.32+(heavy?.35:0))*partMultiplier;
+  target.impactMeter=Math.min(6,target.impactMeter+impactGain);
+  if(target.weapon&&(heavy||damage>=13)&&Math.random()<(heavy?.62:.22))dropWeapon(target,dir*(heavy?2.5:1.2),-2.0);
+ }
+ spawnBurst(target.x-dir*5,target.y-25,lightRifleBullet?'#ffe7a8':'#b94b62',lightRifleBullet?2:7);
+ if(!lightRifleBullet)spawnBurst(target.x,target.y-22,'#fff0da',4);
+ if(!lightRifleBullet)sfx(kind==='kick'||kind==='katana'?'hit':'punch');
+ screenShake=Math.max(screenShake,lightRifleBullet?.16:heavy?5:3.1);
+ if(!lightRifleBullet)hitStop=Math.max(hitStop,(heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames)/60);
+ if(!lightRifleBullet&&target.impactMeter>=TUNE.knockdownImpactThreshold)triggerKnockdown(target,dir,clamp(knockback,1.4,3.5));
  if(target.health<=0)killFighter(target,true,dir);
-}function killFighter(f,launch=true,dir=1){
+}
+function killFighter(f,launch=true,dir=1){
  if(!f.alive)return;f.alive=false;f.muscleShock=1;f.block=false;f.knockdownTimer=0;f.recoverPending=false;f.getUpTimer=0;f.stunTimer=0;
  if(f.weapon)dropWeapon(f,dir*2.8,-3.4);
  if(launch){for(const name of NODE_NAMES){const j=f.nodes[name],side=name.includes('L')?-1:name.includes('R')?1:0;impulseNode(j,dir*rand(1.8,3.8)+side*.45,rand(-4.8,-1.2))}}
@@ -1303,7 +1317,14 @@ function useWeapon(f,other){
   f.cool.weapon=mode==='classic'?118:88;sfx('snake');screenShake=Math.max(screenShake,1.2);return;
  }
  const rifle=f.weapon==='Assault Rifle',hand=f.nodes[f.dir>0?'handR':'handL'];
- bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*(rifle?13:15),vy:rand(-.24,.24),owner:f.id,damage:rifle?5:13,life:rifle?60:55,color:rifle?'#ffcf75':'#fff0ad',size:rifle?2.4:3.4});
+ let shotVy=rand(-.24,.24);
+ if(f.ai&&other&&other.alive){
+  const travel=clamp(Math.abs(other.nodes.chest.x-hand.x)/(rifle?13:15),5,36);
+  const targetVy=other.nodes.chest.y-other.nodes.chest.py;
+  const predictedY=other.nodes.chest.y+targetVy*travel*.62+rand(-11,11);
+  shotVy=clamp((predictedY-(hand.y-3))/travel,-4.2,4.2)+rand(-.08,.08);
+ }
+ bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*(rifle?13:15),vy:f.ai?shotVy:rand(-.24,.24),owner:f.id,damage:rifle?5:13,knockback:rifle ? .18 : undefined,automaticRifle:rifle,life:rifle?60:55,color:rifle?'#ffcf75':'#fff0ad',size:rifle?2.4:3.4});
  spawnBurst(hand.x+f.dir*13,hand.y,'#ffe09b',7);
  impulseMany(f,['hand'+(f.dir>0?'R':'L'),'elbow'+(f.dir>0?'R':'L'),'chest','neck'], -f.dir*(rifle?.85:1.45),-.10);
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
@@ -1493,7 +1514,7 @@ function updateBullets(){
    if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)snakes.splice(idx,1)}
   }else if(target&&targetT<blockerT){
    const source=players[b.owner],hitX=targetContact.x,hitY=targetContact.y;
-   const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t}};
+   const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t},automaticRifle:b.automaticRifle===true};
    const result=applyHit(target,source,b.damage,b.knockback??(b.damage>10?2.2:1.35),false,'bullet',hitInfo);
    if(result==='parry'){
     b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x=hitX+Math.sign(b.vx)*13;b.y=hitY;
