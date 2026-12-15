@@ -104,7 +104,7 @@ const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:.72,damagePerSecond:MAX_
 function setArenaMap(mapId){
  activeMap=mapId===MAP_ORIGINAL?MAP_ORIGINAL:MAP_LASER;
  platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:LASER_PLATFORMS).map(p=>({...p}));
- boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b}));
+ boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
 }
 function groundY(x){
  if(activeMap===MAP_LASER)return ARENA_FLOOR;
@@ -295,49 +295,74 @@ function solveSkeleton(f){
   }
  }
 }
+function resolvePlatformContact(j,p,prevX,prevY){
+ if(j.x+j.r<p.x||j.x-j.r>p.x+p.w)return false;
+ const oldBottom=prevY+j.r,newBottom=j.y+j.r,descending=j.y>=prevY-.5;
+ if(descending&&oldBottom<=p.y+12&&newBottom>=p.y){
+  j.y=p.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=p.y;return true;
+ }
+ if(descending&&prevY<p.y&&newBottom>p.y&&j.y-j.r<p.y+p.h+2){
+  j.y=p.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=p.y;return true;
+ }
+ const oldTop=prevY-j.r,newTop=j.y-j.r;
+ if(j.y<prevY&&oldTop>=p.y+p.h-8&&newTop<=p.y+p.h){
+  j.y=p.y+p.h+j.r;j.py=j.y;return true;
+ }
+ const vertical=j.y+j.r>p.y+2&&j.y-j.r<p.y+p.h-2;
+ if(vertical&&prevX+j.r<=p.x+5&&j.x+j.r>p.x){
+  j.x=p.x-j.r;j.px=j.x;return true;
+ }
+ if(vertical&&prevX-j.r>=p.x+p.w-5&&j.x-j.r<p.x+p.w){
+  j.x=p.x+p.w+j.r;j.px=j.x;return true;
+ }
+ return false;
+}
+function resolveSolidRect(j,rect,prevX,prevY){
+ const overlaps=j.x+j.r>rect.x&&j.x-j.r<rect.x+rect.w&&j.y+j.r>rect.y&&j.y-j.r<rect.y+rect.h;
+ if(!overlaps)return false;
+ const oldBottom=prevY+j.r,oldTop=prevY-j.r,oldRight=prevX+j.r,oldLeft=prevX-j.r;
+ if(oldBottom<=rect.y+10&&j.y>=prevY-.5){
+  j.y=rect.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=rect.y;return true;
+ }
+ if(oldTop>=rect.y+rect.h-10&&j.y<prevY){
+  j.y=rect.y+rect.h+j.r;j.py=j.y;return true;
+ }
+ if(oldRight<=rect.x+10&&j.x>=prevX){
+  j.x=rect.x-j.r;j.px=j.x;return true;
+ }
+ if(oldLeft>=rect.x+rect.w-10&&j.x<=prevX){
+  j.x=rect.x+rect.w+j.r;j.px=j.x;return true;
+ }
+ const penetration=[j.y+j.r-rect.y,rect.y+rect.h-(j.y-j.r),j.x+j.r-rect.x,rect.x+rect.w-(j.x-j.r)];
+ const face=penetration.indexOf(Math.min(...penetration));
+ if(face===0){j.y=rect.y-j.r;j.py=j.y;j.contact=true;j.surfaceY=rect.y}
+ else if(face===1){j.y=rect.y+rect.h+j.r;j.py=j.y}
+ else if(face===2){j.x=rect.x-j.r;j.px=j.x}
+ else{j.x=rect.x+rect.w+j.r;j.px=j.x}
+ return true;
+}
 function collideJoint(j){
+ const prevX=j.px,prevY=j.py;
  j.contact=false;j.surfaceY=Infinity;
- const oldBottom=j.py+j.r;
- const floor=groundY(j.x),isFloor=j.y+j.r>=floor&&j.py<=floor+j.r+10;
- if(j.y+j.r>floor&&(isFloor||j.y+j.r>floor+2)){j.y=floor-j.r;j.contact=true;j.surfaceY=floor}
- for(const p of platforms){
-  if(j.x<p.x-j.r||j.x>p.x+p.w+j.r)continue;
-  if(oldBottom<=p.y+8&&j.y+j.r>=p.y&&j.y>=j.py&&p.y<j.surfaceY){
-   j.y=p.y-j.r;j.contact=true;j.surfaceY=p.y;
-  }
+ const floor=groundY(j.x);
+ if(j.y+j.r>=floor&&j.py<=floor+j.r+12){
+  j.y=floor-j.r;j.py=j.y;j.contact=true;j.surfaceY=floor;
  }
- if(activeMap===MAP_LASER){
-  // Laser-map crate: a free object with a climbable top and solid sides.
-  const c=arenaCrate;
-  const overlapsX=j.x+j.r>c.x&&j.x-j.r<c.x+c.w;
-  const overlapsY=j.y+j.r>c.y&&j.y-j.r<c.y+c.h;
-  if(overlapsX&&overlapsY){
-   if(oldBottom<=c.y+9&&j.y>=j.py&&j.y+j.r>=c.y&&c.y<j.surfaceY){
-    j.y=c.y-j.r;j.contact=true;j.surfaceY=c.y;
-   }else{
-    const cameFromLeft=j.px+j.r<=c.x+9,cameFromRight=j.px-j.r>=c.x+c.w-9;
-    if(cameFromLeft){j.x=c.x-j.r;j.px=j.x}
-    else if(cameFromRight){j.x=c.x+c.w+j.r;j.px=j.x}
-    else{
-     const pushLeft=j.x+j.r-c.x,pushRight=c.x+c.w-(j.x-j.r);
-     if(pushLeft<=pushRight){j.x=c.x-j.r;j.px=j.x}
-     else{j.x=c.x+c.w+j.r;j.px=j.x}
-    }
-   }
-  }
- }
- if(j.contact){
-  const impact=j.y-j.py;j.py=j.y;
-  if(j.name==='footL'||j.name==='footR'){const vx=j.x-j.px;j.px=j.x-vx*TUNE.groundFriction}
-  if(impact>5)j.py=j.y+Math.min(impact*.08,1.1);
+ for(const p of platforms)resolvePlatformContact(j,p,prevX,prevY);
+ const solids=activeMap===MAP_LASER
+  ?[{x:arenaCrate.x,y:arenaCrate.y,w:arenaCrate.w,h:arenaCrate.h}]
+  :boxes;
+ for(const solid of solids)resolveSolidRect(j,solid,prevX,prevY);
+ if(j.contact&&(j.name==='footL'||j.name==='footR')){
+  const vx=j.x-j.px;j.px=j.x-vx*TUNE.groundFriction;
  }
  if(activeMap===MAP_LASER){
   if(j.y-j.r<ARENA_CEILING){j.y=ARENA_CEILING+j.r;j.py=j.y}
   if(j.x-j.r<ARENA_WALL){j.x=ARENA_WALL+j.r;j.px=j.x}
   if(j.x+j.r>WORLD-ARENA_WALL){j.x=WORLD-ARENA_WALL-j.r;j.px=j.x}
  }else{
-  if(j.x<5){j.x=5;j.px=j.x}
-  if(j.x>WORLD-5){j.x=WORLD-5;j.px=j.x}
+  if(j.x-j.r<5){j.x=5+j.r;j.px=j.x}
+  if(j.x+j.r>WORLD-5){j.x=WORLD-5-j.r;j.px=j.x}
  }
 }
 
@@ -347,6 +372,7 @@ function collideJoint(j){
 function resetRound(){
  roundEnding=false;roundTimer=0;const center=WORLD/2;
  players=[makeFighter(center-130,'#ff586b',0,false),makeFighter(center+130,'#58caff',1,mode==='one')];
+ if(activeMap===MAP_ORIGINAL)boxes=ORIGINAL_BOXES.map(b=>({...b,vx:0,vy:0}));
  arenaCrate={x:center-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
  bullets=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=clamp(center-W/2,0,WORLD-W);
@@ -910,6 +936,10 @@ function findPickupLanding(x,oldY,newY,halfHeight){
   if(x>=c.x-8&&x<=c.x+c.w+8&&oldBottom<=c.y+2&&newBottom>=c.y&&newY>=oldY){
    if(landing===null||c.y<landing)landing=c.y;
   }
+ }else{
+  for(const box of boxes)if(x>=box.x-8&&x<=box.x+box.w+8&&oldBottom<=box.y+2&&newBottom>=box.y&&newY>=oldY){
+   if(landing===null||box.y<landing)landing=box.y;
+  }
  }
  return landing;
 }
@@ -970,6 +1000,33 @@ function updateParticles(){for(let i=particles.length-1;i>=0;i--){const p=partic
 function collideFighters(){
  const [a,b]=players;if(!a?.alive||!b?.alive)return;const dx=b.x-a.x,dy=b.y-a.y;
  if(Math.abs(dx)<31&&Math.abs(dy)<58){const dir=Math.sign(dx)||1,push=(31-Math.abs(dx))*.5;for(const f of [a,b]){for(const name of ['pelvis','chest','hipL','hipR']){const n=f.nodes[name];n.x+=(f===a?-dir:dir)*push;n.px+=(f===a?-dir:dir)*push}}}
+}
+function updateOriginalBoxes(){
+ if(activeMap!==MAP_ORIGINAL)return;
+ for(const box of boxes){
+  const oldBottom=box.y+box.h;
+  // Pushes transfer momentum to a free crate. A dash creates a stronger shove.
+  for(const f of players){
+   if(!f.alive||!f.moveInput)continue;
+   const bodyTop=f.y-58,bodyBottom=f.y+54;
+   if(bodyBottom<box.y+3||bodyTop>box.y+box.h-3)continue;
+   const playerLeft=f.x-15,playerRight=f.x+15;
+   if(f.moveInput>0&&playerRight>=box.x-7&&playerLeft<box.x+box.w*.55)box.vx+=f.dashTimer>0?.48:.16;
+   else if(f.moveInput<0&&playerLeft<=box.x+box.w+7&&playerRight>box.x+box.w*.45)box.vx-=f.dashTimer>0?.48:.16;
+  }
+  box.vx=clamp(box.vx,-5.2,5.2);
+  box.x+=box.vx;box.vy=Math.min(11,(box.vy||0)+TUNE.gravity);box.y+=box.vy;
+  let support=groundY(box.x+box.w*.5);
+  for(const p of platforms){
+   if(box.x+box.w<=p.x+3||box.x>=p.x+p.w-3)continue;
+   if(oldBottom<=p.y+10&&box.y+box.h>=p.y&&box.vy>=0)support=Math.min(support,p.y);
+  }
+  if(box.y+box.h>=support){box.y=support-box.h;box.vy=0;box.vx*=.84}
+  else box.vx*=.995;
+  if(Math.abs(box.vx)<.035)box.vx=0;
+  if(box.x<5){box.x=5;box.vx=0}
+  if(box.x+box.w>WORLD-5){box.x=WORLD-5-box.w;box.vx=0}
+ }
 }
 function updateArenaCrate(){
  if(activeMap!==MAP_LASER)return;
@@ -1051,6 +1108,7 @@ function updateArenaLaser(dt){
 }
 function update(dt){
  if(mode==='menu'||mode==='finished')return;
+ updateOriginalBoxes();
  for(const f of players)updateFighter(f,players[1-f.id]);collideFighters();updateArenaCrate();updateArenaLaser(dt);updateBullets();updateSnakes();updatePickups();updateCasings();updateParticles();
  // Count every weapon pickup on the map, whether it is falling or settled.
  // Pause the spawn clock while the map is full; resume when one is collected.
