@@ -877,7 +877,7 @@ function drawFighter(f){
  // The visual head follows both head and neck motion, but sits lower so it
  // joins directly to the torso without a visible neck.
  const headX=n.head.x*.25+n.neck.x*.75;
- const headY=n.head.y*.20+n.neck.y*.80+8;
+ const headY=n.head.y*.20+n.neck.y*.80+1;
  const headR=10;
  const bone=(a,b,w=6)=>{ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(n[a].x,n[a].y);ctx.lineTo(n[b].x,n[b].y);ctx.stroke()};
  const limb=(names,w=5.8)=>{
