@@ -2298,6 +2298,66 @@ function drawArenaLaser(){
  ctx.fillStyle='#fff6b8';ctx.beginPath();ctx.arc(31,0,5,0,Math.PI*2);ctx.fill();
  ctx.restore();
 }
+function drawWeaponSprite(weapon){
+ ctx.save();
+ ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=1.5;
+ const black='#111820',body='#222b35',edge='#657486',light='#94a5b5',grip='#141b23';
+ const path=(fill,stroke=edge,width=1.4)=>{ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=width};
+ const line=(x1,y1,x2,y2,color=edge,width=1)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+ if(weapon==='Pistol'){
+  // Compact, matte-black striker pistol silhouette. Decorative game art only.
+  path(black,'#8593a1',1.2);ctx.beginPath();ctx.moveTo(-10,-7);ctx.lineTo(20,-7);ctx.lineTo(25,-4);ctx.lineTo(25,1);ctx.lineTo(18,3);ctx.lineTo(-9,2);ctx.closePath();ctx.fill();ctx.stroke();
+  path(body,'#0b1016',.8);ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(18,-8);ctx.lineTo(22,-6);ctx.lineTo(23,-2);ctx.lineTo(-7,-2);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#303b47','#8998a7',.8);ctx.fillRect(18,-5,9,3);path('#080d12','#657383',.8);ctx.fillRect(26,-5,3,3);
+  line(-5,-6,16,-6,'#9aa7b4',.85);for(let x=-3;x<8;x+=3)line(x,-7,x+1,-3,'#758391',.65);
+  path(grip,'#758391',1);ctx.beginPath();ctx.moveTo(-5,1);ctx.lineTo(7,1);ctx.lineTo(5,14);ctx.lineTo(1,17);ctx.lineTo(-5,15);ctx.lineTo(-9,4);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#202a34','#8191a0',.8);ctx.beginPath();ctx.moveTo(0,3);ctx.lineTo(4,3);ctx.lineTo(2,13);ctx.lineTo(-2,13);ctx.closePath();ctx.fill();ctx.stroke();
+  line(-7,5,-3,14,'#556475',.8);line(-4,7,0,16,'#556475',.8);line(0,5,3,13,'#556475',.8);
+  ctx.strokeStyle='#a1aebb';ctx.lineWidth=1.25;ctx.beginPath();ctx.moveTo(5,2);ctx.lineTo(12,3);ctx.quadraticCurveTo(16,8,10,8);ctx.stroke();
+  path('#070b10','#7b8a99',.7);ctx.fillRect(15,-9,2,2);ctx.fillRect(-8,-9,2,2);
+ }else if(weapon==='Assault Rifle'){
+  // Full-length black arcade rifle with stock, handguard, sights and magazine.
+  path('#111820','#8593a1',1.3);ctx.beginPath();ctx.moveTo(-29,-5);ctx.lineTo(-20,-7);ctx.lineTo(-13,-6);ctx.lineTo(-13,-3);ctx.lineTo(21,-3);ctx.lineTo(21,-1);ctx.lineTo(-13,1);ctx.lineTo(-14,6);ctx.lineTo(-24,7);ctx.lineTo(-29,3);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#252f39','#758697',1);ctx.beginPath();ctx.moveTo(-14,-7);ctx.lineTo(16,-7);ctx.lineTo(22,-4);ctx.lineTo(22,3);ctx.lineTo(-13,3);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#151d26','#8292a2',.9);ctx.fillRect(17,-5,25,4);path('#080d12','#657486',1);ctx.fillRect(39,-6,5,6);
+  path('#202a34','#657789',.9);ctx.fillRect(-7,-10,22,3);ctx.fillRect(-1,-13,7,4);ctx.fillRect(-21,-9,5,3);
+  line(-12,-8,18,-8,'#a0adba',.9);line(-10,-5,13,-5,'#596b7d',.8);
+  for(let x=2;x<17;x+=4){line(x,-4,x,0,'#657789',.8)}
+  path('#111820','#8292a2',1);ctx.beginPath();ctx.moveTo(-1,2);ctx.lineTo(8,2);ctx.lineTo(7,16);ctx.lineTo(1,17);ctx.lineTo(-4,5);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#1c2731','#81909e',1);ctx.beginPath();ctx.moveTo(10,2);ctx.lineTo(16,2);ctx.lineTo(15,8);ctx.lineTo(9,7);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#171f28','#81909e',1);ctx.beginPath();ctx.moveTo(-8,1);ctx.lineTo(1,2);ctx.lineTo(0,12);ctx.lineTo(-5,15);ctx.lineTo(-10,12);ctx.closePath();ctx.fill();ctx.stroke();
+  line(-5,3,-3,11,'#586b7d',.9);line(-1,4,0,10,'#586b7d',.9);
+  line(-27,-3,-16,-3,'#9ba9b7',1.1);line(21,-3,40,-3,'#9eabb9',.75);
+ }else if(weapon==='Snake Launcher'){
+  // Chunky mini rotary launcher with four visible barrels and green energy trim.
+  path('#101c1d','#5cff82',1.8);ctx.beginPath();ctx.moveTo(-18,-8);ctx.lineTo(-10,-12);ctx.lineTo(12,-11);ctx.lineTo(19,-6);ctx.lineTo(17,7);ctx.lineTo(8,11);ctx.lineTo(-14,9);ctx.lineTo(-19,4);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#20382d','#80ff9b',1.15);ctx.fillRect(-7,-8,18,16);ctx.strokeRect(-7,-8,18,16);
+  ctx.strokeStyle='#a0ffae';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-13,-7);ctx.lineTo(-5,-10);ctx.lineTo(11,-9);ctx.stroke();
+  for(let i=0;i<4;i++){const y=-5+i*3.3;path('#0a1113','#76ff93',1.2);ctx.beginPath();ctx.ellipse(22,y,4.5,2.25,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#b0ffbc';ctx.beginPath();ctx.arc(24,y,1,0,Math.PI*2);ctx.fill()}
+  path('#15251e','#5cff82',1.1);ctx.beginPath();ctx.moveTo(-3,7);ctx.lineTo(5,7);ctx.lineTo(3,17);ctx.lineTo(-2,17);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#122019','#5cff82',1);ctx.fillRect(-13,-15,12,3);ctx.fillRect(-16,11,15,2);
+  ctx.shadowColor='#38ff75';ctx.shadowBlur=8;line(-10,0,11,0,'#83ff9d',1.2);ctx.shadowBlur=0;
+ }else if(weapon==='RPG'){
+  // Classic shoulder-fired rocket tube silhouette with separate warhead nose and fins.
+  path('#303b35','#a9b99b',1.3);ctx.beginPath();ctx.moveTo(-26,-6);ctx.lineTo(-20,-9);ctx.lineTo(17,-9);ctx.lineTo(24,-6);ctx.lineTo(29,-3);ctx.lineTo(29,3);ctx.lineTo(24,6);ctx.lineTo(-20,6);ctx.lineTo(-26,3);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#475344','#c0cba9',.9);ctx.fillRect(-18,-7,33,14);line(-17,-4,14,-4,'#d0d9c3',.8);line(-17,4,14,4,'#202b25',1);
+  path('#222a25','#87977f',1);ctx.fillRect(-28,-8,5,16);ctx.fillRect(-31,-6,3,12);
+  path('#b4bd9d','#ebd9a1',1);ctx.beginPath();ctx.moveTo(15,-7);ctx.lineTo(23,-5);ctx.lineTo(30,0);ctx.lineTo(23,5);ctx.lineTo(15,7);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#9c493b','#e2a18a',.8);ctx.beginPath();ctx.moveTo(28,-3);ctx.lineTo(35,0);ctx.lineTo(28,3);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#202a24','#9eae91',1);ctx.beginPath();ctx.moveTo(-17,5);ctx.lineTo(-8,5);ctx.lineTo(-12,13);ctx.lineTo(-19,13);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(7,5);ctx.lineTo(15,5);ctx.lineTo(18,12);ctx.lineTo(11,12);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#161e1b','#85937d',.9);ctx.beginPath();ctx.moveTo(-4,6);ctx.lineTo(4,6);ctx.lineTo(3,16);ctx.lineTo(-3,16);ctx.closePath();ctx.fill();ctx.stroke();
+ }else if(weapon==='Sawed-Off Shotgun'){
+  path('#70472f','#bd986a',.8);ctx.fillRect(-15,-2,9,7);path('#394758','#8494a4',1);ctx.fillRect(-7,-6,25,10);
+  path('#e1ba77','#e6d1a4',.7);ctx.fillRect(13,-7,12,3);ctx.fillRect(13,-1,12,3);
+  line(25,-7,25,2,'#172333',1.3);
+ }else if(weapon==='Katana'){
+  line(-11,1,20,-4,'#eaf8ff',3.5);line(-11,-5,-8,7,'#b88958',4);
+ }else{
+  path('#202b36','#8796a6',1);ctx.fillRect(-12,-3,24,6);ctx.fillRect(-5,2,6,8);
+ }
+ ctx.restore();
+}
 function drawFighter(f){
  const n=f.nodes;if(!f.alive&&f.y>H+180)return;
  ctx.save();ctx.translate(-cameraX,0);
@@ -2337,47 +2397,22 @@ function drawFighter(f){
  // Flat, clean circular head, sized to read clearly at normal gameplay scale.
  ctx.beginPath();ctx.arc(headX,headY,headR,0,Math.PI*2);ctx.fill();
 
- if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);ctx.shadowBlur=12;
-  if(f.weapon==='Sawed-Off Shotgun'){
-   ctx.fillStyle='#70472f';ctx.fillRect(-7,1,10,6);
-   ctx.fillStyle='#394758';ctx.fillRect(0,-5,24,9);
-   ctx.fillStyle='#e1ba77';ctx.fillRect(17,-6,12,3);ctx.fillRect(17,-1,12,3);
-   ctx.strokeStyle='#172333';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(28,-6);ctx.lineTo(28,2);ctx.stroke();
-  }else if(f.weapon==='Snake Launcher'){ctx.fillStyle='#123d25';ctx.strokeStyle='#70ff86';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(-5,-6,27,12,4);ctx.fill();ctx.stroke();ctx.fillStyle='#4de66d';ctx.fillRect(14,-3,13,6);ctx.beginPath();ctx.arc(-4,0,4,0,Math.PI*2);ctx.stroke()}
-  else if(f.weapon==='RPG'){ctx.fillStyle='#414b36';ctx.strokeStyle='#c2d0a1';ctx.lineWidth=2;ctx.fillRect(-8,-7,28,14);ctx.strokeRect(-8,-7,28,14);ctx.fillStyle='#c2d0a1';ctx.fillRect(17,-4,9,8);ctx.fillStyle='#b34a36';ctx.fillRect(23,-3,5,6);ctx.fillStyle='#252d24';ctx.fillRect(-3,6,6,7)}
-  else{ctx.strokeStyle=f.weapon==='Katana'?'#eaf8ff':f.weapon==='Assault Rifle'?'#ffcf75':'#ffe2a0';ctx.lineWidth=f.weapon==='Katana'?4:5;ctx.beginPath();if(f.weapon==='Katana'){ctx.moveTo(0,0);ctx.lineTo(31,-12)}else{ctx.moveTo(0,0);ctx.lineTo(17,1)}ctx.stroke()}
-  ctx.restore()}
+ if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);ctx.shadowBlur=12;drawWeaponSprite(f.weapon);ctx.restore()}
  if(f.block){ctx.globalAlpha=.32;ctx.strokeStyle=f.parryTimer>0?'#9ef6ff':'#dff5ff';ctx.lineWidth=f.parryTimer>0?3:2;ctx.beginPath();ctx.arc(f.x,f.y-24,34,-1.15,1.15);ctx.stroke()}
  ctx.restore();
 }
 function drawWeaponShape(q){
  ctx.save();ctx.translate(q.x-cameraX,q.y);ctx.rotate(q.angle||0);
- const color=q.weapon==='Sawed-Off Shotgun'?'#ffc46b':q.weapon==='Katana'?'#eaf8ff':q.weapon==='Assault Rifle'?'#ffcf75':q.weapon==='Snake Launcher'?'#70ff86':q.weapon==='RPG'?'#c4d19a':'#a8eaff';
- ctx.shadowColor=color;ctx.shadowBlur=12;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3.5;ctx.lineCap='round';
- if(q.weapon==='Katana'){
-  ctx.beginPath();ctx.moveTo(-11,1);ctx.lineTo(20,-4);ctx.stroke();
-  ctx.strokeStyle='#b88958';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-11,-5);ctx.lineTo(-8,7);ctx.stroke();
- }else if(q.weapon==='Sawed-Off Shotgun'){
-  ctx.fillStyle='#70472f';ctx.fillRect(-15,-2,9,7);
-  ctx.fillStyle='#394758';ctx.fillRect(-7,-6,25,10);
-  ctx.fillStyle='#e1ba77';ctx.fillRect(13,-7,12,3);ctx.fillRect(13,-1,12,3);
-  ctx.strokeStyle='#172333';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(25,-7);ctx.lineTo(25,2);ctx.stroke();
- }else if(q.weapon==='Assault Rifle'){
-  ctx.fillRect(-17,-3,35,6);ctx.fillRect(-9,2,5,9);ctx.fillRect(8,-6,7,3);ctx.fillRect(14,-1,8,3);
- }else if(q.weapon==='Snake Launcher'){
-  ctx.fillStyle='#123d25';ctx.strokeStyle='#70ff86';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(-16,-7,30,14,4);ctx.fill();ctx.stroke();ctx.fillStyle='#4de66d';ctx.fillRect(11,-3,12,6);ctx.beginPath();ctx.arc(-13,0,3,0,Math.PI*2);ctx.stroke();
- }else if(q.weapon==='RPG'){
-  ctx.fillStyle='#414b36';ctx.strokeStyle='#c2d0a1';ctx.lineWidth=2;ctx.fillRect(-18,-7,34,14);ctx.strokeRect(-18,-7,34,14);ctx.fillStyle='#252d24';ctx.fillRect(-7,6,8,7);ctx.fillStyle='#c2d0a1';ctx.fillRect(15,-4,11,8);ctx.fillStyle='#b34a36';ctx.fillRect(23,-3,5,6);ctx.fillStyle='#71815a';ctx.fillRect(-14,-10,14,3);
- }else{
-  ctx.fillRect(-12,-3,24,6);ctx.fillRect(-5,2,6,8);ctx.fillRect(8,-6,7,3);
- }
+ ctx.shadowColor=q.weapon==='Snake Launcher'?'#45ff79':q.weapon==='RPG'?'#c4d19a':'#96abc0';
+ ctx.shadowBlur=q.weapon==='Snake Launcher'?13:8;
+ drawWeaponSprite(q.weapon);
  ctx.restore();
 }
 function drawPickups(){
  for(const q of pickups){
   const label=q.weapon==='Assault Rifle'?'RIFLE':q.weapon==='Snake Launcher'?'SNAKE LAUNCHER':q.weapon.toUpperCase();
   if(q.falling){ctx.save();ctx.strokeStyle=q.weapon==='Snake Launcher'?'rgba(112,255,134,.45)':q.weapon==='RPG'?'rgba(255,171,101,.55)':'rgba(196,226,255,.35)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x-cameraX,q.y-8);ctx.lineTo(q.x-cameraX-q.vx*2,q.y-23);ctx.stroke();ctx.restore()}
-  ctx.save();ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle=q.weapon==='Snake Launcher'?'#9bffa8':'#dceaff';ctx.shadowColor='#07111f';ctx.shadowBlur=5;ctx.fillText(label,q.x-cameraX,q.y-16);ctx.restore();drawWeaponShape(q);
+  ctx.save();ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle=q.weapon==='Snake Launcher'?'#9bffa8':q.weapon==='RPG'?'#d6e0bd':'#dceaff';ctx.shadowColor='#07111f';ctx.shadowBlur=5;ctx.fillText(label,q.x-cameraX,q.y-16);ctx.restore();drawWeaponShape(q);
  }
 }
 function drawBullets(){ctx.save();ctx.translate(-cameraX,0);for(const b of bullets){ctx.strokeStyle=b.color;ctx.lineWidth=b.size;ctx.shadowColor=b.color;ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(b.x-b.vx*1.15,b.y-b.vy*1.15);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.shadowBlur=0}ctx.restore()}
