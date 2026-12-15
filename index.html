@@ -718,6 +718,80 @@ function aiObstacleAhead(f,dir){
   return gap>=-5&&gap<78&&footY>obstacle.y-18&&f.y<obstacle.y+obstacle.h+30;
  });
 }
+function aiHasLineOfSight(f,o){
+ if(!o||!o.alive)return false;
+ const ax=f.nodes.chest.x+f.dir*8,ay=f.nodes.chest.y-2;
+ const bx=o.nodes.chest.x,by=o.nodes.chest.y-2;
+ for(const rect of arenaSolidRects()){
+  const t=segmentRectTime(ax,ay,bx,by,rect,6);
+  if(t>.025&&t<.975)return false;
+ }
+ return true;
+}
+function aiLaserRouteRisk(f,targetX,targetY,horizon=1.25){
+ const dx=targetX-f.x,dy=targetY-f.y;
+ const travel=clamp(Math.max(Math.abs(dx)/235,Math.max(0,-dy)/145),.28,.95);
+ const offsets=[[0,-49],[0,-29],[0,-5],[-12,17],[12,17],[0,39]];
+ let risk=0,firstHit=Infinity;
+ for(let t=0;t<=horizon+.001;t+=.15){
+  const progress=clamp(t/travel,0,1);
+  const x=lerp(f.x,targetX,progress),y=lerp(f.y,targetY,progress);
+  const ray=laserRayAtAngle(arenaLaser.angle+arenaLaser.speed*t);
+  const weight=t<.5?1.12:.72;
+  for(const [ox,oy] of offsets){
+   const d=Math.sqrt(pointSegmentDistanceSq(x+ox,y+oy,ray.x1,ray.y1,ray.x2,ray.y2));
+   if(d<38){
+    const hit=(38-d)/38;
+    risk+=hit*hit*weight;
+    if(d<25&&t<firstHit)firstHit=t;
+   }
+  }
+ }
+ return{risk,firstHit,travel};
+}
+function aiLaserEscapePlan(f,b){
+ if(activeMap!==MAP_LASER||!f.alive)return null;
+ const current=aiLaserRouteRisk(f,f.x,f.y,1.25);
+ if(current.risk<1.05)return null;
+ const candidates=[];
+ const left=ARENA_WALL+42,right=WORLD-ARENA_WALL-42;
+ for(const dir of [-1,1]){
+  for(const offset of [95,165,235]){
+   const x=clamp(f.x+dir*offset,left,right);
+   candidates.push({x,y:ARENA_FLOOR-57,platform:false});
+  }
+ }
+ for(const p of platforms){
+  const x=clamp(f.x,p.x+28,p.x+p.w-28),y=p.y-57;
+  if(Math.abs(x-f.x)<285&&y>=f.y-205&&y<=f.y+105)candidates.push({x,y,platform:true});
+ }
+ for(const rect of [arenaCrate,...boxes]){
+  const x=clamp(f.x,rect.x+18,rect.x+rect.w-18),y=rect.y-57;
+  if(Math.abs(x-f.x)<240&&y>=f.y-185&&y<=f.y+90)candidates.push({x,y,platform:true});
+ }
+ let best=null,bestScore=Infinity;
+ for(const candidate of candidates){
+  const route=aiLaserRouteRisk(f,candidate.x,candidate.y,1.25);
+  const travelCost=Math.abs(candidate.x-f.x)*.0035+Math.abs(candidate.y-f.y)*.0022;
+  const platformBonus=candidate.platform?.10:0;
+  const score=route.risk+travelCost-platformBonus;
+  if(score<bestScore){bestScore=score;best={...candidate,route}}
+ }
+ if(!best)return null;
+ if(bestScore>current.risk*.94&&current.firstHit>.48)return null;
+ const dx=best.x-f.x;
+ let jump=false,dash=false;
+ if(best.y<f.y-24){
+  if(f.grounded&&f.jumpCount===0&&b.jumpLock<=0){
+   jump=true;b.jumpLock=12;b.doubleJumpWanted=true;b.framesSinceJump=0;
+  }else if(!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=8&&f.y>best.y+16&&b.jumpLock<=0){
+   jump=true;b.doubleJumpWanted=false;b.jumpLock=12;
+  }
+ }
+ if(current.firstHit<.34&&f.dashCooldown<=0&&Math.abs(dx)>62)dash=true;
+ b.mode='evade laser';b.laserEscapeX=best.x;b.laserEscapeY=best.y;b.laserEscapeTimer=rand(16,27);
+ return{left:dx<-18,right:dx>18,jump,dash,block:false,punch:false,kick:false,use:false};
+}
 function aiCoverPoint(f,o){
  if(!o||!o.weapon||o.weapon==='Katana')return null;
  const low=Math.min(f.x,o.x),high=Math.max(f.x,o.x),lineY=(f.nodes.chest.y+o.nodes.chest.y)*.5;
@@ -732,8 +806,8 @@ function aiCoverPoint(f,o){
  return bestDistance<230?best:null;
 }
 function aiThink(f,o){
- const b=f.aiBrain;
- if(!b||!o||!o.alive)return{left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
+ const b=f.aiBrain, idle={left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
+ if(!b||!o||!o.alive)return idle;
  b.age++;
  if(b.strafeTimer>0)b.strafeTimer--;
  if(b.repositionTimer>0)b.repositionTimer--;
@@ -741,158 +815,158 @@ function aiThink(f,o){
  if(b.guardCooldown>0)b.guardCooldown--;
  if(b.jumpLock>0)b.jumpLock--;
  if(b.attackPause>0)b.attackPause--;
+ if(b.hopTimer>0)b.hopTimer--;
+ if(b.retaliateTimer>0)b.retaliateTimer--;else b.retaliateId=null;
  if(!f.grounded)b.framesSinceJump++;else{b.framesSinceJump=0;b.doubleJumpWanted=false}
- if(b.strafeTimer<=0){b.strafeSign=Math.random()<.5?-1:1;b.strafeTimer=rand(55,105)}
- const madPlan=madBallAIPlan(f,o);
- if(madPlan)return madPlan;
+ if(b.strafeTimer<=0){b.strafeSign=Math.random()<.5?-1:1;b.strafeTimer=b.personality==='chaotic'?rand(24,58):rand(42,105)}
+ if(b.moodTimer<=0){
+  const roll=Math.random();
+  if(b.personality==='chaotic'){
+   b.mood=roll<.28?'rush':roll<.49?'flank':roll<.66?'scavenge':roll<.82?'retreat':'scramble';b.moodTimer=rand(48,118);
+  }else if(b.personality==='aggressive'){
+   b.mood=roll<.72?'hunt':roll<.9?'flank':'scavenge';b.moodTimer=rand(85,160);
+  }else if(b.personality==='conservative'){
+   b.mood=roll<.48?'kite':roll<.82?'cover':'counter';b.moodTimer=rand(105,190);
+  }else{
+   b.mood=roll<.45?'hunt':roll<.72?'flank':'scavenge';b.moodTimer=rand(75,145);
+  }
+ }else b.moodTimer--;
+ const madPlan=madBallAIPlan(f,o);if(madPlan)return madPlan;
+ const laserPlan=aiLaserEscapePlan(f,b);if(laserPlan)return laserPlan;
 
- const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir||1;
+ const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir||1,dy=o.y-f.y;
  const isRanged=f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='Sawed-Off Shotgun';
- const ranged=isRanged,katana=f.weapon==='Katana';
- const minRange=ranged?(f.weapon==='Sawed-Off Shotgun'?38:f.weapon==='Assault Rifle'?205:f.weapon==='Snake Launcher'?175:135):(katana?48:48);
- const maxRange=ranged?(f.weapon==='Sawed-Off Shotgun'?175:f.weapon==='Assault Rifle'?335:f.weapon==='Snake Launcher'?345:255):(katana?91:75);
- const dy=o.y-f.y;
+ const katana=f.weapon==='Katana',aggressive=b.personality==='aggressive',calm=b.personality==='conservative',chaotic=b.personality==='chaotic';
+ const minRange=!f.weapon?42:f.weapon==='Sawed-Off Shotgun'?38:f.weapon==='Assault Rifle'?100:f.weapon==='Snake Launcher'?125:f.weapon==='Pistol'?90:38;
+ const maxRange=!f.weapon?100:f.weapon==='Sawed-Off Shotgun'?205:f.weapon==='Assault Rifle'?520:f.weapon==='Snake Launcher'?455:f.weapon==='Pistol'?390:112;
  const enemyAttacking=o.attack.punch>0||o.attack.kick>0||o.attack.katana>0;
  const projectile=aiProjectileThreat(f);
- const incomingMelee=enemyAttacking&&dist<112&&Math.abs(dy)<75;
- const imminentMelee=incomingMelee&&(
-  (o.attack.punch>=8&&o.attack.punch<=19)||
-  (o.attack.kick>=9&&o.attack.kick<=20)||
-  (o.attack.katana>=8&&o.attack.katana<=18)
- );
- // Defence has a reaction delay and cooldown; the AI cannot refresh a
- // guard throughout every frame of the player's attack animation.
- if(imminentMelee&&dist<104&&b.blockTimer<=0&&b.guardCooldown<=0){
-  const readChance=b.personality==='conservative'?.68:f.health<o.health?.60:.43;
-  if(Math.random()<readChance)b.blockTimer=rand(3,5);
-  b.guardCooldown=rand(34,48);
+ const incomingMelee=enemyAttacking&&dist<125&&Math.abs(dy)<82;
+ const imminentMelee=incomingMelee&&((o.attack.punch>=8&&o.attack.punch<=19)||(o.attack.kick>=9&&o.attack.kick<=20)||(o.attack.katana>=8&&o.attack.katana<=18));
+ if(imminentMelee&&dist<112&&b.blockTimer<=0&&b.guardCooldown<=0){
+  const readChance=calm?.68:aggressive?.30:chaotic?.22:(f.health<o.health?.58:.43);
+  if(Math.random()<readChance)b.blockTimer=rand(3,6);
+  b.guardCooldown=calm?rand(36,52):rand(42,64);
  }
- if(projectile&&projectile.frames>=10&&projectile.frames<14&&projectile.from===f.dir&&b.blockTimer<=0)b.blockTimer=Math.max(b.blockTimer,3);
+ if(projectile&&projectile.frames>=9&&projectile.frames<14&&projectile.from===f.dir&&b.blockTimer<=0&&Math.random()<(calm?.55:.23))b.blockTimer=3;
 
- // Decide whether going for a weapon is worth temporarily disengaging.
  const pickup=aiChoosePickup(f,o,dist);
- const immediateDanger=dist<88&&(o.weapon==='Katana'||enemyAttacking||o.health>f.health+30);
- const lootCommit=!!pickup&&(!f.weapon||pickup.distance<(b.personality==='aggressive'?285:b.personality==='conservative'?175:210))&&!immediateDanger;
- let moveDir=0,jump=false,dash=false,block=b.blockTimer>0,punch=false,kick=false,use=false;
- let desiredJumpY=null;
-
- if(projectile&&projectile.frames<10&&!incomingMelee){
-  // Don't stand still and accept a readable projectile: dodge away from its lane.
-  b.blockTimer=0;block=false;
-  moveDir=-(projectile.from||toward);
-  if(f.grounded&&f.dashCooldown<=0&&dist<240)dash=true;
-  else if(f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=20}
-  b.mode='dodge';
+ const danger=dist<95&&(o.weapon==='Katana'||enemyAttacking||o.health>f.health+35);
+ const lootLimit=aggressive?250:calm?150:chaotic?275:205;
+ const lootCommit=!!pickup&&(!f.weapon||pickup.distance<lootLimit||(chaotic&&b.mood==='scavenge'))&&!danger;
+ let moveDir=0,jump=false,dash=false,block=b.blockTimer>0,punch=false,kick=false,use=false,desiredJumpY=null;
+ if(projectile&&projectile.frames<11&&!incomingMelee){
+  b.blockTimer=0;block=false;moveDir=-(projectile.from||toward);
+  if(f.grounded&&f.dashCooldown<=0&&projectile.frames<6)dash=true;
+  else if(f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=15}
+  b.mode='dodge projectile';
  }else if(lootCommit){
-  b.mode='weapon hunt';
-  b.targetPickup=pickup.item;
-  const gap=pickup.x-f.x;
-  moveDir=Math.abs(gap)>17?Math.sign(gap):0;
-  desiredJumpY=pickup.y;
-  // If the crate/weapon is above us, plan a deliberate two-stage jump.
-  const needsHeight=pickup.y<f.y-48;
-  if(needsHeight&&Math.abs(gap)<235){
-   if(f.grounded&&f.jumpCount===0&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=true;b.framesSinceJump=0}
-   else if(!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=11&&f.y>pickup.y+18){jump=true;b.doubleJumpWanted=false;b.jumpLock=18}
+  b.mode='weapon hunt';b.targetPickup=pickup.item;
+  const gap=pickup.x-f.x;moveDir=Math.abs(gap)>15?Math.sign(gap):0;desiredJumpY=pickup.y;
+  const needsHeight=pickup.y<f.y-43;
+  if(needsHeight&&Math.abs(gap)<250){
+   if(f.grounded&&f.jumpCount===0&&b.jumpLock<=0){jump=true;b.jumpLock=12;b.doubleJumpWanted=true;b.framesSinceJump=0}
+   else if(!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=8&&f.y>pickup.y+16&&b.jumpLock<=0){jump=true;b.doubleJumpWanted=false;b.jumpLock=12}
   }
-  // Use a dash to race for a nearby drop, but don't dash past it.
-  if(Math.abs(gap)>150&&Math.abs(gap)<440&&f.grounded&&f.dashCooldown<=0&&Math.abs(pickup.dy)<180){dash=true}
+  if(Math.abs(gap)>130&&Math.abs(gap)<430&&f.grounded&&f.dashCooldown<=0&&Math.abs(pickup.dy)<190)dash=true;
  }else{
-  b.targetPickup=null;
-  b.mode='combat';
-  f.dir=toward;
+  b.targetPickup=null;b.mode='combat';f.dir=toward;
+  const idealRange=f.weapon==='Assault Rifle'?(aggressive?190:calm?285:chaotic?225:245):
+   f.weapon==='Pistol'?(aggressive?145:calm?245:190):
+   f.weapon==='Snake Launcher'?(aggressive?180:calm?255:205):f.weapon==='Sawed-Off Shotgun'?105:katana?62:57;
+  if(aggressive){
+   if(!f.weapon)moveDir=dist>36?toward:0;
+   else if(dist>idealRange+95)moveDir=toward;
+   else if(dist<70&&f.weapon!=='Sawed-Off Shotgun')moveDir=toward;
+   else if(dist<idealRange-110&&dist>95)moveDir=-toward;
+   else if(b.mood==='flank'&&b.repositionTimer<=0){moveDir=b.strafeSign;b.repositionTimer=rand(14,28)}
+  }else if(calm){
+   if(dist<idealRange-40)moveDir=-toward;
+   else if(dist>idealRange+65)moveDir=toward;
+   else if(b.mood==='cover')moveDir=0;
+   else if(b.strafeTimer%65<16)moveDir=b.strafeSign;
+  }else if(chaotic){
+   if(b.mood==='rush')moveDir=dist>32?toward:0;
+   else if(b.mood==='flank')moveDir=dist>180?toward:b.strafeSign;
+   else if(b.mood==='retreat')moveDir=-toward;
+   else if(b.mood==='scramble')moveDir=Math.random()<.58?toward:b.strafeSign;
+   else if(b.mood==='scavenge')moveDir=pickup&&pickup.distance<320?Math.sign(pickup.x-f.x):dist>idealRange+45?toward:b.strafeSign;
+  }else{
+   if(dist<minRange+12)moveDir=-toward;
+   else if(dist>idealRange+75)moveDir=toward;
+   else if(b.repositionTimer>0)moveDir=b.repositionDir;
+   else if(b.strafeTimer%80<14)moveDir=b.strafeSign;
+  }
 
-  // Keep purposeful spacing instead of colliding with the player and
-  // repeatedly attacking at point-blank range.
-  if(b.personality==='conservative'&&dist<minRange+24){moveDir=-toward;block=block||b.guardCooldown<12}
-  else if(b.personality==='aggressive'&&dist<65){moveDir=toward}
-  else if(dist<38){moveDir=-toward}
-  else if(dist<minRange-18){moveDir=-toward}
-  else if(dist>maxRange+24){moveDir=toward}
-  else if(b.repositionTimer>0){moveDir=b.repositionDir}
-  else if(b.strafeTimer%95<11&&dist>60){moveDir=b.strafeSign}
-
-  // If the opponent is holding block, stop feeding weak punches into it.
-  // Back out, wait for an opening, or use a different attack.
-  if(o.block&&dist<110){
-   if(!ranged&&!katana&&dist<83&&f.cool.kick<=1&&b.attackPause<=0){kick=true;b.attackPause=38}
-   else if(dist<75){moveDir=-toward}
+  const lineOfSight=aiHasLineOfSight(f,o);
+  if(o.block&&dist<128){
+   if(!isRanged&&!katana&&dist<104&&f.cool.kick<=1&&b.attackPause<=0&&Math.random()<(aggressive?.78:calm?.62:.88)){
+    kick=true;b.attackPause=chaotic?rand(14,25):rand(22,38);
+   }else if(dist<90&&(!isRanged||!lineOfSight))moveDir=chaotic&&Math.random()<.4?b.strafeSign:-toward;
   }else if(!f.weapon){
-   if(dist>=34&&dist<=68&&f.cool.punch<=1&&b.attackPause<=0){
-    punch=true;b.attackPause=mode==='classic'
-     ?(b.personality==='aggressive'?rand(27,39):b.personality==='conservative'?rand(56,78):rand(42,60))
-     :(b.personality==='aggressive'?rand(13,23):b.personality==='conservative'?rand(29,40):rand(24,35));
-   }else if(dist>45&&dist<=82&&f.cool.kick<=1&&b.attackPause<=0&&
-            (f.health<48||o.attack.punch>0||Math.random()<.018)){
-    kick=true;b.attackPause=mode==='classic'
-     ?(b.personality==='aggressive'?rand(35,48):b.personality==='conservative'?rand(58,76):rand(46,62))
-     :(b.personality==='aggressive'?rand(23,33):rand(32,43));
+   if(dist>=30&&dist<=96&&f.cool.punch<=1&&b.attackPause<=0&&(!calm||dist<75)){
+    punch=true;b.attackPause=aggressive?rand(10,19):calm?rand(34,52):chaotic?rand(8,25):rand(18,32);
+   }else if(dist>43&&dist<=112&&f.cool.kick<=1&&b.attackPause<=0&&(aggressive||chaotic||f.health<58||o.attack.punch>0||Math.random()<.035)){
+    kick=true;b.attackPause=aggressive?rand(18,30):chaotic?rand(14,34):rand(30,48);
    }
   }else if(katana){
-   if(dist>=35&&dist<=89&&f.cool.weapon<=1&&!o.block)use=true;
-   else if(dist>=35&&dist<=89&&f.cool.weapon<=1&&o.block&&Math.random()<.035)use=true;
-  }else if(ranged){
-   const inRange=dist<(f.weapon==='Sawed-Off Shotgun'?205:f.weapon==='Assault Rifle'?590:f.weapon==='Snake Launcher'?500:420)&&dist>(f.weapon==='Sawed-Off Shotgun'?28:55);
-   const sameLevel=Math.abs(dy)<100;
-   const facing=toward===f.dir;
-   if(inRange&&sameLevel&&facing&&f.cool.weapon<=1)use=true;
+   if(dist>=30&&dist<=115&&f.cool.weapon<=1&&(!o.block||Math.random()<.18))use=true;
+  }else if(isRanged){
+   const maxShot=f.weapon==='Sawed-Off Shotgun'?220:f.weapon==='Assault Rifle'?570:f.weapon==='Snake Launcher'?510:440;
+   const minShot=f.weapon==='Sawed-Off Shotgun'?24:42,sameLevel=Math.abs(dy)<155;
+   if(dist>minShot&&dist<maxShot&&sameLevel&&lineOfSight){
+    if(f.weapon==='Assault Rifle')use=true;
+    else if(f.cool.weapon<=1)use=true;
+   }else if(Math.abs(dy)>72&&f.grounded&&b.jumpLock<=0&&dist<300&&Math.random()<(calm?.24:.42)){
+    jump=true;b.jumpLock=16;b.doubleJumpWanted=dy< -55;
+   }else if(!lineOfSight&&dist<360&&b.mood!=='cover'){
+    const coverX=aiCoverPoint(f,o);
+    if(coverX!==null)moveDir=Math.abs(coverX-f.x)>18?Math.sign(coverX-f.x):b.strafeSign;
+    else if(f.grounded&&b.jumpLock<=0&&Math.random()<.16){jump=true;b.jumpLock=16}
+   }
   }
-
-  // React to telegraphed melee: short guard, sidestep or jump instead of
-  // random permanent blocking.
-  if(imminentMelee&&dist<104){
-   if(f.health<o.health||dist<72)block=true;
-   else if(f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=19}
+  if(imminentMelee&&dist<112){
+   if(calm||f.health<o.health+25||dist<64)block=true;
+   else if(f.grounded&&b.jumpLock<=0&&Math.random()<(chaotic?.52:.32)){jump=true;b.jumpLock=15}
   }
-  if(incomingMelee&&dist<48&&f.grounded&&f.dashCooldown<=0&&!block){moveDir=-toward;dash=true}
-  if(mode==='classic'&&b.personality==='conservative'&&f.health<f.maxHealth*.42&&o.health>f.health+25){
-   moveDir=-toward;
-   if(dist<155)block=true;
-   if(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher')use=dist<390&&dist>90&&f.cool.weapon<=1;
-   b.mode='recover';
+  if(incomingMelee&&dist<54&&f.grounded&&f.dashCooldown<=0&&!block&&Math.random()<(aggressive?.35:calm?.72:.64)){
+   moveDir=chaotic&&Math.random()<.5?b.strafeSign:-toward;dash=true;
   }
-  // A ranged opponent gets flanked vertically; don't run straight into bullets.
-  if(o.weapon&&o.weapon!=='Katana'&&dist<210&&f.grounded&&b.jumpLock<=0&&Math.random()<.012){jump=true;b.jumpLock=20}
+  if(calm&&o.weapon&&o.weapon!=='Katana'){
+   const coverX=aiCoverPoint(f,o);
+   if(coverX!==null&&dist>105){moveDir=Math.abs(coverX-f.x)>20?Math.sign(coverX-f.x):0;b.mode='use cover'}
+  }
+  if(dy< -58&&dist<260&&f.grounded&&b.jumpLock<=0){
+   const chance=aggressive?.48:calm?.26:chaotic?.72:.4;
+   if(Math.random()<chance){jump=true;b.jumpLock=14;b.doubleJumpWanted=true;b.framesSinceJump=0}
+  }
  }
-
- // The cautious Classic fighter tries to use crates/platforms as cover
- // when its selected opponent has a ranged weapon.
- if(b.personality==='conservative'&&o.weapon&&o.weapon!=='Katana'){
-  const coverX=aiCoverPoint(f,o);
-  if(coverX!==null){moveDir=Math.abs(coverX-f.x)>20?Math.sign(coverX-f.x):0;b.mode='cover'}
+ if(!jump&&f.grounded&&b.hopTimer<=0&&dist>65){
+  const hopChance=aggressive?.48:calm?.18:chaotic?.82:.42;
+  if(Math.random()<hopChance&&b.jumpLock<=0){jump=true;b.jumpLock=14;b.doubleJumpWanted=false}
+  b.hopTimer=rand(72,165);
  }
- // Jump over obstructions unless deliberately moving to a cover position.
+ if(b.doubleJumpWanted&&!f.grounded&&f.jumpCount===1&&b.framesSinceJump>=9&&b.jumpLock<=0&&
+    (desiredJumpY!==null?f.y>desiredJumpY+16:dy< -72)){jump=true;b.doubleJumpWanted=false;b.jumpLock=13}
  const obstacle=aiObstacleAhead(f,moveDir);
- if(obstacle&&b.mode!=='cover'&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=false}
- if(desiredJumpY===null&&dy< -62&&dist<215&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=18;b.doubleJumpWanted=true;b.framesSinceJump=0}
- if(b.doubleJumpWanted&&!f.grounded&&f.jumpCount===1&&b.framesSinceJump>=11&&desiredJumpY!==null&&f.y>desiredJumpY+18&&b.jumpLock<=0){jump=true;b.doubleJumpWanted=false;b.jumpLock=18}
-
- // If movement isn't changing position, jump/dash around the obstruction.
+ if(obstacle&&b.mode!=='use cover'&&f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=13;b.doubleJumpWanted=false}
  if(Math.abs(f.x-b.lastX)<.35&&moveDir!==0)b.stuckFrames++;else b.stuckFrames=0;
  b.lastX=f.x;
- if(b.stuckFrames>28&&f.grounded){
-  if(b.jumpLock<=0){jump=true;b.jumpLock=20}
-  if(f.dashCooldown<=0&&Math.abs(dx)>75)dash=true;
+ if(b.stuckFrames>24&&f.grounded){
+  if(b.jumpLock<=0){jump=true;b.jumpLock=14}
+  if(f.dashCooldown<=0&&Math.abs(dx)>65)dash=true;
   b.stuckFrames=0;
  }
-
- // Dash is reserved for a real purpose: closing a ranged gap, reaching loot,
- // escaping a corner, or avoiding a threatening close-range attack.
  if(!dash&&f.grounded&&f.dashCooldown<=0){
-  const chaseDashChance=mode==='classic'?(b.personality==='aggressive'?.045:b.personality==='conservative'?.006:.02):.07;
-  if(moveDir===toward&&dist>190&&!isRanged&&Math.random()<chaseDashChance)dash=true;
-  if(moveDir===-toward&&dist<82&&incomingMelee)dash=true;
+  const chaseChance=aggressive?.085:calm?.012:chaotic?.14:.055;
+  if(moveDir===toward&&dist>135&&Math.random()<chaseChance)dash=true;
+  if(moveDir===-toward&&dist<94&&incomingMelee)dash=true;
+  if(chaotic&&b.mood==='scramble'&&moveDir!==0&&Math.random()<.035)dash=true;
  }
-
- // A small planned reposition helps the AI stay mobile without pinning the
- // player against its body. Re-evaluate every ~1–2 seconds.
- if(b.mode==='combat'&&b.repositionTimer<=0&&dist>=minRange&&dist<=maxRange&&
-    !punch&&!kick&&!use&&Math.random()<.025){
-  b.repositionDir=-toward;b.repositionTimer=rand(9,17);
+ if(b.mode==='combat'&&b.repositionTimer<=0&&dist>=minRange&&dist<=maxRange&&!punch&&!kick&&!use&&Math.random()<(chaotic?.06:.018)){
+  b.repositionDir=chaotic?(Math.random()<.5?-toward:b.strafeSign):-toward;b.repositionTimer=rand(10,24);
  }
- return{
-  left:moveDir<0,right:moveDir>0,jump,dash,block,punch,kick,use
- };
+ return{left:moveDir<0,right:moveDir>0,jump,dash,block,punch,kick,use};
 }
 function startAttack(f,kind){
  if(kind==='punch'){f.attack.punch=22;f.attackDone.punch=false;f.cool.punch=29;impulseMany(f,['pelvis','chest'],f.dir*.30,0);sfx('punch')}
@@ -1677,20 +1751,19 @@ function rayRectEntry(ox,oy,dx,dy,rect,maxDistance){
  }
  return near>1?near:Infinity;
 }
-function laserRay(){
- const dx=Math.cos(arenaLaser.angle),dy=Math.sin(arenaLaser.angle);
+function laserRayAtAngle(angle){
+ const dx=Math.cos(angle),dy=Math.sin(angle);
  let distance=Infinity;
  if(dx>1e-7)distance=Math.min(distance,(WORLD-ARENA_WALL-arenaLaser.x)/dx);
  if(dx< -1e-7)distance=Math.min(distance,(ARENA_WALL-arenaLaser.x)/dx);
  if(dy>1e-7)distance=Math.min(distance,(ARENA_FLOOR-arenaLaser.y)/dy);
  if(dy< -1e-7)distance=Math.min(distance,(ARENA_CEILING-arenaLaser.y)/dy);
  distance=Math.max(0,distance);
- // Solid scenery blocks the beam. In particular, the raised centre perch
- // casts a safe shadow so fighters can shelter above the lowered laser.
  const obstacles=platforms.concat([arenaCrate],boxes);
  for(const obstacle of obstacles)distance=Math.min(distance,rayRectEntry(arenaLaser.x,arenaLaser.y,dx,dy,obstacle,distance));
  return{x1:arenaLaser.x,y1:arenaLaser.y,x2:arenaLaser.x+dx*distance,y2:arenaLaser.y+dy*distance};
 }
+function laserRay(){return laserRayAtAngle(arenaLaser.angle)}
 function laserHitsFighter(f,ray){
  const n=f.nodes,limit=13;
  for(const name of NODE_NAMES){
