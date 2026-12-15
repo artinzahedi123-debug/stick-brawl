@@ -69,22 +69,17 @@ const W=1000,H=580,WORLD=1900,STEP=1/60,MAX_HEALTH=220;
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
-// Arena terrain and raised platforms.
+// Enclosed laser arena. World dimensions stay unchanged.
+const ARENA_CEILING=72,ARENA_FLOOR=512,ARENA_WALL=26;
 const platforms=[
- {x:150,y:368,w:155,h:15},{x:525,y:326,w:185,h:15},
- {x:870,y:362,w:165,h:15},{x:1260,y:305,w:190,h:15},
- {x:1590,y:355,w:150,h:15}
+ {x:500,y:352,w:170,h:15},   // left lower
+ {x:690,y:255,w:170,h:15},   // left upper
+ {x:1040,y:255,w:170,h:15},  // right upper
+ {x:1230,y:352,w:170,h:15}   // right lower
 ];
-const boxes=[
- {x:395,y:414,w:48,h:38},{x:1018,y:414,w:58,h:42},
- {x:1504,y:388,w:42,h:46},{x:1685,y:405,w:55,h:38}
-];
-function groundY(x){
- x=clamp(x,0,WORLD);
- const spans=[[0,265,512,512],[265,450,512,448],[450,700,448,448],[700,910,448,502],[910,1210,502,502],[1210,1390,502,444],[1390,1650,444,444],[1650,1900,444,512]];
- for(const s of spans)if(x>=s[0]&&x<=s[1]){const t=(x-s[0])/(s[1]-s[0]);return s[2]+(s[3]-s[2])*t}
- return 512;
-}
+let arenaCrate={x:WORLD/2-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
+const arenaLaser={x:WORLD/2,y:120,angle:Math.PI/2,speed:.72,damagePerSecond:MAX_HEALTH*.5};
+function groundY(x){return ARENA_FLOOR;}
 
 // ================================================================
 // Web Audio: synthesized hits, weapons, ambience and round stings.
@@ -249,21 +244,55 @@ function solveSkeleton(f){
  }
 }
 function collideJoint(j){
- j.contact=false;j.surfaceY=Infinity;const oldBottom=j.py+j.r;let best=groundY(j.x),isFloor=false;
- if(j.y+j.r>=best&&j.py<=best+j.r+10){isFloor=true}
- // Slope/floor contact is a continuous surface, so a character cannot tunnel through it.
- if(j.y+j.r>best&&(isFloor||j.y+j.r>best+2)){j.y=best-j.r;j.contact=true;j.surfaceY=best}
- for(const p of platforms){if(j.x<p.x-j.r||j.x>p.x+p.w+j.r)continue;const top=p.y;if(oldBottom<=top+8&&j.y+j.r>=top&&j.y>=j.py){if(top<j.surfaceY){j.y=top-j.r;j.contact=true;j.surfaceY=top}}}
- if(j.contact){const impact=j.y-j.py;j.py=j.y;if(j.name==='footL'||j.name==='footR'){const vx=j.x-j.px;j.px=j.x-vx*TUNE.groundFriction}if(impact>5)j.py=j.y+Math.min(impact*.08,1.1)}
- if(j.x<5){j.x=5;j.px=j.x}if(j.x>WORLD-5){j.x=WORLD-5;j.px=j.x}
+ j.contact=false;j.surfaceY=Infinity;
+ const oldBottom=j.py+j.r;
+ const floor=groundY(j.x);
+ if(j.y+j.r>=floor&&j.py<=floor+j.r+10){j.y=floor-j.r;j.contact=true;j.surfaceY=floor}
+ for(const p of platforms){
+  if(j.x<p.x-j.r||j.x>p.x+p.w+j.r)continue;
+  if(oldBottom<=p.y+8&&j.y+j.r>=p.y&&j.y>=j.py&&p.y<j.surfaceY){
+   j.y=p.y-j.r;j.contact=true;j.surfaceY=p.y;
+  }
+ }
+ // The crate is a free physics object. Feet can land on its top; limbs and
+ // torso collide with its sides instead of passing through it.
+ const c=arenaCrate;
+ const overlapsX=j.x+j.r>c.x&&j.x-j.r<c.x+c.w;
+ const overlapsY=j.y+j.r>c.y&&j.y-j.r<c.y+c.h;
+ if(overlapsX&&overlapsY){
+  if(oldBottom<=c.y+9&&j.y>=j.py&&j.y+j.r>=c.y&&c.y<j.surfaceY){
+   j.y=c.y-j.r;j.contact=true;j.surfaceY=c.y;
+  }else{
+   const cameFromLeft=j.px+j.r<=c.x+9;
+   const cameFromRight=j.px-j.r>=c.x+c.w-9;
+   if(cameFromLeft){j.x=c.x-j.r;j.px=j.x}
+   else if(cameFromRight){j.x=c.x+c.w+j.r;j.px=j.x}
+   else{
+    const pushLeft=j.x+j.r-c.x,pushRight=c.x+c.w-(j.x-j.r);
+    if(pushLeft<=pushRight){j.x=c.x-j.r;j.px=j.x}
+    else{j.x=c.x+c.w+j.r;j.px=j.x}
+   }
+  }
+ }
+ if(j.contact){
+  const impact=j.y-j.py;j.py=j.y;
+  if(j.name==='footL'||j.name==='footR'){const vx=j.x-j.px;j.px=j.x-vx*TUNE.groundFriction}
+  if(impact>5)j.py=j.y+Math.min(impact*.08,1.1);
+ }
+ // Solid room ceiling and side walls.
+ if(j.y-j.r<ARENA_CEILING){j.y=ARENA_CEILING+j.r;j.py=j.y}
+ if(j.x-j.r<ARENA_WALL){j.x=ARENA_WALL+j.r;j.px=j.x}
+ if(j.x+j.r>WORLD-ARENA_WALL){j.x=WORLD-ARENA_WALL-j.r;j.px=j.x}
 }
 
 // ================================================================
 // Game state, input, AI and rounds.
 // ================================================================
 function resetRound(){
- roundEnding=false;roundTimer=0;const center=520+rand(-24,24);
- players=[makeFighter(center-105,'#ff586b',0,false),makeFighter(center+105,'#58caff',1,mode==='one')];
+ roundEnding=false;roundTimer=0;const center=WORLD/2;
+ players=[makeFighter(center-130,'#ff586b',0,false),makeFighter(center+130,'#58caff',1,mode==='one')];
+ arenaCrate={x:center-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
+ arenaLaser.angle=Math.PI/2;
  bullets=[];pickups=[];snakes=[];particles=[];casings=[];slashes=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=clamp(center-W/2,0,WORLD-W);
 }
 function startGame(which){initAudio();mode=which;gameMode=which;score=[0,0];round=1;matchWinner=-1;slowTimer=0;hitStop=0;resetRound();overlay.classList.add('hidden')}
@@ -777,6 +806,10 @@ function findPickupLanding(x,oldY,newY,halfHeight){
    if(landing===null||p.y<landing)landing=p.y;
   }
  }
+ const c=arenaCrate;
+ if(x>=c.x-8&&x<=c.x+c.w+8&&oldBottom<=c.y+2&&newBottom>=c.y&&newY>=oldY){
+  if(landing===null||c.y<landing)landing=c.y;
+ }
  return landing;
 }
 function updatePickups(){
@@ -837,9 +870,68 @@ function collideFighters(){
  const [a,b]=players;if(!a?.alive||!b?.alive)return;const dx=b.x-a.x,dy=b.y-a.y;
  if(Math.abs(dx)<31&&Math.abs(dy)<58){const dir=Math.sign(dx)||1,push=(31-Math.abs(dx))*.5;for(const f of [a,b]){for(const name of ['pelvis','chest','hipL','hipR']){const n=f.nodes[name];n.x+=(f===a?-dir:dir)*push;n.px+=(f===a?-dir:dir)*push}}}
 }
+function updateArenaCrate(){
+ const c=arenaCrate;
+ // Fighters can shove the crate by running into either side. Dashes give it
+ // a stronger nudge, but its speed and room bounds remain controlled.
+ for(const f of players){
+  if(!f.alive||!f.moveInput)continue;
+  const verticalOverlap=f.y+58>c.y&&f.y-76<c.y+c.h;
+  if(!verticalOverlap)continue;
+  if(f.x<c.x&&c.x-f.x<82&&f.moveInput>0){
+   c.vx+=f.dashTimer>0?.42:.17;
+  }else if(f.x>c.x+c.w&&f.x-(c.x+c.w)<82&&f.moveInput<0){
+   c.vx-=f.dashTimer>0?.42:.17;
+  }
+ }
+ c.vx=clamp(c.vx,-4.4,4.4);
+ c.x+=c.vx;c.y+=c.vy;c.vy=Math.min(12,c.vy+TUNE.gravity);
+ c.vx*=.94;
+ if(Math.abs(c.vx)<.025)c.vx=0;
+ if(c.y+c.h>ARENA_FLOOR){c.y=ARENA_FLOOR-c.h;c.vy=0}
+ if(c.x<ARENA_WALL){c.x=ARENA_WALL;c.vx=0}
+ if(c.x+c.w>WORLD-ARENA_WALL){c.x=WORLD-ARENA_WALL-c.w;c.vx=0}
+}
+function laserRay(){
+ const dx=Math.cos(arenaLaser.angle),dy=Math.sin(arenaLaser.angle);
+ let distance=Infinity;
+ if(dx>1e-7)distance=Math.min(distance,(WORLD-ARENA_WALL-arenaLaser.x)/dx);
+ if(dx< -1e-7)distance=Math.min(distance,(ARENA_WALL-arenaLaser.x)/dx);
+ if(dy>1e-7)distance=Math.min(distance,(ARENA_FLOOR-arenaLaser.y)/dy);
+ if(dy< -1e-7)distance=Math.min(distance,(ARENA_CEILING-arenaLaser.y)/dy);
+ distance=Math.max(0,distance);
+ return{x1:arenaLaser.x,y1:arenaLaser.y,x2:arenaLaser.x+dx*distance,y2:arenaLaser.y+dy*distance};
+}
+function laserHitsFighter(f,ray){
+ const n=f.nodes,limit=13;
+ for(const name of NODE_NAMES){
+  const j=n[name],r=limit+(j.r||4)*.45;
+  if(pointSegmentDistanceSq(j.x,j.y,ray.x1,ray.y1,ray.x2,ray.y2)<=r*r)return true;
+ }
+ // Sample the middle of every bone too, so the beam cannot slip between joints.
+ for(const [aName,bName] of BONDS){
+  const a=n[aName],b=n[bName],mx=(a.x+b.x)*.5,my=(a.y+b.y)*.5;
+  if(pointSegmentDistanceSq(mx,my,ray.x1,ray.y1,ray.x2,ray.y2)<=limit*limit)return true;
+ }
+ return false;
+}
+function updateArenaLaser(dt){
+ arenaLaser.angle=(arenaLaser.angle+arenaLaser.speed*dt)%(Math.PI*2);
+ const ray=laserRay();
+ for(const f of players){
+  if(!f.alive)continue;
+  if(!laserHitsFighter(f,ray))continue;
+  // Half of maximum HP per second while inside the beam (110 HP/sec).
+  f.health=Math.max(0,f.health-arenaLaser.damagePerSecond*dt);
+  f.flash=Math.max(f.flash,1);
+  f.laserFxTimer=(f.laserFxTimer||0)-dt;
+  if(f.laserFxTimer<=0){spawnBurst(f.x,f.y-24,'#ffe36a',3);f.laserFxTimer=.16}
+  if(f.health<=0)killFighter(f,true,Math.sign(f.x-arenaLaser.x)||1);
+ }
+}
 function update(dt){
  if(mode==='menu'||mode==='finished')return;
- for(const f of players)updateFighter(f,players[1-f.id]);collideFighters();updateBullets();updateSnakes();updatePickups();updateCasings();updateParticles();
+ for(const f of players)updateFighter(f,players[1-f.id]);collideFighters();updateArenaCrate();updateArenaLaser(dt);updateBullets();updateSnakes();updatePickups();updateCasings();updateParticles();
  // Count every weapon pickup on the map, whether it is falling or settled.
  // Pause the spawn clock while the map is full; resume when one is collected.
  if(weaponMapCount()<TUNE.maxMapWeapons){crateTimer-=dt;if(crateTimer<=0)spawnWeaponDrop();}
@@ -869,9 +961,68 @@ function drawBackground(){
  const vignette=ctx.createRadialGradient(W/2,H/2,145,W/2,H/2,620);vignette.addColorStop(.45,'rgba(0,0,0,0)');vignette.addColorStop(1,'rgba(0,0,0,.57)');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
 }
 function drawTerrain(){
- ctx.save();ctx.translate(-cameraX,0);ctx.beginPath();ctx.moveTo(0,groundY(0));for(let x=0;x<=WORLD;x+=10)ctx.lineTo(x,groundY(x));ctx.lineTo(WORLD,H+100);ctx.lineTo(0,H+100);ctx.closePath();const dirt=ctx.createLinearGradient(0,430,0,H);dirt.addColorStop(0,'#26334a');dirt.addColorStop(1,'#101a2a');ctx.fillStyle=dirt;ctx.fill();ctx.strokeStyle='#d4b984';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,groundY(0));for(let x=0;x<=WORLD;x+=10)ctx.lineTo(x,groundY(x));ctx.stroke();
- for(const p of platforms){ctx.fillStyle='#182d48';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#d9c18a';ctx.fillRect(p.x,p.y,p.w,4);ctx.fillStyle='#080f1b';ctx.fillRect(p.x,p.y+p.h-3,p.w,4);ctx.fillStyle='rgba(255,255,255,.06)';ctx.fillRect(p.x+7,p.y+6,p.w-14,2)}
- for(const b of boxes){ctx.fillStyle='#896742';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.strokeStyle='#d1aa72';ctx.lineWidth=2;ctx.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2);ctx.beginPath();ctx.moveTo(b.x+5,b.y+5);ctx.lineTo(b.x+b.w-5,b.y+b.h-5);ctx.moveTo(b.x+b.w-5,b.y+5);ctx.lineTo(b.x+5,b.y+b.h-5);ctx.stroke()}
+ ctx.save();ctx.translate(-cameraX,0);
+ // Enclosed, clean rectangular arena walls and ceiling.
+ const wallGrad=ctx.createLinearGradient(0,ARENA_CEILING,0,ARENA_FLOOR);
+ wallGrad.addColorStop(0,'#1a2940');wallGrad.addColorStop(1,'#111d30');
+ ctx.fillStyle=wallGrad;ctx.fillRect(0,ARENA_CEILING,WORLD,ARENA_FLOOR-ARENA_CEILING);
+ ctx.fillStyle='#0a1425';ctx.fillRect(0,ARENA_CEILING-12,WORLD,20);
+ ctx.fillStyle='#263b55';ctx.fillRect(0,ARENA_CEILING,WORLD,4);
+ ctx.fillStyle='#0a1425';ctx.fillRect(0,ARENA_CEILING,ARENA_WALL,ARENA_FLOOR-ARENA_CEILING);
+ ctx.fillRect(WORLD-ARENA_WALL,ARENA_CEILING,ARENA_WALL,ARENA_FLOOR-ARENA_CEILING);
+ ctx.fillStyle='#314760';ctx.fillRect(ARENA_WALL,ARENA_CEILING,3,ARENA_FLOOR-ARENA_CEILING);
+ ctx.fillRect(WORLD-ARENA_WALL-3,ARENA_CEILING,3,ARENA_FLOOR-ARENA_CEILING);
+ const floorGrad=ctx.createLinearGradient(0,ARENA_FLOOR,0,H+100);
+ floorGrad.addColorStop(0,'#293b52');floorGrad.addColorStop(1,'#0c1728');
+ ctx.fillStyle=floorGrad;ctx.fillRect(0,ARENA_FLOOR,WORLD,H+100-ARENA_FLOOR);
+ ctx.fillStyle='#9cb4cc';ctx.fillRect(ARENA_WALL,ARENA_FLOOR-2,WORLD-ARENA_WALL*2,4);
+ ctx.fillStyle='rgba(255,255,255,.05)';
+ for(let x=ARENA_WALL+20;x<WORLD-ARENA_WALL;x+=80)ctx.fillRect(x,ARENA_FLOOR+18,2,35);
+ for(const p of platforms){
+  ctx.fillStyle='#0b1526';ctx.fillRect(p.x+3,p.y+8,p.w,p.h);
+  ctx.fillStyle='#172c46';ctx.fillRect(p.x,p.y,p.w,p.h);
+  ctx.fillStyle='#a7d8ef';ctx.fillRect(p.x,p.y,p.w,3);
+  ctx.fillStyle='#07111f';ctx.fillRect(p.x,p.y+p.h-3,p.w,3);
+  ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(p.x+8,p.y+6,p.w-16,2);
+  ctx.fillStyle='rgba(92,205,255,.12)';ctx.fillRect(p.x+12,p.y+p.h+2,p.w-24,5);
+ }
+ ctx.restore();
+}
+function drawArenaCrate(){
+ const c=arenaCrate;ctx.save();ctx.translate(-cameraX,0);
+ const g=ctx.createLinearGradient(c.x,c.y,c.x+c.w,c.y+c.h);
+ g.addColorStop(0,'#98764c');g.addColorStop(.55,'#725437');g.addColorStop(1,'#4a392b');
+ ctx.fillStyle=g;ctx.fillRect(c.x,c.y,c.w,c.h);
+ ctx.strokeStyle='#d8b77e';ctx.lineWidth=4;ctx.strokeRect(c.x+2,c.y+2,c.w-4,c.h-4);
+ ctx.strokeStyle='rgba(30,22,16,.65)';ctx.lineWidth=5;
+ ctx.beginPath();ctx.moveTo(c.x+12,c.y+12);ctx.lineTo(c.x+c.w-12,c.y+c.h-12);
+ ctx.moveTo(c.x+c.w-12,c.y+12);ctx.lineTo(c.x+12,c.y+c.h-12);ctx.stroke();
+ ctx.strokeStyle='rgba(242,211,158,.55)';ctx.lineWidth=2;
+ ctx.strokeRect(c.x+12,c.y+12,c.w-24,c.h-24);
+ for(const [bx,by] of [[10,10],[c.w-10,10],[10,c.h-10],[c.w-10,c.h-10]]){
+  ctx.fillStyle='#e4c18a';ctx.beginPath();ctx.arc(c.x+bx,c.y+by,3,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+}
+function drawArenaLaser(){
+ const ray=laserRay();ctx.save();ctx.translate(-cameraX,0);
+ ctx.lineCap='round';ctx.shadowColor='#ffd34f';ctx.shadowBlur=26;
+ ctx.globalAlpha=.28;ctx.strokeStyle='#ffc83e';ctx.lineWidth=19;
+ ctx.beginPath();ctx.moveTo(ray.x1,ray.y1);ctx.lineTo(ray.x2,ray.y2);ctx.stroke();
+ ctx.globalAlpha=.92;ctx.shadowBlur=18;ctx.strokeStyle='#ffcf4b';ctx.lineWidth=7;
+ ctx.beginPath();ctx.moveTo(ray.x1,ray.y1);ctx.lineTo(ray.x2,ray.y2);ctx.stroke();
+ ctx.globalAlpha=1;ctx.shadowBlur=9;ctx.strokeStyle='#fff2a1';ctx.lineWidth=2.2;
+ ctx.beginPath();ctx.moveTo(ray.x1,ray.y1);ctx.lineTo(ray.x2,ray.y2);ctx.stroke();
+ // Fixed ceiling mount and rotating emitter head.
+ ctx.shadowBlur=12;ctx.fillStyle='#263951';ctx.strokeStyle='#92abc2';ctx.lineWidth=2;
+ ctx.fillRect(arenaLaser.x-19-cameraX,ARENA_CEILING+3,38,22);
+ ctx.strokeRect(arenaLaser.x-19-cameraX,ARENA_CEILING+3,38,22);
+ ctx.translate(arenaLaser.x-cameraX,arenaLaser.y);ctx.rotate(arenaLaser.angle);
+ ctx.fillStyle='#263951';ctx.strokeStyle='#d0dfeb';ctx.lineWidth=2;
+ ctx.fillRect(-13,-11,29,22);ctx.strokeRect(-13,-11,29,22);
+ ctx.fillStyle='#ffcf4b';ctx.shadowColor='#ffcf4b';ctx.shadowBlur=20;
+ ctx.fillRect(8,-6,24,12);
+ ctx.fillStyle='#fff6b8';ctx.beginPath();ctx.arc(31,0,5,0,Math.PI*2);ctx.fill();
  ctx.restore();
 }
 function drawFighter(f){
@@ -963,7 +1114,7 @@ function drawHUD(){
 }
 function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,punchIn=1+Math.sin(Math.min(1,t*5)*Math.PI)*.16;ctx.save();ctx.globalAlpha=clamp(calloutTimer*2,0,1);ctx.translate(W/2,H*.34);ctx.scale(punchIn,punchIn);ctx.textAlign='center';ctx.font='1000 40px system-ui';ctx.fillStyle='#effaff';ctx.strokeStyle='#20344d';ctx.lineWidth=5;ctx.shadowColor='#62caff';ctx.shadowBlur=20;ctx.strokeText(callout,0,0);ctx.fillText(callout,0,0);ctx.restore()}
 function draw(){
- ctx.clearRect(0,0,W,H);ctx.save();if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));drawBackground();drawTerrain();drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();if(mode!=='menu'){drawHUD();drawCallout()}else{ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56)}ctx.restore();
+ ctx.clearRect(0,0,W,H);ctx.save();if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));drawBackground();drawTerrain();drawArenaCrate();drawArenaLaser();drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();if(mode!=='menu'){drawHUD();drawCallout()}else{ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56)}ctx.restore();
 }
 
 // Fixed 60 Hz simulation keeps constraints and springs stable across screens.
