@@ -357,8 +357,13 @@ function collideJoint(j){
  for(const p of platforms)resolvePlatformContact(j,p,prevX,prevY);
  const solids=activeMap===MAP_LASER?[arenaCrate]:boxes;
  for(const solid of solids)resolveSolidRect(j,solid,prevX,prevY);
- if(j.contact&&(j.name==='footL'||j.name==='footR')){
-  const vx=j.x-j.px;j.px=j.x-vx*TUNE.groundFriction;
+ if(j.contact){
+  const impact=j.y-prevY;
+  if(j.name==='footL'||j.name==='footR'){
+   const vx=j.x-prevX;j.px=j.x-vx*TUNE.groundFriction;
+   // Preserve a small impact response so landings still feel springy.
+   j.py=impact>5?j.y+Math.min(impact*.08,1.1):j.y;
+  }else j.py=j.y;
  }
  if(activeMap===MAP_LASER){
   if(j.y-j.r<ARENA_CEILING){j.y=ARENA_CEILING+j.r;j.py=j.y}
