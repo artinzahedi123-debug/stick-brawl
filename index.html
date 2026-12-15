@@ -24,12 +24,12 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 </head>
 <body>
 <div class="shell">
-<header><div><div class="brand">STICK BRAWL</div><div class="tag">Laser arena · active ragdoll combat · movable crate · weapon drops</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
+<header><div><div class="brand">STICK BRAWL</div><div class="tag">Three arenas · full-map view · movable crates · ragdoll chaos</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
 <div class="stage">
 <canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between Original Arena, Laser Crate Arena and Mad Ball Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br><strong>WALL JUMP:</strong> while airborne, hold toward a side wall and tap jump again to climb it.<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> choose Original Arena, Laser Crate Arena or Mad Ball Arena with one hiding dip in 1/2 Player and three in Classic.</div></div></div>
+<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between Original Arena, Laser Crate Arena and Mad Ball Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash · tap S guard · F punch · G kick · hold Space for rifle auto-fire<br>P2: ← / → move · ↑ jump twice · Right Shift dash · tap ↓ guard · , punch · . kick · hold / for rifle auto-fire<br><strong>WALL JUMP:</strong> while airborne, hold toward a side wall and tap jump again to climb it.<br>In 1 Player mode either control layout works. Hold the weapon key for the assault rifle; tap it for other weapons. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> push crates in Original and Laser arenas, dodge the rotating beam, and fight for limited shelter in Mad Ball Arena.</div></div></div>
 </div>
-<div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump · Wall jump by tapping jump while pushing into a wall.</div><div class="muted">Music: <a href="https://incompetech.com/music/royalty-free/index.html?Search=Search&amp;isrc=USUAN1400024" target="_blank" rel="noopener">"Run Amok" Kevin MacLeod (incompetech.com)</a> · Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>.</div></div>
+<div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon (hold rifle)</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon (hold rifle)</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump · Wall jump by tapping jump while pushing into a wall.</div><div class="muted">Music: <a href="https://incompetech.com/music/royalty-free/index.html?Search=Search&amp;isrc=USUAN1400024" target="_blank" rel="noopener">"Run Amok" Kevin MacLeod (incompetech.com)</a> · Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>.</div></div>
 </div>
 <script>
 (()=>{
@@ -555,15 +555,15 @@ function showMapMenu(which){
  overlayActions.innerHTML='';
  const original=document.createElement('button');
  original.className='map-choice';
- original.innerHTML='<span class="map-name">ORIGINAL ARENA</span><span class="map-detail">Classic uneven terrain, raised platforms and scattered crates.</span>';
+ original.innerHTML='<span class="map-name">ORIGINAL ARENA</span><span class="map-detail">Uneven ground, stacked platforms and crates you can shove across the arena.</span>';
  original.addEventListener('click',()=>startGame(pendingGameMode,MAP_ORIGINAL));
  const laser=document.createElement('button');
  laser.className='map-choice';
- laser.innerHTML='<span class="map-name">LASER CRATE ARENA</span><span class="map-detail">Movable centre crate, five platforms and a rotating laser hazard.</span>';
+ laser.innerHTML='<span class="map-name">LASER CRATE ARENA</span><span class="map-detail">Three pushable crates, seven staggered platforms and a sweeping laser beam.</span>';
  laser.addEventListener('click',()=>startGame(pendingGameMode,MAP_LASER));
  const madball=document.createElement('button');
  madball.className='map-choice';
- madball.innerHTML='<span class="map-name">MAD BALL ARENA</span><span class="map-detail">One central hiding dip in 1/2 Player (three in Classic). A giant spiked ball sweeps across after 10 seconds.</span>';
+ madball.innerHTML='<span class="map-name">MAD BALL ARENA</span><span class="map-detail">One fewer shelter than fighters. Claim a hole, shove rivals out and survive the instant-kill sweep.</span>';
  madball.addEventListener('click',()=>startGame(pendingGameMode,MAP_MADBALL));
  const back=document.createElement('button');
  back.className='map-back';
@@ -1853,15 +1853,60 @@ function update(dt){
 // ================================================================
 let ambience=[];for(let i=0;i<34;i++)ambience.push({x:rand(0,WORLD),y:rand(50,490),r:rand(1,3),speed:rand(.12,.45),alpha:rand(.04,.15)});
 function drawBackground(){
- const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#101e34');g.addColorStop(.58,'#17253a');g.addColorStop(1,'#080f1b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- // Layered distant skyline.
- for(let layer=0;layer<3;layer++){ctx.fillStyle=layer===0?'#1b2d43':layer===1?'#15273b':'#112136';const parallax=.08+layer*.07;ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W+30;x+=30){const wx=x+cameraX*parallax;const top=355-layer*36+Math.sin(wx*.009+layer)*18+Math.sin(wx*.023)*10;ctx.lineTo(x,top)}ctx.lineTo(W,H);ctx.closePath();ctx.fill()}
- // Moving fog ribbons.
- for(let i=0;i<4;i++){const x=((i*310-cameraX*.12+performance.now()*.006)%1350)-150;const fog=ctx.createRadialGradient(x,420,10,x,420,230);fog.addColorStop(0,'rgba(130,174,211,.075)');fog.addColorStop(1,'rgba(130,174,211,0)');ctx.fillStyle=fog;ctx.fillRect(x-230,180,460,340)}
- for(const p of ambience){p.x+=p.speed;if(p.x>WORLD)p.x=0;const x=p.x-cameraX*.35;if(x>-5&&x<W+5){ctx.fillStyle=`rgba(180,211,239,${p.alpha})`;ctx.beginPath();ctx.arc(x,p.y,p.r,0,Math.PI*2);ctx.fill()}}
- const glow=ctx.createRadialGradient(W*.5,H*.56,25,W*.5,H*.56,510);glow.addColorStop(0,'rgba(67,113,158,.13)');glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
- // Vignette.
- const vignette=ctx.createRadialGradient(W/2,H/2,145,W/2,H/2,620);vignette.addColorStop(.45,'rgba(0,0,0,0)');vignette.addColorStop(1,'rgba(0,0,0,.57)');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
+ const theme=activeMap===MAP_ORIGINAL
+  ?{top:'#263a35',mid:'#786044',bottom:'#17221e',far:'#354a3e',near:'#26372e',glow:'rgba(226,170,91,.14)',dust:'rgba(255,208,139,.16)'}
+  :activeMap===MAP_MADBALL
+  ?{top:'#260f25',mid:'#4a1427',bottom:'#100d1c',far:'#4a1b31',near:'#2d1528',glow:'rgba(234,32,73,.18)',dust:'rgba(255,85,105,.16)'}
+  :{top:'#101b38',mid:'#182c4b',bottom:'#080e1d',far:'#1b3150',near:'#122641',glow:'rgba(75,202,255,.16)',dust:'rgba(112,226,255,.14)'};
+ const g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,theme.top);g.addColorStop(.58,theme.mid);g.addColorStop(1,theme.bottom);
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ for(let layer=0;layer<3;layer++){
+  ctx.fillStyle=layer===0?theme.far:layer===1?theme.near:theme.bottom;
+  const parallax=.08+layer*.07;ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W+30;x+=24){
+   const wx=x+cameraX*parallax,top=355-layer*36+Math.sin(wx*.009+layer)*18+Math.sin(wx*.023)*10;
+   ctx.lineTo(x,top);
+  }
+  ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+ }
+ if(activeMap===MAP_ORIGINAL){
+  for(let x=45;x<W;x+=125){
+   const h=34+(x*7%48);ctx.fillStyle='rgba(12,20,22,.32)';
+   ctx.fillRect(x,344-h,38,h);ctx.fillRect(x+42,350-h*.65,24,h*.65);
+   ctx.strokeStyle='rgba(230,191,131,.16)';ctx.lineWidth=3;ctx.strokeRect(x+3,347-h,32,h-5);
+  }
+ }else if(activeMap===MAP_LASER){
+  ctx.strokeStyle='rgba(102,214,255,.12)';ctx.lineWidth=1;
+  for(let x=40;x<W;x+=80){ctx.beginPath();ctx.moveTo(x,120);ctx.lineTo(x,455);ctx.stroke()}
+  for(let y=160;y<470;y+=62){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+  for(let x=90;x<W;x+=180){ctx.fillStyle='rgba(79,211,255,.26)';ctx.beginPath();ctx.arc(x,180+(x%3)*22,3,0,Math.PI*2);ctx.fill()}
+ }else{
+  const moon=ctx.createRadialGradient(W*.78,210,8,W*.78,210,92);
+  moon.addColorStop(0,'rgba(255,75,99,.42)');moon.addColorStop(1,'rgba(255,75,99,0)');
+  ctx.fillStyle=moon;ctx.fillRect(W*.78-100,110,200,200);
+  ctx.fillStyle='rgba(9,6,18,.38)';ctx.beginPath();ctx.moveTo(0,355);
+  for(let x=0;x<=W;x+=42)ctx.lineTo(x,310+Math.sin(x*.013)*26+(x%5)*3);
+  ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+ }
+ for(let i=0;i<4;i++){
+  const x=((i*310-cameraX*.12+performance.now()*.006)%1350)-150;
+  const fog=ctx.createRadialGradient(x,420,10,x,420,230);
+  fog.addColorStop(0,theme.glow);fog.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=fog;ctx.fillRect(x-230,180,460,340);
+ }
+ for(const p of ambience){
+  p.x+=p.speed;if(p.x>WORLD)p.x=0;const x=p.x-cameraX*.35;
+  if(x>-5&&x<W+5){
+   ctx.fillStyle=theme.dust;ctx.globalAlpha=p.alpha*5;ctx.beginPath();ctx.arc(x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  }
+ }
+ const glow=ctx.createRadialGradient(W*.5,H*.56,25,W*.5,H*.56,510);
+ glow.addColorStop(0,theme.glow);glow.addColorStop(1,'rgba(0,0,0,0)');
+ ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ const vignette=ctx.createRadialGradient(W/2,H/2,145,W/2,H/2,620);
+ vignette.addColorStop(.45,'rgba(0,0,0,0)');vignette.addColorStop(1,'rgba(0,0,0,.48)');
+ ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
 }
 function drawOriginalTerrain(){
  ctx.save();ctx.translate(-cameraX,0);
@@ -1953,10 +1998,10 @@ function drawMadBall(){
 function drawMadBallStatus(){
  if(activeMap!==MAP_MADBALL||mode==='menu')return;
  let message,color;
- if(madBallHazard.passed){message='MAD BALL CLEARED';color='#b9d5c5'}
- else if(madBallHazard.active){message='MAD BALL! HIDE IN A DIP!';color='#ff5276'}
- else if(madBallHazard.elapsed>7.2){message='MAD BALL IN '+Math.max(0,MADBALL_START_TIME-madBallHazard.elapsed).toFixed(1)+'s  ·  FIND A DIP';color='#ff9b9b'}
- else{message='MAD BALL IN '+Math.max(0,MADBALL_START_TIME-madBallHazard.elapsed).toFixed(1)+'s';color='#e7a6b4'}
+ if(madBallHazard.passed){message='MAD BALL CLEARED · RESET AND FIGHT AGAIN';color='#b9d5c5'}
+ else if(madBallHazard.active){message='MAD BALL! ONE FIGHTER PER DIP · HOLD YOUR SPOT';color='#ff5276'}
+ else if(madBallHazard.elapsed>7.2){message='MAD BALL IN '+Math.max(0,MADBALL_START_TIME-madBallHazard.elapsed).toFixed(1)+'s · CLAIM A DIP';color='#ff9b9b'}
+ else{message='MAD BALL IN '+Math.max(0,MADBALL_START_TIME-madBallHazard.elapsed).toFixed(1)+'s · ONE LESS SHELTER THAN FIGHTERS';color='#e7a6b4'}
  ctx.save();ctx.textAlign='center';ctx.font='900 13px system-ui';ctx.fillStyle=color;ctx.shadowColor='#090610';ctx.shadowBlur=6;ctx.fillText(message,W/2,105);ctx.restore();
 }
 function drawTerrain(){
