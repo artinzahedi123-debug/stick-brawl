@@ -173,61 +173,32 @@ let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
 let arenaCrate={x:WORLD/2-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
 const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX_HEALTH*.5};
 let spikeyPlatforms=[];
-let spikeyArena={activeIndex:0,phase:'warning',timer:0,warningDuration:1.7,dropDuration:.86,holdDuration:10,riseDuration:.86};
+let spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:1.2,dropDuration:.52,holdDuration:10,riseDuration:1.55,intervalDuration:10};
 function resetSpikeyArena(){
- spikeyPlatforms=[0,1,2,3].map(index=>({index,x:108+index*435,y:208,prevY:208,homeY:208,w:380,h:44,spikeDepth:34}));
- spikeyArena={activeIndex:0,phase:'warning',timer:0,warningDuration:1.7,dropDuration:.86,holdDuration:10,riseDuration:.86};
+ spikeyPlatforms=[0,1,2,3].map(index=>({index,x:70+index*440,y:208,prevY:208,homeY:208,w:410,h:46,spikeDepth:46}));
+ spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:1.2,dropDuration:.52,holdDuration:10,riseDuration:1.55,intervalDuration:10};
 }
+function spikeyActivePair(){return spikeyPlatforms.slice(spikeyArena.activePair*2,spikeyArena.activePair*2+2)}
 function updateSpikeyArena(dt){
- if(activeMap!==MAP_SPIKEY||!spikeyPlatforms.length)return;
+ if(activeMap!==MAP_SPIKEY||spikeyPlatforms.length!==4)return;
  for(const p of spikeyPlatforms)p.prevY=p.y;
- const state=spikeyArena,p=spikeyPlatforms[state.activeIndex];
- state.timer+=dt;
- const downY=ARENA_FLOOR-p.h-p.spikeDepth;
+ const state=spikeyArena,pair=spikeyActivePair();state.timer+=dt;
+ const downY=ARENA_FLOOR-pair[0].h-pair[0].spikeDepth;
+ const movePair=(from,to,t)=>{for(const p of pair)p.y=from+(to-from)*t};
+ const label=state.activePair===0?'LEFT PAIR':'RIGHT PAIR';
  if(state.phase==='warning'){
-  p.y=p.homeY;
-  if(state.timer>=state.warningDuration){
-   state.phase='drop';state.timer=0;
-   callout='PLATFORM '+(p.index+1)+' DROPPING!';calloutTimer=.95;calloutAge=0;
-   sfx('guard');screenShake=Math.max(screenShake,1.1);
-  }
+  movePair(pair[0].homeY,pair[0].homeY,0);
+  if(state.timer>=state.warningDuration){state.phase='drop';state.timer=0;callout=label+' DROPPING!';calloutTimer=.95;calloutAge=0;sfx('guard');screenShake=Math.max(screenShake,1.3)}
  }else if(state.phase==='drop'){
-  const t=clamp(state.timer/state.dropDuration,0,1),ease=t*t*(3-2*t);
-  p.y=p.homeY+(downY-p.homeY)*ease;
-  if(t>=1){state.phase='hold';state.timer=0;p.y=downY;screenShake=Math.max(screenShake,2.1);sfx('land')}
+  const t=clamp(state.timer/state.dropDuration,0,1),ease=t*t;movePair(pair[0].homeY,downY,ease);
+  if(t>=1){state.phase='hold';state.timer=0;movePair(downY,downY,0);screenShake=Math.max(screenShake,3.2);sfx('land')}
  }else if(state.phase==='hold'){
-  p.y=downY;
+  movePair(downY,downY,0);
   if(state.timer>=state.holdDuration){state.phase='rise';state.timer=0}
  }else if(state.phase==='rise'){
-  const t=clamp(state.timer/state.riseDuration,0,1),ease=t*t*(3-2*t);
-  p.y=downY+(p.homeY-downY)*ease;
-  if(t>=1){
-   p.y=p.homeY;state.activeIndex=(state.activeIndex+1)%spikeyPlatforms.length;
-   state.phase='warning';state.timer=0;
-   callout='PLATFORM '+(state.activeIndex+1)+' NEXT!';calloutTimer=.85;calloutAge=0;
-  }
- }
-}
-function resolveSpikeyCrushes(){
- if(activeMap!==MAP_SPIKEY||!spikeyPlatforms.length)return;
- const state=spikeyArena;
- if(state.phase!=='drop'&&state.phase!=='hold')return;
- const p=spikeyPlatforms[state.activeIndex];
- const spikeTop=p.y+p.h-5,spikeBottom=p.y+p.h+p.spikeDepth+3;
- for(const f of players){
-  if(!f.alive)continue;
-  let crushed=false;
-  for(const name of NODE_NAMES){
-   const n=f.nodes[name];
-   if(n.x+n.r>p.x+3&&n.x-n.r<p.x+p.w-3&&n.y+n.r>spikeTop&&n.y-n.r<spikeBottom){crushed=true;break}
-  }
-  if(crushed){
-   spawnBurst(clamp(f.x,p.x+8,p.x+p.w-8),p.y+p.h,'#e9f4ff',15);
-   spawnActionSparks(clamp(f.x,p.x+8,p.x+p.w-8),p.y+p.h,'#ff4258',12);
-   killFighter(f,true,Math.sign(f.x-(p.x+p.w*.5))||((f.id%2)?1:-1));
-   callout='CRUSHED!';calloutTimer=.85;calloutAge=0;screenShake=Math.max(screenShake,5.5);
-  }
- }
+  const t=clamp(state.timer/state.riseDuration,0,1),ease=t*t*(3-2*t);movePair(downY,pair[0].homeY,ease);
+  if(t>=1){movePair(pair[0].homeY,pair[0].homeY,0);state.activePair=1-state.activePair;state.activeIndex=state.activePair*2;state.phase='interval';state.timer=0}
+ }else if(state.phase==='interval'&&state.timer>=state.intervalDuration){state.phase='warning';state.timer=0}
 }
 function resetMadBallHazard(){
  madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
