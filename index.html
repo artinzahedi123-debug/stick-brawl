@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stick Brawl — Laser Arena</title>
+<title>Stick Brawl</title>
 <style>
 :root{color-scheme:dark;--ink:#edf5ff;--muted:#a9b8d0;--red:#ff596d;--blue:#55caff}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#080e18;color:var(--ink);font:15px/1.4 system-ui,Segoe UI,Arial,sans-serif}
@@ -20,17 +20,60 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 .map-back{background:#26364b!important;color:#e6effa!important;border:1px solid #536b87!important}
 .map-actions{align-items:stretch}
 .actions .classic-mode{background:linear-gradient(145deg,#69733b,#3b4827);color:#f7ffd9;border:1px solid #a5b96a}
+/* Stick Brawl menu */
+:root{color-scheme:dark;--ink:#edf5ff;--muted:#93a8c2;--blue:#35a9f5}
+html,body{background:#081322}body{padding:18px;background:radial-gradient(ellipse at 50% -20%,#1a3450,#0a1728 52%,#070e19)}.shell{width:min(1160px,100%)}
+.brand-lockup{display:flex;align-items:center;gap:10px}.brand-mini{width:30px;height:30px}.brand{font-size:17px;letter-spacing:.13em}.tag{display:none}
+.head-actions button{background:#14243a;border:1px solid #344b67;border-radius:7px;font-size:11px;letter-spacing:.07em;padding:8px 12px}
+.stage{border:1px solid #30455f;border-radius:13px;background:#0b1626;box-shadow:0 24px 70px #0009}.info{background:#0d1929;border-color:#24384f;border-radius:9px;color:#c1d1e4}
+.shell.menu-active>header,.shell.menu-active>.info{display:none}
+.overlay{position:absolute;inset:0;display:flex;padding:0;overflow:hidden;border-radius:12px;background:#081424}.overlay.hidden{display:none}
+.menu-home,.menu-browser{position:relative;isolation:isolate;width:100%;height:100%;background:linear-gradient(145deg,#0c1b2d,#081322 68%,#0a1727);color:var(--ink)}
+.menu-home:before,.menu-browser:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(#80abd30b 1px,transparent 1px),linear-gradient(90deg,#80abd30b 1px,transparent 1px);background-size:28px 28px}
+.menu-home{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;text-align:center}.menu-home.hidden,.menu-browser.hidden{display:none}
+.home-logo{width:70px;height:70px;filter:drop-shadow(0 0 18px #4aaef044)}.menu-home h1{margin:0;font-size:clamp(38px,6vw,62px);line-height:1;font-weight:950;letter-spacing:.15em;color:#f0f7ff}
+.menu-home p{margin:0;color:#91a9c3;font-size:11px;font-weight:750;letter-spacing:.25em}.home-actions{display:flex;justify-content:center;gap:8px;margin-top:18px}
+.home-actions button{min-width:174px;padding:13px 25px;border:1px solid #80caff;border-radius:7px;background:linear-gradient(#58bbff,#218bd8);color:#041321;font-size:13px;font-weight:950;letter-spacing:.16em;cursor:pointer;box-shadow:0 7px 24px #168ee733}.home-actions button:hover{filter:brightness(1.12);transform:translateY(-2px)}
+.home-hint{position:absolute;bottom:17px;color:#647e99;font-size:9px;font-weight:700;letter-spacing:.19em}
+.menu-browser{display:flex;flex-direction:column;min-height:0}
+.browser-top{height:48px;flex:0 0 48px;display:flex;align-items:center;gap:20px;padding:0 22px;border-bottom:1px solid #293e56;background:#0a1524ef}
+.browser-brand{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:950;letter-spacing:.13em;white-space:nowrap}.browser-brand svg{width:23px;height:23px}
+.browser-tabs{height:100%;display:flex;align-items:stretch;gap:3px;flex:1}.browser-tabs button{padding:0 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:#91a6bf;font-size:10px;font-weight:850;letter-spacing:.08em;cursor:pointer}
+.browser-tabs button.active{color:#fff;border-bottom-color:#32a9f5;background:#142a40}.browser-tabs button:hover{color:#e9f5ff;background:#182a3f}
+.browser-back{padding:7px 11px;border:1px solid #354d69;border-radius:5px;background:#15263b;color:#c9d9ec;font-size:10px;font-weight:850;cursor:pointer}
+.browser-scroll{flex:1;min-height:0;overflow-y:auto;padding:17px 22px 12px;scrollbar-color:#39536f #0c1828;scrollbar-width:thin}
+.browser-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:12px}.browser-eyebrow{margin:0 0 4px;color:#61bfff;font-size:9px;font-weight:900;letter-spacing:.2em}
+.browser-heading h2{margin:0;font-size:23px;line-height:1.05;font-weight:900}.browser-count{padding:6px 9px;border:1px solid #2c425b;border-radius:4px;background:#0a1727;color:#94a9c1;font-size:9px;font-weight:800}
+.browser-section{margin-top:13px}.section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}.section-heading h3{margin:0;font-size:11px;font-weight:950;letter-spacing:.13em}.section-heading span{color:#7f95ae;font-size:9px}
+.mode-grid,.arena-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.mode-card{min-width:0;min-height:91px;display:flex;align-items:center;gap:10px;padding:8px;text-align:left;border:1px solid #2b4159;border-radius:7px;background:linear-gradient(135deg,#172a40,#101d2f);color:#edf5ff;cursor:pointer}
+.mode-card:hover,.arena-card:hover{border-color:#659ac1;transform:translateY(-1px)}.mode-card.selected,.arena-card.selected{border-color:#48b6ff;background:linear-gradient(135deg,#1a3853,#12263c);box-shadow:inset 0 0 0 1px #48b6ff22}
+.mode-thumb{display:block;flex:0 0 104px;width:104px;height:69px;overflow:hidden;border:1px solid #334c67;border-radius:4px;background:#0a1524}.mode-thumb svg,.arena-thumb svg{display:block;width:100%;height:100%}
+.mode-copy{display:flex;min-width:0;flex-direction:column;gap:3px}.mode-copy strong{font-size:11px;font-weight:950;letter-spacing:.08em}.mode-copy span{color:#65bfff;font-size:8px;font-weight:900;letter-spacing:.11em}.mode-copy small{color:#9aadc3;font-size:9px;line-height:1.3}
+.arena-card{display:flex;min-width:0;flex-direction:column;padding:0;text-align:left;overflow:hidden;border:1px solid #2b4159;border-radius:7px;background:#101d2e;color:#edf5ff;cursor:pointer}
+.arena-thumb{display:block;width:100%;height:98px;overflow:hidden;background:#0a1524}.arena-card-copy{display:flex;flex-direction:column;gap:4px;padding:8px 10px 9px}
+.arena-card-copy strong{font-size:10px;font-weight:950;letter-spacing:.07em}.arena-card-copy small{min-height:23px;color:#9aadc3;font-size:9px;line-height:1.3}
+.arena-meta{display:flex;justify-content:space-between;gap:6px;margin-top:2px;color:#65bfff;font-size:8px;font-weight:900;letter-spacing:.1em}.arena-meta em{font-style:normal;color:#7f94ad}
+.selection-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:9px 22px;border-top:1px solid #2a4059;background:#0a1626}
+.selection-summary{display:flex;min-width:0;flex-direction:column;gap:2px}.selection-summary strong{overflow:hidden;font-size:10px;font-weight:950;letter-spacing:.08em;text-overflow:ellipsis;white-space:nowrap}.selection-summary span{color:#8ca3bc;font-size:9px}
+.start-match{flex:0 0 auto;padding:11px 18px;border:1px solid #79c8ff;border-radius:5px;background:#299be9;color:#061523;font-size:10px;font-weight:950;letter-spacing:.13em;cursor:pointer}
+@media(max-width:760px){body{padding:8px}.shell{width:100%}.browser-top{padding:0 12px;gap:8px}.browser-brand{font-size:10px}.browser-tabs button{padding:0 8px;font-size:8px}.browser-back{font-size:8px;padding:6px}.browser-scroll{padding:13px 12px 10px}.browser-heading h2{font-size:19px}.mode-grid,.arena-grid{gap:6px}.mode-card{min-height:80px;gap:6px;padding:6px}.mode-thumb{flex-basis:76px;width:76px;height:58px}.mode-copy strong{font-size:9px}.mode-copy span,.mode-copy small{font-size:8px}.arena-thumb{height:78px}.arena-card-copy{padding:7px}.arena-card-copy strong,.arena-card-copy small{font-size:8px}.selection-bar{padding:8px 12px}}
+@media(max-width:540px){.browser-top{height:auto;min-height:48px;flex-wrap:wrap;padding:8px 10px}.browser-tabs{order:3;flex-basis:100%;height:30px}.browser-tabs button{flex:1}.mode-grid,.arena-grid{grid-template-columns:1fr}.mode-card{min-height:72px}.mode-thumb{flex-basis:95px;width:95px;height:58px}.arena-thumb{height:110px}.browser-heading{align-items:start}.start-match{padding:10px 12px;font-size:9px}.home-logo{width:58px;height:58px}.menu-home h1{font-size:38px}}
+
 </style>
 </head>
 <body>
 <div class="shell">
-<header><div><div class="brand">STICK BRAWL</div><div class="tag">Three arenas · full-map view · movable crates · ragdoll chaos</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
-<div class="stage">
-<canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Choose between Original Arena, Laser Crate Arena and Mad Ball Arena before each match.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button><button id="classicBtn" class="classic-mode">CLASSIC</button></div><div class="small">P1: A / D move · W jump twice · Shift dash · tap S guard · F punch · G kick · hold Space for rifle auto-fire<br>P2: ← / → move · ↑ jump twice · Right Shift dash · tap ↓ guard · , punch · . kick · hold / for rifle auto-fire<br><strong>WALL JUMP:</strong> while airborne, hold toward a side wall and tap jump again to climb it.<br>In 1 Player mode either control layout works. Hold the weapon key for the assault rifle; tap it for other weapons. Press M to mute.<br><strong>RPG:</strong> three rockets per pickup, big splash damage and ragdoll knockback.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>MAPS:</strong> push crates in Original and Laser arenas, dodge the rotating beam, and fight for limited shelter in Mad Ball Arena.</div></div></div>
-</div>
-<div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon (hold rifle)</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon (hold rifle)</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump · Wall jump by tapping jump while pushing into a wall.</div><div class="muted">Music: <a href="https://incompetech.com/music/royalty-free/index.html?Search=Search&amp;isrc=USUAN1400024" target="_blank" rel="noopener">"Run Amok" Kevin MacLeod (incompetech.com)</a> · Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>.</div></div>
-</div>
+<header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">MAIN MENU</button></div></header>
+<div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText">FIGHT. FALL. REPEAT.</p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="home-hint">LOCAL MATCHES · PHYSICS-DRIVEN CHAOS</div></section>
+<section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
+<div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 3 ARENAS</div></div>
+<section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
+<section class="browser-section" id="arenaSection"><div class="section-heading"><h3>ARENAS</h3><span>Choose the battlefield</span></div><div class="arena-grid" id="arenaCards"></div></section></div>
+<div class="selection-bar"><div class="selection-summary"><strong id="selectionSummary">1 PLAYER / ORIGINAL ARENA</strong><span id="selectionHint">You versus an adaptive AI opponent.</span></div><button class="start-match" id="startMatch">START MATCH →</button></div></section>
+</div></div>
+<div class="info"><div><strong class="red">PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump <span class="key">Shift</span> dash <span class="key">S</span> guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump <span class="key">R-Shift</span> dash <span class="key">↓</span> guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Local play · wall jumps · movable crates · weapon pickups</div></div></div>
 <script>
 (()=>{
 'use strict';
@@ -86,6 +129,8 @@ const TUNE={
 
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const overlay=document.getElementById('overlay'),overlayTitle=document.getElementById('overlayTitle'),overlayText=document.getElementById('overlayText'),overlayActions=document.getElementById('overlayActions');
+const menuHome=document.getElementById('menuHome'),menuBrowser=document.getElementById('menuBrowser'),menuShell=document.querySelector('.shell');menuShell.classList.add('menu-active');
+let selectedMenuMode='one',selectedMenuArena='original';
 const soundBtn=document.getElementById('soundBtn');
 const W=1000,H=580,WORLD=1900,STEP=1/60,MAX_HEALTH=220;
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
@@ -546,59 +591,43 @@ function resetRound(){
 function startGame(which,mapId=activeMap){
  initAudio();mode=which;gameMode=which;setArenaMap(mapId);
  if(activeMap===MAP_MADBALL)resetMadBallHazard();
- score=which==='classic'?[0,0,0,0]:[0,0];round=1;matchWinner=-1;slowTimer=0;hitStop=0;resetRound();overlay.classList.add('hidden');
+ score=which==='classic'?[0,0,0,0]:[0,0];round=1;matchWinner=-1;slowTimer=0;hitStop=0;resetRound();overlay.classList.add('hidden');menuShell.classList.remove('menu-active');
 }
-function startClassic(){
- resetClassicMapRotation();
- startGame('classic',chooseClassicMapForRound(1));
+function fighterPreview(x,y,color,flip=1){return '<g transform="translate('+x+' '+y+') scale('+flip+' 1)" stroke="'+color+'" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="0" cy="-19" r="5.5" fill="'+color+'" stroke="none"/><path d="M0 -12 L-1 5 M-1 -6 L-12 1 M-1 -6 L11 -12 M-1 5 L-10 17 M-1 5 L10 17"/></g>'}
+function previewSvg(inner,view='180 90'){return '<svg viewBox="'+view+'" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+inner+'</svg>'}
+function modeArt(mode){const base='<rect width="180" height="90" fill="#0d1d30"/><path d="M0 70 H180" stroke="#88a5bf" stroke-width="3"/><path d="M0 74 H180" stroke="#263f59" stroke-width="12"/>',colors=['#ff6477','#60c8ff','#a9e56f','#ffc66d'];const figs=mode==='classic'?[fighterPreview(34,58,colors[0]),fighterPreview(76,51,colors[1]),fighterPreview(119,57,colors[2]),fighterPreview(157,45,colors[3])]:[fighterPreview(54,57,colors[0]),fighterPreview(128,57,colors[1],-1)];return previewSvg(base+figs)}
+function arenaArt(map){
+ if(map==='original')return previewSvg('<rect width="320" height="150" fill="#142a42"/><path d="M0 112 L46 112 L61 98 H111 L128 112 H192 L209 96 H260 L278 112 H320 V150 H0Z" fill="#2a4058" stroke="#a9c9df" stroke-width="3"/><g fill="#354e68" stroke="#bdd5e8" stroke-width="2"><rect x="23" y="61" width="60" height="8"/><rect x="127" y="42" width="62" height="8"/><rect x="230" y="59" width="62" height="8"/></g><g fill="#8b6845" stroke="#d1ab7c" stroke-width="2"><rect x="89" y="81" width="22" height="20"/><rect x="239" y="78" width="24" height="22"/></g>'+fighterPreview(155,91,'#ff6477')+fighterPreview(186,91,'#60c8ff'),"0 0 320 150");
+ if(map==='laser')return previewSvg('<rect width="320" height="150" fill="#142940"/><g fill="#2e4966" stroke="#9ec0dc" stroke-width="2"><rect x="18" y="98" width="68" height="8"/><rect x="102" y="75" width="58" height="8"/><rect x="174" y="50" width="55" height="8"/><rect x="242" y="78" width="60" height="8"/></g><g fill="#765638" stroke="#d7b67e" stroke-width="3"><rect x="127" y="98" width="38" height="37"/><rect x="213" y="98" width="29" height="29"/></g><path d="M160 -5 L252 148" stroke="#ffc84b" stroke-width="15" opacity=".16"/><path d="M160 -5 L252 148" stroke="#ffcf4b" stroke-width="5"/><circle cx="160" cy="7" r="9" fill="#3e536b" stroke="#d2e4f2" stroke-width="2"/><path d="M0 137 H320" stroke="#92aec7" stroke-width="4"/>',"0 0 320 150");
+ return previewSvg('<rect width="320" height="150" fill="#251a2e"/><path d="M0 94 H60 L78 112 H125 L143 94 H182 L202 112 H245 L265 94 H320 V150 H0Z" fill="#24162b" stroke="#d01d4a" stroke-width="4"/><circle cx="246" cy="48" r="27" fill="#080918" stroke="#a01b40" stroke-width="3"/><path d="M246 9 V20 M246 76 V87 M207 48 H219 M273 48 H285 M219 21 L228 30 M264 67 L273 76 M273 21 L264 30 M228 67 L219 76" stroke="#e72c55" stroke-width="4"/>'+fighterPreview(107,88,'#65c8ff'),"0 0 320 150");
 }
-function showMapMenu(which){
- initAudio();
- pendingGameMode=which;
- overlayTitle.textContent='CHOOSE YOUR MAP';
- overlayText.textContent=(which==='one'?'1 PLAYER':'2 PLAYERS')+' · Select an arena for this match.';
- overlayActions.innerHTML='';
- const original=document.createElement('button');
- original.className='map-choice';
- original.innerHTML='<span class="map-name">ORIGINAL ARENA</span><span class="map-detail">Uneven ground, stacked platforms and crates you can shove across the arena.</span>';
- original.addEventListener('click',()=>startGame(pendingGameMode,MAP_ORIGINAL));
- const laser=document.createElement('button');
- laser.className='map-choice';
- laser.innerHTML='<span class="map-name">LASER CRATE ARENA</span><span class="map-detail">Three pushable crates, seven staggered platforms and a sweeping laser beam.</span>';
- laser.addEventListener('click',()=>startGame(pendingGameMode,MAP_LASER));
- const madball=document.createElement('button');
- madball.className='map-choice';
- madball.innerHTML='<span class="map-name">MAD BALL ARENA</span><span class="map-detail">One fewer shelter than fighters. Claim a hole, shove rivals out and survive the instant-kill sweep.</span>';
- madball.addEventListener('click',()=>startGame(pendingGameMode,MAP_MADBALL));
- const back=document.createElement('button');
- back.className='map-back';
- back.textContent='BACK';
- back.addEventListener('click',()=>showMenu('STICK BRAWL','Choose a match.'));
- overlayActions.className='actions map-actions';
- overlayActions.append(original,laser,madball,back);
- overlay.classList.remove('hidden');
+const modeInfo=[['one','1 PLAYER','YOU VS AI','Fight an adaptive computer opponent.'],['two','2 PLAYERS','LOCAL VERSUS','Two people, one keyboard, no excuses.'],['classic','CLASSIC','4-WAY FREE-FOR-ALL','You against three AI fighters. First to 11.']];
+const arenaInfo=[['original','ORIGINAL ARENA','Uneven ground, platforms and movable crates.','PHYSICS'],['laser','LASER CRATE ARENA','Movable cover, stacked platforms and a sweeping beam.','HAZARD'],['madball','MAD BALL ARENA','Race for limited shelters before the giant hazard rolls through.','SURVIVAL']];
+function renderBrowserCards(){
+ document.getElementById('modeCards').innerHTML=modeInfo.map(([id,name,tag,desc])=>'<button type="button" class="mode-card" data-mode="'+id+'" aria-pressed="false"><span class="mode-thumb">'+modeArt(id)+'</span><span class="mode-copy"><strong>'+name+'</strong><span>'+tag+'</span><small>'+desc+'</small></span></button>').join('');
+ document.getElementById('arenaCards').innerHTML=arenaInfo.map(([id,name,desc,meta],i)=>'<button type="button" class="arena-card" data-arena="'+id+'" aria-pressed="false"><span class="arena-thumb">'+arenaArt(id)+'</span><span class="arena-card-copy"><strong>'+name+'</strong><small>'+desc+'</small><span class="arena-meta">0'+(i+1)+' / ARENA <em>'+meta+'</em></span></span></button>').join('');
+ document.querySelectorAll('.mode-card').forEach(card=>card.addEventListener('click',()=>{selectedMenuMode=card.dataset.mode;updateMenuSelection()}));
+ document.querySelectorAll('.arena-card').forEach(card=>card.addEventListener('click',()=>{selectedMenuArena=card.dataset.arena;updateMenuSelection()}));
 }
+function updateMenuSelection(){
+ document.querySelectorAll('.mode-card').forEach(card=>{const on=card.dataset.mode===selectedMenuMode;card.classList.toggle('selected',on);card.setAttribute('aria-pressed',String(on))});
+ document.querySelectorAll('.arena-card').forEach(card=>{const on=card.dataset.arena===selectedMenuArena;card.classList.toggle('selected',on);card.setAttribute('aria-pressed',String(on))});
+ const modes={one:'1 PLAYER',two:'2 PLAYERS',classic:'CLASSIC'},arenas={original:'ORIGINAL ARENA',laser:'LASER CRATE ARENA',madball:'MAD BALL ARENA'},hints={one:'You versus an adaptive AI opponent.',two:'Two local players sharing one keyboard.',classic:'Four-way free-for-all: you versus three AI fighters.'};
+ document.getElementById('selectionSummary').textContent=modes[selectedMenuMode]+' / '+arenas[selectedMenuArena];document.getElementById('selectionHint').textContent=hints[selectedMenuMode];document.getElementById('startMatch').textContent='START '+(selectedMenuMode==='classic'?'CLASSIC':modes[selectedMenuMode])+' →';
+}
+function openGameBrowser(){initAudio();menuHome.classList.add('hidden');menuBrowser.classList.remove('hidden');overlay.classList.remove('hidden');menuShell.classList.add('menu-active');updateMenuSelection()}
 function showMenu(title,text,final=false){
- overlayTitle.textContent=title;overlayText.textContent=text;overlayActions.innerHTML='';
- overlayActions.className='actions';
- if(final){
-  const b=document.createElement('button');b.textContent='PLAY AGAIN';
-  b.addEventListener('click',()=>startGame(gameMode,activeMap));overlayActions.appendChild(b);
- }else{
-  const a=document.createElement('button'),b=document.createElement('button'),c=document.createElement('button');
-  a.textContent='1 PLAYER';b.textContent='2 PLAYERS';c.textContent='CLASSIC';c.className='classic-mode';
-  a.addEventListener('click',()=>showMapMenu('one'));
-  b.addEventListener('click',()=>showMapMenu('two'));
-  c.addEventListener('click',()=>startClassic());
-  overlayActions.append(a,b,c);
- }
- overlay.classList.remove('hidden');
+ overlayTitle.textContent=title;overlayText.textContent=text;overlayActions.replaceChildren();overlayActions.className='home-actions';menuBrowser.classList.add('hidden');menuHome.classList.remove('hidden');overlay.classList.remove('hidden');menuShell.classList.add('menu-active');
+ if(final){const again=document.createElement('button');again.textContent='REMATCH';again.addEventListener('click',()=>startGame(gameMode,activeMap));const browse=document.createElement('button');browse.textContent='NEW MATCH';browse.addEventListener('click',openGameBrowser);overlayActions.append(again,browse)}
+ else{const play=document.createElement('button');play.textContent='PLAY ↗';play.addEventListener('click',openGameBrowser);overlayActions.appendChild(play)}
 }
-document.getElementById('oneBtn').addEventListener('click',()=>showMapMenu('one'));
-document.getElementById('twoBtn').addEventListener('click',()=>showMapMenu('two'));
-document.getElementById('classicBtn').addEventListener('click',()=>startClassic());
-
-document.getElementById('resetBtn').addEventListener('click',()=>{mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','Choose a mode: 1 Player, 2 Players or Classic.')});
+function startClassic(mapId=null){resetClassicMapRotation();startGame('classic',mapId||chooseClassicMapForRound(1))}
+renderBrowserCards();updateMenuSelection();
+document.getElementById('homePlay').addEventListener('click',openGameBrowser);
+document.getElementById('browserBack').addEventListener('click',()=>showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.'));
+document.querySelectorAll('.browser-tabs button').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.browser-tabs button').forEach(item=>item.classList.toggle('active',item===tab));const target=document.getElementById(tab.dataset.scroll);if(target)target.scrollIntoView({behavior:'smooth',block:'start'})}));
+document.getElementById('startMatch').addEventListener('click',()=>{if(selectedMenuMode==='classic')startClassic(selectedMenuArena);else startGame(selectedMenuMode,selectedMenuArena)});
+document.getElementById('resetBtn').addEventListener('click',()=>{mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.')});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(!keys.has(k))pressed.add(k);keys.add(k);if(!codes.has(e.code))pressedCodes.add(e.code);codes.add(e.code);if(k==='m'&&!e.repeat)toggleSound()});
 addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());codes.delete(e.code)});
 function down(...ks){return ks.some(k=>keys.has(k))}function tapped(...ks){return ks.some(k=>pressed.has(k))}function tappedCode(...cs){return cs.some(c=>pressedCodes.has(c))}
@@ -2018,10 +2047,7 @@ function update(dt){
      mode='menu';
      showMenu('CLASSIC CHAMPION',(champion?champion.displayName:'A fighter')+' wins the four-way free-for-all with 11 points. Choose your next mode.');
     }else{
-     mode='finished';overlayTitle.textContent=(matchWinner===0?'RED':'BLUE')+' TEAM WINS';
-     overlayText.textContent='Final score  '+score[0]+'  –  '+score[1]+'. The arena has seen enough.';
-     overlayActions.innerHTML='';const b=document.createElement('button');b.textContent='PLAY AGAIN';
-     b.addEventListener('click',()=>startGame(gameMode,activeMap));overlayActions.appendChild(b);overlay.classList.remove('hidden');
+     mode='finished';showMenu((matchWinner===0?'RED':'BLUE')+' TEAM WINS','Final score  '+score[0]+'  –  '+score[1]+'. The arena has seen enough.',true);
     }
    }else{
     round++;
