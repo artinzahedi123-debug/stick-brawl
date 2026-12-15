@@ -120,9 +120,26 @@ function setArenaMap(mapId){
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
  if(changed&&activeMap===MAP_MADBALL)resetMadBallHazard();
 }
-function randomArenaMap(excluding=null){
- const choices=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].filter(map=>map!==excluding);
- return choices[Math.floor(Math.random()*choices.length)];
+const CLASSIC_MAPS=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL];
+let classicMapVisits=Object.create(null),classicMapLockedThrough=Object.create(null);
+function resetClassicMapRotation(){
+ classicMapVisits=Object.create(null);
+ classicMapLockedThrough=Object.create(null);
+ for(const map of CLASSIC_MAPS){classicMapVisits[map]=0;classicMapLockedThrough[map]=0}
+}
+function chooseClassicMapForRound(targetRound){
+ // Uniformly choose among arenas whose two-round cooldown has expired.
+ const available=CLASSIC_MAPS.filter(map=>targetRound>classicMapLockedThrough[map]);
+ if(!available.length)throw new Error('Classic map rotation has no eligible arena.');
+ const map=available[Math.floor(Math.random()*available.length)];
+ classicMapVisits[map]++;
+ // After the second appearance, block this map for the next two full rounds.
+ // Its appearance counter then resets so it can earn another cooldown later.
+ if(classicMapVisits[map]>=2){
+  classicMapVisits[map]=0;
+  classicMapLockedThrough[map]=targetRound+2;
+ }
+ return map;
 }
 function madBallGroundY(x){
  let y=MADBALL_FLOOR;
@@ -484,7 +501,8 @@ function startGame(which,mapId=activeMap){
  score=which==='classic'?[0,0,0,0]:[0,0];round=1;matchWinner=-1;slowTimer=0;hitStop=0;resetRound();overlay.classList.add('hidden');
 }
 function startClassic(){
- startGame('classic',randomArenaMap());
+ resetClassicMapRotation();
+ startGame('classic',chooseClassicMapForRound(1));
 }
 function showMapMenu(which){
  initAudio();
@@ -1528,9 +1546,9 @@ function update(dt){
     }
    }else{
     round++;
-    // Classic keeps its current arena half the time; otherwise it switches
-    // evenly between the other two maps, including Mad Ball Arena.
-    if(mode==='classic'&&Math.random()<.5)setArenaMap(randomArenaMap(activeMap));
+    // Pick the next Classic arena from the maps not in their two-round cooldown.
+    // This replaces the old 50% same-map roll with an even choice among eligible maps.
+    if(mode==='classic')setArenaMap(chooseClassicMapForRound(round));
     resetRound();
    }
   }
