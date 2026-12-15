@@ -46,7 +46,7 @@ const TUNE={
   weaponPickupRadius:29,
   guardDuration:28,                // timed guard window in 60 Hz frames
   parryWindow:8,                   // early frames of a guard can perfectly parry
-  guardCooldown:84,                // cooldown between guard attempts           // pickup reach around the legs and hands
+  guardCooldown:84,                // cooldown between guard attempts
   damping:.925,                    // horizontal velocity retention; lower = heavier damping, higher = more wobble
   verticalDamping:.99,              // keeps jumps buoyant without removing horizontal control
   muscleSpring:.135,               // normal pose spring strength
@@ -514,7 +514,7 @@ function doJump(f,isDouble=false){
  else{sfx('jump');spawnBurst(f.x,f.y+48,'#c8eaff',7)}
 }
 function startGuard(f){
- if(!f.alive||f.guardCooldown>0||f.weapon==='Katana')return false;
+ if(!f.alive||f.guardCooldown>0)return false;
  f.guardTimer=TUNE.guardDuration;f.parryTimer=TUNE.parryWindow;f.guardCooldown=TUNE.guardCooldown;f.block=true;
  sfx('guard');spawnBurst(f.x-f.dir*13,f.y-26,'#9eeaff',5);return true;
 }
