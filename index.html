@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stick Brawl</title>
+<title>about:blank</title>
 <style>
 :root{color-scheme:dark;--ink:#edf5ff;--muted:#a9b8d0;--red:#ff596d;--blue:#55caff}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#080e18;color:var(--ink);font:15px/1.4 system-ui,Segoe UI,Arial,sans-serif}
@@ -59,12 +59,16 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 .start-match{flex:0 0 auto;padding:11px 18px;border:1px solid #79c8ff;border-radius:5px;background:#299be9;color:#061523;font-size:10px;font-weight:950;letter-spacing:.13em;cursor:pointer}
 @media(max-width:760px){body{padding:8px}.shell{width:100%}.browser-top{padding:0 12px;gap:8px}.browser-brand{font-size:10px}.browser-tabs button{padding:0 8px;font-size:8px}.browser-back{font-size:8px;padding:6px}.browser-scroll{padding:13px 12px 10px}.browser-heading h2{font-size:19px}.mode-grid,.arena-grid{gap:6px}.mode-card{min-height:80px;gap:6px;padding:6px}.mode-thumb{flex-basis:76px;width:76px;height:58px}.mode-copy strong{font-size:9px}.mode-copy span,.mode-copy small{font-size:8px}.arena-thumb{height:78px}.arena-card-copy{padding:7px}.arena-card-copy strong,.arena-card-copy small{font-size:8px}.selection-bar{padding:8px 12px}}
 @media(max-width:540px){.browser-top{height:auto;min-height:48px;flex-wrap:wrap;padding:8px 10px}.browser-tabs{order:3;flex-basis:100%;height:30px}.browser-tabs button{flex:1}.mode-grid,.arena-grid{grid-template-columns:1fr}.mode-card{min-height:72px}.mode-thumb{flex-basis:95px;width:95px;height:58px}.arena-thumb{height:110px}.browser-heading{align-items:start}.start-match{padding:10px 12px;font-size:9px}.home-logo{width:58px;height:58px}.menu-home h1{font-size:38px}}
+.shell:fullscreen{width:100vw;height:100vh;max-width:none;padding:12px;display:flex;flex-direction:column;gap:10px;background:#080e18}
+.shell:fullscreen .stage{flex:1;min-height:0}
+.shell:fullscreen canvas{width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
+.shell:fullscreen .info{flex:0 0 auto}
 
 </style>
 </head>
 <body>
 <div class="shell">
-<header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">MAIN MENU</button></div></header>
+<header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
 <section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
@@ -133,6 +137,7 @@ const overlay=document.getElementById('overlay'),overlayTitle=document.getElemen
 const menuHome=document.getElementById('menuHome'),menuBrowser=document.getElementById('menuBrowser'),menuShell=document.querySelector('.shell');menuShell.classList.add('menu-active');
 let selectedMenuMode='one',selectedMenuArena='original';
 const soundBtn=document.getElementById('soundBtn');
+const fullscreenBtn=document.getElementById('fullscreenBtn');
 const W=1000,H=580,WORLD=1900,STEP=1/60,MAX_HEALTH=220,LIGHTSABER_BLADE_LENGTH=84;
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
@@ -726,6 +731,8 @@ document.getElementById('browserBack').addEventListener('click',()=>showMenu('ST
 document.querySelectorAll('.browser-tabs button').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.browser-tabs button').forEach(item=>item.classList.toggle('active',item===tab));const target=document.getElementById(tab.dataset.scroll);if(target)target.scrollIntoView({behavior:'smooth',block:'start'})}));
 document.getElementById('startMatch').addEventListener('click',()=>{if(selectedMenuMode==='classic')startClassic(selectedMenuArena);else startGame(selectedMenuMode,selectedMenuArena)});
 document.getElementById('resetBtn').addEventListener('click',()=>{mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.')});
+fullscreenBtn.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await menuShell.requestFullscreen()}catch(e){fullscreenBtn.textContent='FULLSCREEN UNAVAILABLE'}});
+document.addEventListener('fullscreenchange',()=>{const active=document.fullscreenElement===menuShell;fullscreenBtn.textContent=active?'EXIT FULLSCREEN':'FULLSCREEN';fullscreenBtn.setAttribute('aria-pressed',String(active))});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(!keys.has(k))pressed.add(k);keys.add(k);if(!codes.has(e.code))pressedCodes.add(e.code);codes.add(e.code);if(k==='m'&&!e.repeat)toggleSound()});
 addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());codes.delete(e.code)});
 function down(...ks){return ks.some(k=>keys.has(k))}function tapped(...ks){return ks.some(k=>pressed.has(k))}function tappedCode(...cs){return cs.some(c=>pressedCodes.has(c))}
