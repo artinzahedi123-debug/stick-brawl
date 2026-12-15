@@ -118,7 +118,9 @@ function setArenaMap(mapId){
  activeMap=nextMap;
  platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:activeMap===MAP_LASER?LASER_PLATFORMS:[]).map(p=>({...p}));
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
- if(changed&&activeMap===MAP_MADBALL)resetMadBallHazard();
+ // Clear any in-flight ball whenever the arena changes, including when
+ // leaving Mad Ball Arena. This prevents a previous map's hazard leaking over.
+ if(changed)resetMadBallHazard();
 }
 const CLASSIC_MAPS=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL];
 let classicMapVisits=Object.create(null),classicMapLockedThrough=Object.create(null);
@@ -1644,6 +1646,8 @@ function drawMadBallTerrain(){
  ctx.restore();
 }
 function drawMadBall(){
+ // The ball must never render outside its own arena, even if stale state exists.
+ if(activeMap!==MAP_MADBALL)return;
  const h=madBallHazard;if(!h.active)return;
  ctx.save();ctx.translate(h.x-cameraX,h.y);ctx.rotate(h.rotation);
  const spikeCount=32;
