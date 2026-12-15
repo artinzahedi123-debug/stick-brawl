@@ -131,7 +131,7 @@ function setArenaMap(mapId){
  const nextMap=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL].includes(mapId)?mapId:MAP_LASER;
  const changed=nextMap!==activeMap;
  // One shared shelter in 1 Player and 2 Players; three shelters in Classic.
- MADBALL_DIPS=mode==='classic'?[310,950,1590]:[950];
+ MADBALL_DIPS=mode==='classic'?[510,950,1390]:[950];
  activeMap=nextMap;
  platforms=(activeMap===MAP_ORIGINAL?ORIGINAL_PLATFORMS:activeMap===MAP_LASER?LASER_PLATFORMS:[]).map(p=>({...p}));
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:activeMap===MAP_LASER?LASER_BOXES:[]).map(b=>({...b,vx:0,vy:0}));
@@ -630,9 +630,9 @@ function getCombatTarget(f){
 }
 function getControls(f,other){
  if(f.ai)return aiThink(f,other);
- if((mode==='one'||mode==='classic')&&f.id===0)return{left:down('a','arrowleft'),right:down('d','arrowright'),jump:tapped('w','arrowup'),dash:tappedCode('ShiftLeft','ShiftRight'),block:tapped('s','arrowdown'),punch:tapped('f',','),kick:tapped('g','.'),use:tapped(' ','/')};
- if(f.id===0)return{left:down('a'),right:down('d'),jump:tapped('w'),dash:tappedCode('ShiftLeft'),block:tapped('s'),punch:tapped('f'),kick:tapped('g'),use:tapped(' ')};
- return{left:down('arrowleft'),right:down('arrowright'),jump:tapped('arrowup'),dash:tappedCode('ShiftRight'),block:tapped('arrowdown'),punch:tapped(','),kick:tapped('.'),use:tapped('/')};
+ if((mode==='one'||mode==='classic')&&f.id===0)return{left:down('a','arrowleft'),right:down('d','arrowright'),jump:tapped('w','arrowup'),dash:tappedCode('ShiftLeft','ShiftRight'),block:tapped('s','arrowdown'),punch:tapped('f',','),kick:tapped('g','.'),use:down(' ','/'),useTap:tapped(' ','/')};
+ if(f.id===0)return{left:down('a'),right:down('d'),jump:tapped('w'),dash:tappedCode('ShiftLeft'),block:tapped('s'),punch:tapped('f'),kick:tapped('g'),use:down(' '),useTap:tapped(' ')};
+ return{left:down('arrowleft'),right:down('arrowright'),jump:tapped('arrowup'),dash:tappedCode('ShiftRight'),block:tapped('arrowdown'),punch:tapped(','),kick:tapped('.'),use:down('/'),useTap:tapped('/')};
 }
 // ================================================================
 // Tactical single-player opponent.
@@ -945,11 +945,11 @@ function startDash(f){
  f.dashDir=f.moveInput||f.dir||1;f.dashTimer=TUNE.dashDuration;f.dashCooldown=TUNE.dashCooldown;
  const pelvis=f.nodes.pelvis,current=pelvis.x-pelvis.px;
  pelvis.px=pelvis.x-(f.dashDir*TUNE.dashSpeed+current*.18);
- impulseNode(f.nodes.chest,f.dashDir*2.2,-.12);
- impulseNode(f.nodes.neck,f.dashDir*1.3,-.04);
+ impulseNode(f.nodes.chest,f.dashDir*3.1,-.18);
+ impulseNode(f.nodes.neck,f.dashDir*1.8,-.08);
  impulseNode(f.nodes.footL,-f.dashDir*1.1,-.25);impulseNode(f.nodes.footR,-f.dashDir*1.1,-.25);
  f.gaitPhase+=.7;screenShake=Math.max(screenShake,1.4);sfx('dash');
- for(let i=0;i<12;i++)spawnStreak(f.x-f.dashDir*rand(10,48),f.y+rand(4,48),f.color,f.dashDir,rand(9,19),rand(2,5));
+ for(let i=0;i<22;i++)spawnStreak(f.x-f.dashDir*rand(10,66),f.y+rand(4,52),f.color,f.dashDir,rand(12,26),rand(3,7));
 }
 function updateDash(f){
  if(f.dashCooldown>0)f.dashCooldown--;
@@ -958,7 +958,7 @@ function updateDash(f){
   const pelvis=f.nodes.pelvis,current=pelvis.x-pelvis.px,target=f.dashDir*TUNE.dashSpeed;
   pelvis.px=pelvis.x-lerp(current,target,.82);
   f.nodes.chest.px=f.nodes.chest.x-(f.nodes.chest.x-f.nodes.chest.px)*.55-f.dashDir*1.2;
-  if(Math.random()<.85){spawnStreak(f.x-f.dashDir*rand(17,44),f.y+rand(12,47),f.color,f.dashDir,rand(10,18),rand(2,4.5));}
+  if(Math.random()<.95){spawnStreak(f.x-f.dashDir*rand(17,58),f.y+rand(8,52),f.color,f.dashDir,rand(12,24),rand(3,6));}
   f.dashTimer--;
   if(f.dashTimer===0){const v=pelvis.x-pelvis.px;pelvis.px=pelvis.x-f.dashDir*Math.min(Math.abs(v),TUNE.dashBrakeSpeed)}
  }
@@ -981,7 +981,7 @@ function updateFighter(f,other){
  const c=getControls(f,other),pelvis=root(f);
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
  if(downed||recovering||f.stunTimer>0){
-  c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;
+  c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;
  }
  if(downed||recovering){c.left=false;c.right=false}
  f.guardTimer=Math.max(0,f.guardTimer-1);f.guardCooldown=Math.max(0,f.guardCooldown-1);f.parryTimer=Math.max(0,f.parryTimer-1);
@@ -1007,7 +1007,7 @@ function updateFighter(f,other){
  const rootSpeed=pelvis.x-pelvis.px;
  // The normal run-speed cap would erase most of a powerful shotgun launch.
  // Temporarily lift that cap only for the recoil impulse.
- const speedLimit=f.shotgunRecoilFrames>0?52:8.5;
+ const speedLimit=f.shotgunRecoilFrames>0?52:13.2;
  if(Math.abs(rootSpeed)>speedLimit&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*speedLimit;
  if(!c.jump)f.jumpInputConsumed=false;
  if(c.jump&&!f.jumpInputConsumed){
@@ -1020,7 +1020,8 @@ function updateFighter(f,other){
  updateDash(f);
  if(c.punch&&f.cool.punch<=0)startAttack(f,'punch');
  if(c.kick&&f.cool.kick<=0)startAttack(f,'kick');
- if(c.use&&f.cool.weapon<=0&&f.weapon&&other)useWeapon(f,other);
+ const weaponTrigger=f.ai?c.use:(f.weapon==='Assault Rifle'?c.use:c.useTap);
+ if(weaponTrigger&&f.cool.weapon<=0&&f.weapon&&other)useWeapon(f,other);
  // Multi-frame active windows: a moving opponent should not make a single
  // frame decide whether the whole punch or kick connects. Mark the attack
  // consumed only after contact (including a successful block).
@@ -1227,7 +1228,7 @@ function useWeapon(f,other){
  spawnBurst(hand.x+f.dir*13,hand.y,'#ffe09b',7);
  impulseMany(f,['hand'+(f.dir>0?'R':'L'),'elbow'+(f.dir>0?'R':'L'),'chest','neck'], -f.dir*(rifle?.85:1.45),-.10);
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
- f.cool.weapon=rifle?(mode==='classic'?15:8):(mode==='classic'?38:27);sfx('shot');screenShake=Math.max(screenShake,.9);
+ f.cool.weapon=rifle?5:(mode==='classic'?38:27);sfx('shot');screenShake=Math.max(screenShake,.9);
 }
 function weaponMapCount(){
  let count=0;for(const q of pickups)if(q.type==='weapon')count++;
@@ -1713,14 +1714,12 @@ function updateArenaLaser(dt){
   if(f.health<=0)killFighter(f,true,Math.sign(f.x-arenaLaser.x)||1);
  }
 }
-function madBallIsSafe(f){
- // Shelter is purely geometric. No reserved-slot or occupant rule:
- // the terrain and ragdoll collisions determine who can actually fit.
- return MADBALL_DIPS.some(center=>
-  Math.abs(f.x-center)<=MADBALL_DIP_HALF-3&&
-  f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110
- );
+function madBallShelterOccupant(center){
+ const candidates=players.filter(p=>p.alive&&Math.abs(p.x-center)<=MADBALL_DIP_HALF+7&&p.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
+ candidates.sort((a,b)=>Math.abs(a.x-center)-Math.abs(b.x-center)||a.id-b.id);
+ return candidates[0]||null;
 }
+function madBallIsSafe(f){return MADBALL_DIPS.some(center=>madBallShelterOccupant(center)===f);}
 function madBallNearestDip(x,dips=MADBALL_DIPS){
  let best=dips[0]??MADBALL_DIPS[0],distance=Infinity;
  for(const center of dips){const d=Math.abs(center-x);if(d<distance){distance=d;best=center}}
@@ -1735,24 +1734,20 @@ function madBallAIPlan(f,o){
  if(activeMap!==MAP_MADBALL||!f.aiBrain||madBallHazard.passed)return null;
  const b=f.aiBrain,t=madBallHazard.elapsed;
  if(madBallHazard.active&&madBallIsSafe(f)){
-  if(o&&o.alive&&madBallIsSafe(o)){
-   // Once both fighters reach the same shelter, stop treating it as a hide
-   // command: let the AI fight for the space without walking itself outside.
-   const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir;
-   f.dir=toward;
-   const enemyAttacking=o.attack.punch>0||o.attack.kick>0||o.attack.katana>0;
-   const block=b.personality==='conservative'&&enemyAttacking&&dist<88&&f.guardCooldown<=0;
-   let punch=false,kick=false,use=false;
-   if(!block&&f.weapon&&f.cool.weapon<=0&&dist<108)use=true;
-   else if(!block&&dist<104&&f.cool.kick<=0&&b.attackPause<=0&&
-           (b.personality==='aggressive'||o.block||f.health<o.health||Math.random()<.12)){
-    kick=true;b.attackPause=14;
-   }else if(!block&&dist<94&&f.cool.punch<=0&&b.attackPause<=0){
-    punch=true;b.attackPause=11;
-   }
-   return{left:false,right:false,jump:false,dash:false,block,punch,kick,use};
+  const dx=o&&o.alive?o.x-f.x:0,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir;
+  f.dir=toward;
+  const nearby=o&&o.alive&&dist<126;
+  const enemyAttacking=nearby&&(o.attack.punch>0||o.attack.kick>0||o.attack.katana>0);
+  const block=nearby&&enemyAttacking&&f.guardCooldown<=0&&b.personality==='conservative';
+  let punch=false,kick=false,use=false;
+  if(nearby&&!block&&f.weapon&&f.cool.weapon<=0&&dist<122)use=true;
+  else if(nearby&&!block&&dist<112&&f.cool.kick<=0&&b.attackPause<=0&&
+          (b.personality==='aggressive'||!madBallIsSafe(o)||o.block||f.health<o.health||Math.random()<.18)){
+   kick=true;b.attackPause=12;
+  }else if(nearby&&!block&&dist<100&&f.cool.punch<=0&&b.attackPause<=0){
+   punch=true;b.attackPause=9;
   }
-  return{left:false,right:false,jump:false,dash:false,block:true,punch:false,kick:false,use:false};
+  return{left:false,right:false,jump:false,dash:false,block,punch,kick,use};
  }
  const start=b.personality==='conservative'?6.9:b.personality==='aggressive'?7.75:8.15;
  if(t<start)return null;
@@ -1848,8 +1843,7 @@ function update(dt){
   }
  }
  if(calloutTimer>0){calloutTimer-=dt;calloutAge+=dt}
- if(mode==='classic')cameraX=0;
- else{const mid=players.reduce((sum,p)=>sum+p.x,0)/players.length;cameraX+=(clamp(mid-W/2,0,WORLD-W)-cameraX)*.075}
+ cameraX=0;
  screenShake=Math.max(0,screenShake-dt*20);
 }
 
@@ -1995,8 +1989,8 @@ function drawTerrain(){
  }
  ctx.restore();
 }
-function drawArenaCrate(){
- const c=arenaCrate;ctx.save();ctx.translate(-cameraX,0);
+function drawArenaCrate(c=arenaCrate){
+ ctx.save();ctx.translate(-cameraX,0);
  const g=ctx.createLinearGradient(c.x,c.y,c.x+c.w,c.y+c.h);
  g.addColorStop(0,'#98764c');g.addColorStop(.55,'#725437');g.addColorStop(1,'#4a392b');
  ctx.fillStyle=g;ctx.fillRect(c.x,c.y,c.w,c.h);
@@ -2175,18 +2169,20 @@ function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,pun
 function draw(){
  ctx.clearRect(0,0,W,H);ctx.save();
  if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));
- if(mode==='classic'){
-  cameraX=0;drawBackground();
-  const zoom=W/WORLD,top=88+(H-88-H*zoom)*.5;
-  ctx.save();ctx.translate(0,top);ctx.scale(zoom,zoom);
-  drawTerrain();if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();drawArenaPlatformCaps()}
-  drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();drawMadBall();
-  ctx.restore();drawHUD();drawCallout();drawMadBallStatus();
- }else{
-  drawBackground();drawTerrain();if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();drawArenaPlatformCaps()}
-  drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();drawMadBall();
-  if(mode!=='menu'){drawHUD();drawCallout();drawMadBallStatus()}
-  else{ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56)}
+ cameraX=0;drawBackground();
+ const zoom=W/WORLD,top=88+(H-88-H*zoom)*.5;
+ ctx.save();ctx.translate(0,top);ctx.scale(zoom,zoom);
+ drawTerrain();
+ if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();for(const crate of boxes)drawArenaCrate(crate);}
+ drawPickups();drawBullets();drawSnakes();drawCasings();
+ for(const f of players)drawFighter(f);
+ drawEffects();drawMadBall();
+ ctx.restore();
+ if(mode!=='menu'){drawHUD();drawCallout();drawMadBallStatus()}
+ else{
+  ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';
+  ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';
+  ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56);
  }
  ctx.restore();
 }
