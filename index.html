@@ -19,7 +19,7 @@ body{display:grid;place-items:center;padding:18px}.shell{width:min(1100px,100%)}
 <header><div><div class="brand">STICK BRAWL</div><div class="tag">Laser arena · active ragdoll combat · movable crate · weapon drops</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="resetBtn">Restart match</button></div></header>
 <div class="stage">
 <canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Four floating platforms, a movable centre crate and a rotating laser. Use the crate to climb, and keep moving when the beam sweeps your way.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>LASER:</strong> the rotating beam drains 110 HP per second. Push the centre crate, then double-jump and air-dash to the upper platforms.</div></div></div>
+<div class="overlay" id="overlay"><div class="panel"><h2 id="overlayTitle">STICK BRAWL</h2><p id="overlayText">Five floating platforms, a movable centre crate and a rotating laser. Climb to the raised centre perch to shelter above the lower beam, then move between platforms.</p><div class="actions" id="overlayActions"><button id="oneBtn">1 PLAYER</button><button id="twoBtn">2 PLAYERS</button></div><div class="small">P1: A / D move · W jump twice · Shift dash (ground/air) · tap S guard/parry · F punch · G kick · Space weapon<br>P2: ← / → move · ↑ jump twice · Right Shift dash (ground/air) · tap ↓ guard/parry · , punch · . kick · / weapon<br>In 1 Player mode either control layout works. Press M to mute.<br><strong>Catch falling weapons in mid-air or walk over them.</strong><br><strong>LASER:</strong> the rotating beam drains 110 HP per second. Push the centre crate, double-jump and air-dash to the raised centre perch to get above the beam.</div></div></div>
 </div>
 <div class="info"><div><strong class="red">RED / PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump twice <span class="key">Shift</span> dash <span class="key">S</span> tap guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">BLUE / PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump twice <span class="key">R-Shift</span> dash <span class="key">↓</span> tap guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Catch glowing weapons in the air or on the ground · Guard has a cooldown · Air dash once per jump.</div></div>
 </div>
@@ -74,11 +74,12 @@ const ARENA_CEILING=72,ARENA_FLOOR=512,ARENA_WALL=26;
 const platforms=[
  {x:500,y:352,w:170,h:15},   // left lower
  {x:690,y:255,w:170,h:15},   // left upper
+ {x:860,y:225,w:180,h:15},   // raised central laser-safe perch
  {x:1040,y:255,w:170,h:15},  // right upper
  {x:1230,y:352,w:170,h:15}   // right lower
 ];
 let arenaCrate={x:WORLD/2-80,y:ARENA_FLOOR-132,w:160,h:132,vx:0,vy:0};
-const arenaLaser={x:WORLD/2,y:120,angle:Math.PI/2,speed:.72,damagePerSecond:MAX_HEALTH*.5};
+const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:.72,damagePerSecond:MAX_HEALTH*.5};
 function groundY(x){return ARENA_FLOOR;}
 
 // ================================================================
@@ -892,6 +893,19 @@ function updateArenaCrate(){
  if(c.x<ARENA_WALL){c.x=ARENA_WALL;c.vx=0}
  if(c.x+c.w>WORLD-ARENA_WALL){c.x=WORLD-ARENA_WALL-c.w;c.vx=0}
 }
+function rayRectEntry(ox,oy,dx,dy,rect,maxDistance){
+ let near=0,far=maxDistance;
+ for(const axis of ['x','y']){
+  const origin=axis==='x'?ox:oy,dir=axis==='x'?dx:dy;
+  const min=axis==='x'?rect.x:rect.y,max=axis==='x'?rect.x+rect.w:rect.y+rect.h;
+  if(Math.abs(dir)<1e-8){if(origin<min||origin>max)return Infinity;continue}
+  let a=(min-origin)/dir,b=(max-origin)/dir;
+  if(a>b){const t=a;a=b;b=t}
+  near=Math.max(near,a);far=Math.min(far,b);
+  if(far<near)return Infinity;
+ }
+ return near>1?near:Infinity;
+}
 function laserRay(){
  const dx=Math.cos(arenaLaser.angle),dy=Math.sin(arenaLaser.angle);
  let distance=Infinity;
@@ -900,6 +914,10 @@ function laserRay(){
  if(dy>1e-7)distance=Math.min(distance,(ARENA_FLOOR-arenaLaser.y)/dy);
  if(dy< -1e-7)distance=Math.min(distance,(ARENA_CEILING-arenaLaser.y)/dy);
  distance=Math.max(0,distance);
+ // Solid scenery blocks the beam. In particular, the raised centre perch
+ // casts a safe shadow so fighters can shelter above the lowered laser.
+ const obstacles=platforms.concat([{x:arenaCrate.x,y:arenaCrate.y,w:arenaCrate.w,h:arenaCrate.h}]);
+ for(const obstacle of obstacles)distance=Math.min(distance,rayRectEntry(arenaLaser.x,arenaLaser.y,dx,dy,obstacle,distance));
  return{x1:arenaLaser.x,y1:arenaLaser.y,x2:arenaLaser.x+dx*distance,y2:arenaLaser.y+dy*distance};
 }
 function laserHitsFighter(f,ray){
@@ -1001,6 +1019,17 @@ function drawArenaCrate(){
  ctx.strokeRect(c.x+12,c.y+12,c.w-24,c.h-24);
  for(const [bx,by] of [[10,10],[c.w-10,10],[10,c.h-10],[c.w-10,c.h-10]]){
   ctx.fillStyle='#e4c18a';ctx.beginPath();ctx.arc(c.x+bx,c.y+by,3,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+}
+function drawArenaPlatformCaps(){
+ ctx.save();ctx.translate(-cameraX,0);
+ for(const p of platforms){
+  ctx.fillStyle='#0b1526';ctx.fillRect(p.x+3,p.y+8,p.w,p.h);
+  ctx.fillStyle='#172c46';ctx.fillRect(p.x,p.y,p.w,p.h);
+  ctx.fillStyle='#a7d8ef';ctx.fillRect(p.x,p.y,p.w,3);
+  ctx.fillStyle='#07111f';ctx.fillRect(p.x,p.y+p.h-3,p.w,3);
+  ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(p.x+8,p.y+6,p.w-16,2);
  }
  ctx.restore();
 }
@@ -1114,7 +1143,7 @@ function drawHUD(){
 }
 function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,punchIn=1+Math.sin(Math.min(1,t*5)*Math.PI)*.16;ctx.save();ctx.globalAlpha=clamp(calloutTimer*2,0,1);ctx.translate(W/2,H*.34);ctx.scale(punchIn,punchIn);ctx.textAlign='center';ctx.font='1000 40px system-ui';ctx.fillStyle='#effaff';ctx.strokeStyle='#20344d';ctx.lineWidth=5;ctx.shadowColor='#62caff';ctx.shadowBlur=20;ctx.strokeText(callout,0,0);ctx.fillText(callout,0,0);ctx.restore()}
 function draw(){
- ctx.clearRect(0,0,W,H);ctx.save();if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));drawBackground();drawTerrain();drawArenaCrate();drawArenaLaser();drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();if(mode!=='menu'){drawHUD();drawCallout()}else{ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56)}ctx.restore();
+ ctx.clearRect(0,0,W,H);ctx.save();if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));drawBackground();drawTerrain();drawArenaLaser();drawArenaCrate();drawArenaPlatformCaps();drawPickups();drawBullets();drawSnakes();drawCasings();for(const f of players)drawFighter(f);drawEffects();if(mode!=='menu'){drawHUD();drawCallout()}else{ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56)}ctx.restore();
 }
 
 // Fixed 60 Hz simulation keeps constraints and springs stable across screens.
