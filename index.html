@@ -81,9 +81,9 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 
 // Enclosed laser arena. World dimensions stay unchanged.
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball';
-const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=168,MADBALL_DIP_HALF=72,MADBALL_DIP_RAMP=42;
-const MADBALL_DIPS=[260,720,1180,1640];
-const MADBALL_RADIUS=132,MADBALL_SPIKES=24,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
+const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=36,MADBALL_DIP_RAMP=50;
+const MADBALL_DIPS=[310,950,1590];
+const MADBALL_RADIUS=175,MADBALL_SPIKES=30,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
 let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 const ARENA_CEILING=72,ARENA_FLOOR=512,ARENA_WALL=26;
 const ORIGINAL_PLATFORMS=[
@@ -319,6 +319,9 @@ function integrateSkeleton(f){
  for(const name of NODE_NAMES)collideJoint(n[name]);
  solveSkeleton(f);
  for(const name of NODE_NAMES)collideJoint(n[name]);
+ // The final constraint solve can push joints back into sloped ground.
+ // Reapply contacts once more so no body point ends a frame embedded in terrain.
+ for(const name of NODE_NAMES)collideJoint(n[name]);
  // Grounded feet already receive strong tangential friction in collideJoint().
  const grounded=n.footL.contact||n.footR.contact;const was=f.grounded;f.grounded=grounded;
  if(grounded){const rootN=n.pelvis;const vy=rootN.y-rootN.py;if(vy>0){rootN.py=rootN.y-Math.min(vy,.4)} }
@@ -389,8 +392,10 @@ function collideJoint(j){
  const prevX=j.px,prevY=j.py;
  j.contact=false;j.surfaceY=Infinity;j.support=null;
  const floor=groundY(j.x);
- if(j.y+j.r>=floor&&j.py<=floor+j.r+12){
-  j.y=floor-j.r;j.py=j.y;j.contact=true;j.surfaceY=floor;
+ if(j.y+j.r>=floor){
+  j.y=floor-j.r;
+  if(j.py>j.y)j.py=j.y;
+  j.contact=true;j.surfaceY=floor;
  }
  for(const p of platforms)resolvePlatformContact(j,p,prevX,prevY);
  const solids=activeMap===MAP_LASER?[arenaCrate]:boxes;
@@ -1101,34 +1106,88 @@ function updatePickups(){
   if(q.life<=0)pickups.splice(i,1);
  }
 }
+function segmentRectTime(x1,y1,x2,y2,rect,pad=0){
+ const left=rect.x-pad,right=rect.x+rect.w+pad,top=rect.y-pad,bottom=rect.y+rect.h+pad;
+ const dx=x2-x1,dy=y2-y1;let tMin=0,tMax=1;
+ for(const axis of [{start:x1,delta:dx,min:left,max:right},{start:y1,delta:dy,min:top,max:bottom}]){
+  if(Math.abs(axis.delta)<1e-8){if(axis.start<axis.min||axis.start>axis.max)return Infinity;continue}
+  let a=(axis.min-axis.start)/axis.delta,b=(axis.max-axis.start)/axis.delta;
+  if(a>b){const swap=a;a=b;b=swap}
+  tMin=Math.max(tMin,a);tMax=Math.min(tMax,b);
+  if(tMin>tMax)return Infinity;
+ }
+ return tMin>=0&&tMin<=1?tMin:Infinity;
+}
+function segmentPointHit(x1,y1,x2,y2,point,radius){
+ const dx=x2-x1,dy=y2-y1,len2=dx*dx+dy*dy;
+ const t=len2>1e-8?clamp(((point.x-x1)*dx+(point.y-y1)*dy)/len2,0,1):0;
+ const x=x1+dx*t,y=y1+dy*t,ox=point.x-x,oy=point.y-y;
+ return ox*ox+oy*oy<=radius*radius?t:Infinity;
+}
+function segmentTerrainTime(x1,y1,x2,y2,pad=2){
+ const dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy),steps=Math.max(4,Math.ceil(length/2));
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,x=x1+dx*t,y=y1+dy*t;
+  if(y+pad>=groundY(x))return t;
+ }
+ return Infinity;
+}
+function bulletWorldBlockTime(x1,y1,x2,y2,radius){
+ let earliest=segmentTerrainTime(x1,y1,x2,y2,radius);
+ for(const obstacle of arenaSolidRects()){
+  const t=segmentRectTime(x1,y1,x2,y2,obstacle,radius);
+  if(t<earliest)earliest=t;
+ }
+ if(activeMap===MAP_LASER){
+  const ceiling={x:0,y:ARENA_CEILING-12,w:WORLD,h:12};
+  const leftWall={x:0,y:ARENA_CEILING,w:ARENA_WALL,h:ARENA_FLOOR-ARENA_CEILING};
+  const rightWall={x:WORLD-ARENA_WALL,y:ARENA_CEILING,w:ARENA_WALL,h:ARENA_FLOOR-ARENA_CEILING};
+  for(const wall of [ceiling,leftWall,rightWall]){
+   const t=segmentRectTime(x1,y1,x2,y2,wall,radius);
+   if(t<earliest)earliest=t;
+  }
+ }
+ return earliest;
+}
 function updateBullets(){
  for(let i=bullets.length-1;i>=0;i--){
-  const b=bullets[i];b.x+=b.vx;b.y+=b.vy;b.vy+=.012;b.life--;let didHit=false;
-  for(let si=snakes.length-1;si>=0;si--){
-   const snake=snakes[si];if(snake.owner===b.owner)continue;
-   if(Math.hypot(b.x-snake.x,b.y-snake.y)<13){
-    snake.health-=b.damage>=10?13:7;spawnBurst(snake.x,snake.y,'#79ed83',5);didHit=true;
-    if(snake.health<=0){spawnBurst(snake.x,snake.y,'#a5ff9d',12);snakes.splice(si,1)}break;
-   }
+  const b=bullets[i],x1=b.x,y1=b.y,x2=x1+b.vx,y2=y1+b.vy;
+  b.x=x2;b.y=y2;b.vy+=.012;b.life--;
+  const blockerT=bulletWorldBlockTime(x1,y1,x2,y2,Math.max(1,b.size*.5));
+  let snakeHit=null,snakeT=Infinity;
+  for(const snake of snakes){
+   if(snake.owner===b.owner)continue;
+   const t=segmentPointHit(x1,y1,x2,y2,snake,13);
+   if(t<snakeT){snakeT=t;snakeHit=snake}
   }
-  let target=null,closest=null,dist=Infinity;
-  if(!didHit)for(const candidate of players){
+  let target=null,targetJoint=null,targetT=Infinity;
+  for(const candidate of players){
    if(!candidate.alive||candidate.id===b.owner)continue;
    for(const name of ['head','chest','pelvis','shoulderL','shoulderR','elbowL','elbowR','handL','handR']){
     const joint=candidate.nodes[name];if(!joint)continue;
-    const d=Math.hypot(b.x-joint.x,b.y-joint.y);
-    if(d<dist){dist=d;closest=joint;target=candidate}
+    const t=segmentPointHit(x1,y1,x2,y2,joint,13+(joint.r||2));
+    if(t<targetT){targetT=t;target=candidate;targetJoint=joint}
    }
   }
-  if(!didHit&&target&&dist<15){
+  let didHit=false;
+  if(snakeHit&&snakeT<blockerT&&snakeT<=targetT){
+   snakeHit.health-=b.damage>=10?13:7;
+   spawnBurst(snakeHit.x,snakeHit.y,'#79ed83',5);didHit=true;
+   if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)snakes.splice(idx,1)}
+  }else if(target&&targetT<blockerT){
    const source=players[b.owner];
+   const hitX=x1+(x2-x1)*targetT,hitY=y1+(y2-y1)*targetT;
    const result=applyHit(target,source,b.damage,b.damage>10?2.2:1.35,false,'bullet');
    if(result==='parry'){
-    b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x+=Math.sign(b.vx)*13;b.color='#9ef6ff';b.life=Math.min(b.life,48);spawnBurst(b.x,b.y,'#9ef6ff',7);
-   }else{spawnBurst(b.x,b.y,'#fff4bd',9);didHit=true}
+    b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x=hitX+Math.sign(b.vx)*13;b.y=hitY;
+    b.color='#9ef6ff';b.life=Math.min(b.life,48);spawnBurst(hitX,hitY,'#9ef6ff',7);
+   }else{spawnBurst(hitX,hitY,'#fff4bd',9);didHit=true}
+  }else if(blockerT<Infinity){
+   const hitX=x1+(x2-x1)*blockerT,hitY=y1+(y2-y1)*blockerT;
+   spawnBurst(hitX,hitY,activeMap===MAP_MADBALL?'#be3150':'#ffd88a',5);didHit=true;
   }
-  for(const obstacle of arenaSolidRects())if(!didHit&&b.x>obstacle.x&&b.x<obstacle.x+obstacle.w&&b.y>obstacle.y&&b.y<obstacle.y+obstacle.h){spawnBurst(b.x,b.y,'#ffd88a',5);didHit=true}
-  if(b.x<0||b.x>WORLD||b.y>H+90||b.life<=0)didHit=true;if(didHit)bullets.splice(i,1);
+  if(b.x<0||b.x>WORLD||b.y>H+90||b.life<=0)didHit=true;
+  if(didHit)bullets.splice(i,1);
  }
 }
 function spawnSnake(owner,target,x,y,angleOffset=0){
@@ -1294,19 +1353,24 @@ function updateArenaLaser(dt){
  }
 }
 function madBallIsSafe(f){
- return MADBALL_DIPS.some(center=>Math.abs(f.x-center)<=MADBALL_DIP_HALF-19&&f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-95);
+ return MADBALL_DIPS.some(center=>Math.abs(f.x-center)<=MADBALL_DIP_HALF-4&&f.y>=MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
 }
-function madBallNearestDip(x){
- let best=MADBALL_DIPS[0],distance=Infinity;
- for(const center of MADBALL_DIPS){const d=Math.abs(center-x);if(d<distance){distance=d;best=center}}
+function madBallNearestDip(x,dips=MADBALL_DIPS){
+ let best=dips[0]??MADBALL_DIPS[0],distance=Infinity;
+ for(const center of dips){const d=Math.abs(center-x);if(d<distance){distance=d;best=center}}
  return best;
 }
-function madBallShelterFor(f,share=false){
- if(share){
-  const occupied=MADBALL_DIPS.filter(center=>players.some(p=>p.id!==f.id&&p.alive&&Math.abs(p.x-center)<MADBALL_DIP_HALF-20&&p.y>MADBALL_FLOOR+MADBALL_DIP_DEPTH-95));
-  if(occupied.length)return occupied.sort((a,b)=>Math.abs(a-f.x)-Math.abs(b-f.x))[0];
- }
- return madBallNearestDip(f.x);
+function madBallDipOccupied(center,f){
+ return players.some(p=>p.id!==f.id&&p.alive&&Math.abs(p.x-center)<MADBALL_DIP_HALF-3&&p.y>MADBALL_FLOOR+MADBALL_DIP_DEPTH-110);
+}
+function madBallShelterFor(f){
+ const b=f.aiBrain,assigned=b.madBallShelterX;
+ const otherReservation=center=>players.some(p=>p.id!==f.id&&p.alive&&p.aiBrain&&p.aiBrain.madBallShelterX===center);
+ if(assigned!==undefined&&!madBallDipOccupied(assigned,f)&&!otherReservation(assigned))return assigned;
+ const open=MADBALL_DIPS.filter(center=>!madBallDipOccupied(center,f)&&!otherReservation(center));
+ const goal=madBallNearestDip(f.x,open.length?open:MADBALL_DIPS);
+ b.madBallShelterX=goal;
+ return goal;
 }
 function madBallAIPlan(f,o){
  if(activeMap!==MAP_MADBALL||!f.aiBrain||madBallHazard.passed)return null;
@@ -1315,8 +1379,7 @@ function madBallAIPlan(f,o){
  const start=b.personality==='conservative'?6.9:b.personality==='aggressive'?7.75:8.15;
  if(t<start)return null;
  if(!b.madBallDecision){
-  if(b.personality==='balanced'&&Math.random()<.24)b.madBallDecision='late';
-  else if(b.personality==='balanced'&&Math.random()<.58)b.madBallDecision='share';
+  if(b.personality==='balanced'&&Math.random()<.38)b.madBallDecision='late';
   else b.madBallDecision='shelter';
  }
  if(b.personality==='aggressive'&&t<9.05&&o&&o.alive&&!madBallIsSafe(o)){
@@ -1333,7 +1396,7 @@ function madBallAIPlan(f,o){
   if(dist<140)return{left:dx<0,right:dx>0,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
  }
  if(t>=9.55)b.madBallDecision='shelter';
- const goal=madBallShelterFor(f,b.madBallDecision==='share'),dx=goal-f.x,dist=Math.abs(dx);
+ const goal=madBallShelterFor(f),dx=goal-f.x,dist=Math.abs(dx);
  if(dist<16&&madBallHazard.active)return{left:false,right:false,jump:false,dash:false,block:true,punch:false,kick:false,use:false};
  const moveDir=dist>13?Math.sign(dx):0;
  const dash=dist>78&&f.grounded&&f.dashCooldown<=0&&t>8.2&&(b.personality!=='conservative'||dist>125);
@@ -1488,7 +1551,7 @@ function drawMadBallTerrain(){
   ctx.moveTo(x,y-2);ctx.lineTo(x-3,y-9-(x%4));ctx.moveTo(x+2,y-2);ctx.lineTo(x+5,y-7-(x%3));ctx.stroke();
  }
  for(const center of MADBALL_DIPS){
-  ctx.strokeStyle='rgba(235,34,77,.7)';ctx.lineWidth=2;ctx.beginPath();
+  ctx.strokeStyle='rgba(235,34,77,.95)';ctx.lineWidth=3;ctx.beginPath();
   ctx.moveTo(center-MADBALL_DIP_HALF-MADBALL_DIP_RAMP,MADBALL_FLOOR);
   ctx.lineTo(center-MADBALL_DIP_HALF,MADBALL_FLOOR+MADBALL_DIP_DEPTH);
   ctx.lineTo(center+MADBALL_DIP_HALF,MADBALL_FLOOR+MADBALL_DIP_DEPTH);
@@ -1499,8 +1562,9 @@ function drawMadBallTerrain(){
 function drawMadBall(){
  const h=madBallHazard;if(!h.active)return;
  ctx.save();ctx.translate(h.x-cameraX,h.y);ctx.rotate(h.rotation);
- for(let i=0;i<28;i++){
-  const a=i*Math.PI*2/28,half=Math.PI/28*.72;
+ const spikeCount=32;
+ for(let i=0;i<spikeCount;i++){
+  const a=i*Math.PI*2/spikeCount,half=Math.PI/spikeCount*.72;
   ctx.fillStyle='#03051b';ctx.beginPath();
   ctx.moveTo(Math.cos(a-half)*(MADBALL_RADIUS-4),Math.sin(a-half)*(MADBALL_RADIUS-4));
   ctx.lineTo(Math.cos(a)*MADBALL_OUTER,Math.sin(a)*MADBALL_OUTER);
