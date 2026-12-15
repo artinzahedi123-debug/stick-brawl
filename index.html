@@ -69,7 +69,16 @@ const TUNE={
   knockback:2.15,                  // standard melee impulse scale
   heavyKnockback:3.0,              // kick/katana impulse scale
   hitStopFrames:3,                 // default hit-stop; strong hits may use 4
-  killSlowMotion:.42               // time scale after a knockout
+  killSlowMotion:.42,
+  fighterContactRestitution:.07,
+  fighterContactFriction:.16,
+  contactSlop:.55,
+  maxContactCorrection:5.5,
+  contactSolverPasses:2,
+  knockdownImpactThreshold:3.5,
+  impactMeterDecay:.0065,
+  knockdownFrames:54,
+  getUpFrames:36
 };
 
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
@@ -245,6 +254,23 @@ const BONDS=[
  ['pelvis','hipR',10],['hipR','kneeR',26],['kneeR','footR',25],
  ['shoulderL','hipR',39],['shoulderR','hipL',39]
 ];
+// Capsule geometry is shared by fighter contact and attack hurtbox tests.
+const HURTBOXES=[
+ {a:'head',b:'head',r:9.5,part:'head'},
+ {a:'neck',b:'chest',r:4.8,part:'torso'},
+ {a:'chest',b:'pelvis',r:5.8,part:'torso'},
+ {a:'pelvis',b:'hipL',r:4.1,part:'torso'},
+ {a:'pelvis',b:'hipR',r:4.1,part:'torso'},
+ {a:'shoulderL',b:'elbowL',r:4.0,part:'arm'},
+ {a:'elbowL',b:'handL',r:3.8,part:'arm'},
+ {a:'shoulderR',b:'elbowR',r:4.0,part:'arm'},
+ {a:'elbowR',b:'handR',r:3.8,part:'arm'},
+ {a:'hipL',b:'kneeL',r:4.8,part:'leg'},
+ {a:'kneeL',b:'footL',r:4.7,part:'leg'},
+ {a:'hipR',b:'kneeR',r:4.8,part:'leg'},
+ {a:'kneeR',b:'footR',r:4.7,part:'leg'}
+];
+const NODE_INV_MASS={head:.82,neck:.78,chest:.58,pelvis:.42,shoulderL:.86,elbowL:1,handL:1,shoulderR:.86,elbowR:1,handR:1,hipL:.82,kneeL:.92,footL:.88,hipR:.82,kneeR:.92,footR:.88};
 const RADII={head:8,neck:3,chest:5,pelvis:5,shoulderL:4,elbowL:3,handL:3,shoulderR:4,elbowR:3,handR:3,hipL:3,kneeL:3,footL:4,hipR:3,kneeR:3,footR:4};
 const MUSCLE_K={head:.105,neck:.145,chest:.17,shoulderL:.12,elbowL:.105,handL:.08,shoulderR:.12,elbowR:.105,handR:.08,hipL:.15,kneeL:.13,footL:.075,hipR:.15,kneeR:.13,footR:.075};
 function makeNode(x,y,name){return{x,y,px:x,py:y,name,r:RADII[name]||3,contact:false,surfaceY:Infinity,support:null}}
@@ -254,6 +280,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  for(const name of NODE_NAMES){const [ox,oy]=REST[name];nodes[name]=makeNode(x+ox*dir,y+oy,name)}
  return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
   attack:{punch:0,kick:0,katana:0},attackDone:{punch:false,kick:false,katana:false},cool:{punch:0,kick:0,weapon:0},weapon:null,flash:0,respawn:0,
+  impactMeter:0,stunTimer:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   wallJumpCooldown:0,shotgunRecoilFrames:0,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0}:null};
@@ -354,7 +381,12 @@ function poseTargets(f){
  }
  return p;
 }
-function muscleStrength(f){return f.alive?clamp(1-f.muscleShock,.08,1):0}
+function muscleStrength(f){
+ if(!f.alive)return 0;
+ if(f.knockdownTimer>0||f.recoverPending)return .025;
+ if(f.getUpTimer>0)return lerp(.12,.9,1-f.getUpTimer/TUNE.getUpFrames);
+ return clamp(1-f.muscleShock,.08,1);
+}
 function integrateSkeleton(f){
  const strength=muscleStrength(f),pose=poseTargets(f),n=f.nodes;
  for(const name of NODE_NAMES){const j=n[name],vx=(j.x-j.px)*TUNE.damping,vy=(j.y-j.py)*TUNE.verticalDamping;j.px=j.x;j.py=j.y;j.x+=vx;j.y+=vy+TUNE.gravity;
@@ -925,7 +957,25 @@ function updateDash(f){
 }
 function updateFighter(f,other){
  if(!f.alive){integrateDeadFighter(f);return}
+ if(f.knockdownTimer>0){
+  f.knockdownTimer--;
+  if(f.knockdownTimer===0&&NODE_NAMES.some(name=>f.nodes[name].contact)){f.recoverPending=false;f.getUpTimer=TUNE.getUpFrames}
+ }
+ if(f.recoverPending&&f.knockdownTimer<=0&&NODE_NAMES.some(name=>f.nodes[name].contact)){
+  f.recoverPending=false;f.getUpTimer=TUNE.getUpFrames;
+ }
+ if(f.getUpTimer>0){
+  f.getUpTimer--;
+  if(f.getUpTimer===0){f.muscleShock=.18;f.impactMeter=0}
+ }
+ if(f.stunTimer>0)f.stunTimer--;
+ f.impactMeter=Math.max(0,f.impactMeter-TUNE.impactMeterDecay);
  const c=getControls(f,other),pelvis=root(f);
+ const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
+ if(downed||recovering||f.stunTimer>0){
+  c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;
+ }
+ if(downed||recovering){c.left=false;c.right=false}
  f.guardTimer=Math.max(0,f.guardTimer-1);f.guardCooldown=Math.max(0,f.guardCooldown-1);f.parryTimer=Math.max(0,f.parryTimer-1);
  if(c.block&&f.guardCooldown<=0)startGuard(f);
  f.block=f.guardTimer>0;
@@ -969,7 +1019,8 @@ function updateFighter(f,other){
  if(f.attack.punch>0&&f.attack.punch<=15&&f.attack.punch>=7&&!f.attackDone.punch){f.attackDone.punch=tryMelee(f,other,'punch')}
  if(f.attack.kick>0&&f.attack.kick<=17&&f.attack.kick>=8&&!f.attackDone.kick){f.attackDone.kick=tryMelee(f,other,'kick')}
  if(f.attack.katana>0&&f.attack.katana<=16&&f.attack.katana>=8&&!f.attackDone.katana){f.attackDone.katana=tryMelee(f,other,'katana')}
- if(f.muscleShock>0)f.muscleShock=Math.max(0,f.muscleShock-.014);
+ if(f.knockdownTimer>0||f.recoverPending)f.muscleShock=1;
+ else if(f.getUpTimer<=0&&f.muscleShock>0)f.muscleShock=Math.max(0,f.muscleShock-.014);
  if(f.landing>0)f.landing=Math.max(0,f.landing-.065);if(f.squash>0)f.squash=Math.max(0,f.squash-.065);
  if(f.flash>0)f.flash--;
  integrateSkeleton(f);
@@ -990,55 +1041,110 @@ function pointSegmentDistance(px,py,a,b){
  return Math.hypot(px-(a.x+dx*t),py-(a.y+dy*t));
 }
 function meleeContact(attacker,target,kind){
- const n=attacker.nodes,t=target.nodes,side=attacker.dir>0?'R':'L';
- const dx=target.x-attacker.x,dy=target.y-attacker.y,front=dx*attacker.dir;
- const isKick=kind==='kick',isKatana=kind==='katana';
- const bodyReach=isKatana?116:isKick?101:91;
- const verticalReach=isKatana?106:isKick?100:96;
- const bodyZone=front>=-25&&front<=bodyReach&&Math.abs(dy)<=verticalReach;
- const targetNames=['head','neck','chest','pelvis','shoulderL','elbowL','handL','shoulderR','elbowR','handR','hipL','kneeL','footL','hipR','kneeR','footR'];
- const targetPoints=targetNames.map(name=>t[name]);
- const segments=[];
- if(isKick){
-  segments.push([n['hip'+side],n['knee'+side]],[n['knee'+side],n['foot'+side]],[n['hip'+side],n['foot'+side]]);
+ const n=attacker.nodes,side=attacker.dir>0?'R':'L',attacks=[];
+ const addAttack=(aName,bName,radius)=>{
+  const a=n[aName],b=n[bName];
+  attacks.push({a:{x:a.x,y:a.y},b:{x:b.x,y:b.y},r:radius});
+  attacks.push({a:{x:a.px,y:a.py},b:{x:b.px,y:b.py},r:radius});
+  if(bName!==aName)attacks.push({a:{x:b.px,y:b.py},b:{x:b.x,y:b.y},r:radius+1});
+ };
+ if(kind==='kick'){
+  addAttack('hip'+side,'knee'+side,6.0);
+  addAttack('knee'+side,'foot'+side,7.0);
  }else{
-  segments.push([n['shoulder'+side],n['elbow'+side]],[n['elbow'+side],n['hand'+side]],[n['shoulder'+side],n['hand'+side]]);
-  if(isKatana){
+  addAttack('shoulder'+side,'elbow'+side,5.3);
+  addAttack('elbow'+side,'hand'+side,6.2);
+  if(kind==='katana'){
    const hand=n['hand'+side],tip={x:hand.x+attacker.dir*43,y:hand.y-8};
-   segments.push([hand,tip]);
+   const oldTip={x:hand.px+attacker.dir*43,y:hand.py-8};
+   attacks.push({a:{x:hand.x,y:hand.y},b:tip,r:4.8});
+   attacks.push({a:{x:hand.px,y:hand.py},b:oldTip,r:4.8});
+   attacks.push({a:oldTip,b:tip,r:5.4});
   }
  }
- let closest=Infinity;
- for(const [a,b] of segments){
-  for(const point of targetPoints){
-   closest=Math.min(closest,pointSegmentDistance(point.x,point.y,a,b));
+ let best=null;
+ for(const attack of attacks)for(const hurt of HURTBOXES){
+  const ha=target.nodes[hurt.a],hb=target.nodes[hurt.b];
+  const positions=[
+   {a:{x:ha.x,y:ha.y},b:{x:hb.x,y:hb.y}},
+   {a:{x:ha.px,y:ha.py},b:{x:hb.px,y:hb.py}}
+  ];
+  for(const hp of positions){
+   const hit=closestSegmentPair(attack.a,attack.b,hp.a,hp.b),reach=attack.r+hurt.r;
+   if(hit.distance>reach)continue;
+   if(!best||hit.distance/reach<best.distance/best.reach){
+    best={point:{x:(hit.a.x+hit.b.x)*.5,y:(hit.a.y+hit.b.y)*.5},
+     part:hurt.part,nodes:{a:hurt.a,b:hurt.b,t:hit.t},distance:hit.distance,reach};
+   }
   }
  }
- const limbRadius=isKatana?39:isKick?35:31;
- return closest<=limbRadius||bodyZone;
+ return best;
 }
-function tryMelee(attacker,target,kind){
- if(!target||!target.alive)return false;
- if(!meleeContact(attacker,target,kind))return hitEnemySnakeWithMelee(attacker,kind);
- const isKatana=kind==='katana',isKick=kind==='kick',heavy=isKick||isKatana;
- const damage=isKatana?17:isKick?13:8;
- const scale=isKatana?TUNE.heavyKnockback:isKick?TUNE.heavyKnockback:TUNE.knockback;
- // Route guard impacts through applyHit: blocking reduces damage but is not
- // invulnerability. Heavy kicks and katana hits can break the guard.
- applyHit(target,attacker,damage,scale,heavy,kind);
- impulseNode(root(attacker),-attacker.dir*(isKick?.48:.24),isKick?-.10:0);
- impulseNode(attacker.nodes.chest,-attacker.dir*(isKatana?.52:.25),-.10);
- if(isKick){impulseNode(attacker.nodes.footL,-attacker.dir*.22,-.12);impulseNode(attacker.nodes.footR,-attacker.dir*.22,-.12)}
- spawnBurst((attacker.x+target.x)*.5,(attacker.y+target.y)*.5,isKatana?'#e7f4ff':'#ffd7bd',isKatana?14:9);
- if(isKatana)slashes.push({x:attacker.x+attacker.dir*30,y:attacker.y-25,dir:attacker.dir,life:15,kind:'katana'});
+function applyLocalizedImpact(target,dir,knockback,hitInfo,heavy){
+ const point=hitInfo?.point||{x:target.x,y:target.nodes.chest.y},weights=new Map();
+ const add=(name,value)=>{if(name&&value>0)weights.set(name,(weights.get(name)||0)+value)};
+ if(hitInfo?.nodes){
+  const {a,b,t}=hitInfo.nodes;
+  if(a===b)add(a,1);else{add(a,1-t);add(b,t)}
+ }else{
+  let nearest='chest',nearestDistance=Infinity;
+  for(const name of NODE_NAMES){
+   const node=target.nodes[name],distance=Math.hypot(node.x-point.x,node.y-point.y);
+   if(distance<nearestDistance){nearestDistance=distance;nearest=name}
+  }
+  add(nearest,1);
+ }
+ add('chest',.16);add('pelvis',.10);
+ let total=0;for(const value of weights.values())total+=value;
+ if(total<=0)return;
+ const upperHit=clamp((target.nodes.chest.y-point.y)/95,-.25,.55);
+ const lift=clamp(.20+upperHit*.22+(heavy?.10:0),.10,.52);
+ for(const [name,weight] of weights){
+  const share=weight/total;
+  impulseNode(target.nodes[name],dir*knockback*.82*share,-knockback*lift*share);
+ }
+}
+function triggerKnockdown(f,dir,force=2){
+ if(!f.alive||f.knockdownTimer>0||f.recoverPending||f.getUpTimer>0)return false;
+ f.knockdownTimer=TUNE.knockdownFrames;f.recoverPending=true;f.getUpTimer=0;
+ f.knockdownCount++;f.impactMeter=0;f.stunTimer=0;f.muscleShock=1;
+ f.block=false;f.guardTimer=0;f.parryTimer=0;f.guardCooldown=Math.max(f.guardCooldown,24);
+ f.dashTimer=0;f.attack.punch=0;f.attack.kick=0;f.attack.katana=0;
+ f.attackDone.punch=true;f.attackDone.kick=true;f.attackDone.katana=true;
+ impulseNode(f.nodes.pelvis,dir*force*.22,-force*.16);
+ impulseNode(f.nodes.chest,dir*force*.16,-force*.24);
+ spawnBurst(f.x,f.y-24,'#eaf5ff',12);
+ screenShake=Math.max(screenShake,3.2);hitStop=Math.max(hitStop,2/60);sfx('hit');
  return true;
 }
-function applyHit(target,source,damage,knockback,heavy,kind){
+function tryMelee(attacker,target,kind){
+ const candidates=mode==='classic'
+  ?players.filter(candidate=>candidate.alive&&candidate.id!==attacker.id)
+  :(target&&target.alive?[target]:[]);
+ let connected=false;
+ for(const victim of candidates){
+  const contact=meleeContact(attacker,victim,kind);
+  if(!contact)continue;
+  const isKatana=kind==='katana',isKick=kind==='kick',heavy=isKick||isKatana;
+  const damage=isKatana?17:isKick?13:8;
+  const scale=isKatana?TUNE.heavyKnockback:isKick?TUNE.heavyKnockback:TUNE.knockback;
+  applyHit(victim,attacker,damage,scale,heavy,kind,contact);
+  impulseNode(root(attacker),-attacker.dir*(isKick?.48:.24),isKick?-.10:0);
+  impulseNode(attacker.nodes.chest,-attacker.dir*(isKatana?.52:.25),-.10);
+  if(isKick){impulseNode(attacker.nodes.footL,-attacker.dir*.22,-.12);impulseNode(attacker.nodes.footR,-attacker.dir*.22,-.12)}
+  spawnBurst(contact.point.x,contact.point.y,isKatana?'#e7f4ff':'#ffd7bd',isKatana?14:9);
+  if(isKatana)slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:15,kind:'katana'});
+  connected=true;
+ }
+ if(hitEnemySnakeWithMelee(attacker,kind))connected=true;
+ return connected;
+}
+function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  if(!target.alive)return;
  const facingBlock=target.block&&target.dir===-source.dir;
  if(facingBlock&&target.parryTimer>0){
   target.parryTimer=0;target.flash=0;source.muscleShock=Math.max(source.muscleShock,.48);
-  impulseMany(source,['pelvis','chest','neck','head'], -source.dir*2.6,-.35);
+  impulseMany(source,['pelvis','chest','neck','head'],-source.dir*2.6,-.35);
   source.attack.punch=0;source.attack.kick=0;source.attack.katana=0;
   source.cool.punch=Math.max(source.cool.punch,18);source.cool.kick=Math.max(source.cool.kick,22);source.cool.weapon=Math.max(source.cool.weapon,10);
   spawnBurst((target.x+source.x)*.5,(target.y+source.y)*.5,'#9ef6ff',16);sfx('parry');
@@ -1049,27 +1155,34 @@ function applyHit(target,source,damage,knockback,heavy,kind){
  const rawAmount=facingBlock?(guardBreak?Math.ceil(damage*.62):Math.max(1,Math.ceil(damage*.24))):damage;
  const amount=mode==='classic'?Math.max(1,Math.round(rawAmount*.85)):rawAmount;
  target.health=Math.max(0,target.health-amount);target.flash=7;
+ const dir=Math.sign(target.x-source.x)||source.dir;
  if(facingBlock){
-  target.muscleShock=Math.max(target.muscleShock,guardBreak?.48:.22);
-  impulseMany(target,['handL','handR','elbowL','elbowR','chest'],source.dir*(guardBreak?1.35:.55),guardBreak?-.65:-.25);
-  if(guardBreak){target.block=false;target.guardTimer=0;target.parryTimer=0;if(target.aiBrain){target.aiBrain.blockTimer=0;target.aiBrain.guardCooldown=78}spawnBurst(target.x-source.dir*14,target.y-26,'#fff0ad',14)}
-  else spawnBurst(target.x-source.dir*14,target.y-26,'#ffe7a1',9);
+  applyLocalizedImpact(target,dir,guardBreak?knockback*.34:knockback*.13,hitInfo,guardBreak);
+  target.muscleShock=Math.max(target.muscleShock,guardBreak?.52:.28);
+  target.stunTimer=Math.max(target.stunTimer,guardBreak?8:3);
+  if(guardBreak){
+   target.block=false;target.guardTimer=0;target.parryTimer=0;
+   if(target.aiBrain){target.aiBrain.blockTimer=0;target.aiBrain.guardCooldown=78}
+   spawnBurst(target.x-source.dir*14,target.y-26,'#fff0ad',14);
+  }else spawnBurst(target.x-source.dir*14,target.y-26,'#ffe7a1',9);
   sfx('block');screenShake=Math.max(screenShake,guardBreak?4.0:1.8);hitStop=Math.max(hitStop,guardBreak?3/60:2/60);
-  if(target.health<=0)killFighter(target,true,Math.sign(target.x-source.x)||source.dir);
+  if(target.health<=0)killFighter(target,true,dir);
   return;
  }
- const dir=Math.sign(target.x-source.x)||source.dir,k=knockback;
- impulseNode(target.nodes.head,dir*k*.62,-.75);impulseNode(target.nodes.neck,dir*k*.68,-.45);impulseNode(target.nodes.chest,dir*k*.67,-.34);impulseNode(target.nodes.pelvis,dir*k*.43,-.18);
- impulseNode(target.nodes.handL,-dir*k*.55,-.6);impulseNode(target.nodes.handR,dir*k*.70,-.5);impulseNode(target.nodes.elbowL,-dir*k*.3,-.25);impulseNode(target.nodes.elbowR,dir*k*.35,-.24);
- impulseNode(target.nodes.kneeL,-dir*k*.22,.42);impulseNode(target.nodes.kneeR,dir*k*.22,.35);impulseNode(target.nodes.footL,-dir*k*.28,.2);impulseNode(target.nodes.footR,dir*k*.28,.2);
- target.muscleShock=Math.max(target.muscleShock,heavy?.68:.52);
+ applyLocalizedImpact(target,dir,knockback,hitInfo,heavy);
+ target.muscleShock=Math.max(target.muscleShock,heavy?.78:.58);
+ target.stunTimer=Math.max(target.stunTimer,heavy?10:5);
+ const partMultiplier=hitInfo?.part==='head'?1.25:1;
+ const impactGain=(damage*.072+knockback*.32+(heavy?.35:0))*partMultiplier;
+ target.impactMeter=Math.min(6,target.impactMeter+impactGain);
  if(target.weapon&&(heavy||damage>=13)&&Math.random()<(heavy?.62:.22))dropWeapon(target,dir*(heavy?2.5:1.2),-2.0);
  spawnBurst(target.x-dir*5,target.y-25,'#b94b62',7);spawnBurst(target.x,target.y-22,'#fff0da',4);
- sfx(kind==='kick'||kind==='katana'?'hit':'punch');screenShake=Math.max(screenShake,heavy?5:3.1);hitStop=Math.max(hitStop,(heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames)/60);
+ sfx(kind==='kick'||kind==='katana'?'hit':'punch');
+ screenShake=Math.max(screenShake,heavy?5:3.1);hitStop=Math.max(hitStop,(heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames)/60);
+ if(target.impactMeter>=TUNE.knockdownImpactThreshold)triggerKnockdown(target,dir,clamp(knockback,1.4,3.5));
  if(target.health<=0)killFighter(target,true,dir);
-}
-function killFighter(f,launch=true,dir=1){
- if(!f.alive)return;f.alive=false;f.muscleShock=1;f.block=false;
+}function killFighter(f,launch=true,dir=1){
+ if(!f.alive)return;f.alive=false;f.muscleShock=1;f.block=false;f.knockdownTimer=0;f.recoverPending=false;f.getUpTimer=0;f.stunTimer=0;
  if(f.weapon)dropWeapon(f,dir*2.8,-3.4);
  if(launch){for(const name of NODE_NAMES){const j=f.nodes[name],side=name.includes('L')?-1:name.includes('R')?1:0;impulseNode(j,dir*rand(1.8,3.8)+side*.45,rand(-4.8,-1.2))}}
  slowTimer=.62;screenShake=Math.max(screenShake,7);hitStop=Math.max(hitStop,4/60);spawnBurst(f.x,f.y-20,'#eaf5ff',22);
@@ -1273,13 +1386,16 @@ function updateBullets(){
    const t=segmentPointHit(x1,y1,x2,y2,snake,13);
    if(t<snakeT){snakeT=t;snakeHit=snake}
   }
-  let target=null,targetJoint=null,targetT=Infinity;
+  let target=null,targetBox=null,targetContact=null,targetT=Infinity;
+  const bulletRadius=Math.max(1,b.size*.5);
   for(const candidate of players){
    if(!candidate.alive||candidate.id===b.owner)continue;
-   for(const name of ['head','chest','pelvis','shoulderL','shoulderR','elbowL','elbowR','handL','handR']){
-    const joint=candidate.nodes[name];if(!joint)continue;
-    const t=segmentPointHit(x1,y1,x2,y2,joint,13+(joint.r||2));
-    if(t<targetT){targetT=t;target=candidate;targetJoint=joint}
+   for(const hurt of HURTBOXES){
+    const hit=closestSegmentPair({x:x1,y:y1},{x:x2,y:y2},candidate.nodes[hurt.a],candidate.nodes[hurt.b]);
+    if(hit.distance<=bulletRadius+hurt.r&&hit.s<targetT){
+     targetT=hit.s;target=candidate;targetBox=hurt;
+     targetContact={x:(hit.a.x+hit.b.x)*.5,y:(hit.a.y+hit.b.y)*.5,t:hit.t};
+    }
    }
   }
   let didHit=false;
@@ -1288,9 +1404,9 @@ function updateBullets(){
    spawnBurst(snakeHit.x,snakeHit.y,'#79ed83',5);didHit=true;
    if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)snakes.splice(idx,1)}
   }else if(target&&targetT<blockerT){
-   const source=players[b.owner];
-   const hitX=x1+(x2-x1)*targetT,hitY=y1+(y2-y1)*targetT;
-   const result=applyHit(target,source,b.damage,b.knockback??(b.damage>10?2.2:1.35),false,'bullet');
+   const source=players[b.owner],hitX=targetContact.x,hitY=targetContact.y;
+   const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t}};
+   const result=applyHit(target,source,b.damage,b.knockback??(b.damage>10?2.2:1.35),false,'bullet',hitInfo);
    if(result==='parry'){
     b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x=hitX+Math.sign(b.vx)*13;b.y=hitY;
     b.color='#9ef6ff';b.life=Math.min(b.life,48);spawnBurst(hitX,hitY,'#9ef6ff',7);
@@ -1340,19 +1456,125 @@ function updateSnakes(){
 function updateCasings(){for(let i=casings.length-1;i>=0;i--){const c=casings[i];c.vy+=.22;c.x+=c.vx;c.y+=c.vy;c.angle+=c.spin;const floor=groundY(c.x)-2;if(c.y>floor){c.y=floor;c.vy*=-.32;c.vx*=.72;c.spin*=.5}c.life--;if(c.life<=0)casings.splice(i,1)}}
 function spawnBurst(x,y,color,count=8){for(let i=0;i<count;i++)particles.push({x,y,vx:rand(-3.8,3.8),vy:rand(-4.2,2),life:rand(13,31),max:31,color,size:rand(1.4,3.4)})}
 function updateParticles(){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.vx*=.985;p.life--;if(p.life<=0)particles.splice(i,1)}for(let i=slashes.length-1;i>=0;i--){slashes[i].life--;if(slashes[i].life<=0)slashes.splice(i,1)}}
+function closestSegmentPair(p1,q1,p2,q2){
+ const d1={x:q1.x-p1.x,y:q1.y-p1.y},d2={x:q2.x-p2.x,y:q2.y-p2.y},r={x:p1.x-p2.x,y:p1.y-p2.y};
+ const dot=(a,b)=>a.x*b.x+a.y*b.y;
+ const a=dot(d1,d1),e=dot(d2,d2),f=dot(d2,r),eps=1e-8;
+ let s=0,t=0;
+ if(a<=eps&&e<=eps){s=0;t=0}
+ else if(a<=eps){s=0;t=clamp(f/e,0,1)}
+ else{
+  const c=dot(d1,r);
+  if(e<=eps){t=0;s=clamp(-c/a,0,1)}
+  else{
+   const b=dot(d1,d2),denom=a*e-b*b;
+   s=denom!==0?clamp((b*f-c*e)/denom,0,1):0;
+   t=(b*s+f)/e;
+   if(t<0){t=0;s=clamp(-c/a,0,1)}
+   else if(t>1){t=1;s=clamp((b-c)/a,0,1)}
+  }
+ }
+ const pointA={x:p1.x+d1.x*s,y:p1.y+d1.y*s};
+ const pointB={x:p2.x+d2.x*t,y:p2.y+d2.y*t};
+ return{a:pointA,b:pointB,s,t,distance:Math.hypot(pointB.x-pointA.x,pointB.y-pointA.y)};
+}
+function capsuleInverseMass(f,c,t){
+ const ia=NODE_INV_MASS[c.a]??1,ib=NODE_INV_MASS[c.b]??1;
+ if(c.a===c.b)return ia;
+ const wa=1-t,wb=t;
+ return ia*wa*wa+ib*wb*wb;
+}
+function moveNodeWithoutVelocity(node,dx,dy){
+ node.x+=dx;node.y+=dy;node.px+=dx;node.py+=dy;
+}
+function applyNodeVelocityDelta(node,dvx,dvy){
+ node.px-=dvx;node.py-=dvy;
+}
+function moveCapsulePoint(f,c,t,dx,dy){
+ const a=f.nodes[c.a],b=f.nodes[c.b];
+ if(c.a===c.b){moveNodeWithoutVelocity(a,dx,dy);return}
+ const wa=1-t,wb=t,ia=NODE_INV_MASS[c.a]??1,ib=NODE_INV_MASS[c.b]??1;
+ const denom=ia*wa*wa+ib*wb*wb||1;
+ moveNodeWithoutVelocity(a,dx*(ia*wa/denom),dy*(ia*wa/denom));
+ moveNodeWithoutVelocity(b,dx*(ib*wb/denom),dy*(ib*wb/denom));
+}
+function applyCapsuleVelocityImpulse(f,c,t,ix,iy){
+ const a=f.nodes[c.a],b=f.nodes[c.b];
+ if(c.a===c.b){const im=NODE_INV_MASS[c.a]??1;applyNodeVelocityDelta(a,ix*im,iy*im);return}
+ const wa=1-t,wb=t,ia=NODE_INV_MASS[c.a]??1,ib=NODE_INV_MASS[c.b]??1;
+ applyNodeVelocityDelta(a,ix*ia*wa,iy*ia*wa);
+ applyNodeVelocityDelta(b,ix*ib*wb,iy*ib*wb);
+}
+function capsuleVelocity(f,c,t){
+ const a=f.nodes[c.a],b=f.nodes[c.b],va={x:a.x-a.px,y:a.y-a.py};
+ if(c.a===c.b)return va;
+ const vb={x:b.x-b.px,y:b.y-b.py};
+ return{x:va.x+(vb.x-va.x)*t,y:va.y+(vb.y-va.y)*t};
+}
+function capsuleBounds(f,c){
+ const a=f.nodes[c.a],b=f.nodes[c.b],r=c.r;
+ return{left:Math.min(a.x,b.x)-r,right:Math.max(a.x,b.x)+r,top:Math.min(a.y,b.y)-r,bottom:Math.max(a.y,b.y)+r};
+}
+function registerBodyImpact(f,dir,relativeSpeed){
+ if(relativeSpeed<7.5||!f.alive||f.knockdownTimer>0||f.recoverPending||f.getUpTimer>0)return;
+ f.impactMeter=Math.min(6,f.impactMeter+(relativeSpeed-7.5)*.14);
+ if(f.impactMeter>=TUNE.knockdownImpactThreshold)triggerKnockdown(f,dir,clamp(relativeSpeed*.12,1.4,3.3));
+}
 function collideFighters(){
- for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
-  const a=players[i],b=players[j];if(!a.alive||!b.alive)continue;
-  const dx=b.x-a.x,dy=b.y-a.y;
-  // Keep the normal light body contact in every arena. A special wide
-  // separation radius in Mad Ball used to shove both fighters up the pit walls.
-  const minGap=31,verticalReach=58;
-  if(Math.abs(dx)<minGap&&Math.abs(dy)<verticalReach){
-   const dir=Math.sign(dx)||1,push=(minGap-Math.abs(dx))*.5;
-   for(const f of [a,b])for(const name of ['pelvis','chest','hipL','hipR']){
-    const n=f.nodes[name];n.x+=(f===a?-dir:dir)*push;n.px+=(f===a?-dir:dir)*push;
+ for(let pass=0;pass<TUNE.contactSolverPasses;pass++){
+  let anyContact=false;
+  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
+   const a=players[i],b=players[j];if(!a.alive||!b.alive)continue;
+   if(Math.abs(a.x-b.x)>150||Math.abs(a.y-b.y)>145)continue;
+   const contacts=[];
+   for(const ca of HURTBOXES){
+    const ba=capsuleBounds(a,ca);
+    for(const cb of HURTBOXES){
+     const bb=capsuleBounds(b,cb);
+     if(ba.right<bb.left||bb.right<ba.left||ba.bottom<bb.top||bb.bottom<ba.top)continue;
+     const hit=closestSegmentPair(a.nodes[ca.a],a.nodes[ca.b],b.nodes[cb.a],b.nodes[cb.b]);
+     const penetration=ca.r+cb.r-hit.distance;
+     if(penetration>TUNE.contactSlop)contacts.push({ca,cb,hit,penetration});
+    }
+   }
+   contacts.sort((x,y)=>y.penetration-x.penetration);
+   for(const contact of contacts.slice(0,7)){
+    const {ca,cb,hit,penetration}=contact;
+    const nx=hit.distance>.0001?(hit.b.x-hit.a.x)/hit.distance:(Math.sign(b.x-a.x)||1);
+    const ny=hit.distance>.0001?(hit.b.y-hit.a.y)/hit.distance:0;
+    const invA=capsuleInverseMass(a,ca,hit.s),invB=capsuleInverseMass(b,cb,hit.t),invSum=invA+invB||1;
+    const correction=Math.min(penetration-TUNE.contactSlop,TUNE.maxContactCorrection)*.72;
+    moveCapsulePoint(a,ca,hit.s,-nx*correction*invA/invSum,-ny*correction*invA/invSum);
+    moveCapsulePoint(b,cb,hit.t,nx*correction*invB/invSum,ny*correction*invB/invSum);
+    anyContact=true;
+    if(pass===0){
+     const va=capsuleVelocity(a,ca,hit.s),vb=capsuleVelocity(b,cb,hit.t);
+     const rvx=vb.x-va.x,rvy=vb.y-va.y,vn=rvx*nx+rvy*ny;
+     if(vn<0){
+      const impulse=-(1+TUNE.fighterContactRestitution)*vn/invSum;
+      applyCapsuleVelocityImpulse(a,ca,hit.s,-nx*impulse,-ny*impulse);
+      applyCapsuleVelocityImpulse(b,cb,hit.t,nx*impulse,ny*impulse);
+      const tx=-ny,ty=nx,vt=rvx*tx+rvy*ty;
+      const jt=clamp(-vt/invSum,-TUNE.fighterContactFriction*impulse,TUNE.fighterContactFriction*impulse);
+      applyCapsuleVelocityImpulse(a,ca,hit.s,-tx*jt,-ty*jt);
+      applyCapsuleVelocityImpulse(b,cb,hit.t,tx*jt,ty*jt);
+      if(ca.part==='head'||ca.part==='torso')registerBodyImpact(a,-nx,Math.abs(vn));
+      if(cb.part==='head'||cb.part==='torso')registerBodyImpact(b,nx,Math.abs(vn));
+     }
+    }
    }
   }
+  if(anyContact){
+   for(const f of players){
+    if(!f.alive)continue;
+    solveSkeleton(f);
+    for(const name of NODE_NAMES)collideJoint(f.nodes[name]);
+    solveSkeleton(f);
+    for(const name of NODE_NAMES)collideJoint(f.nodes[name]);
+    f.grounded=f.nodes.footL.contact||f.nodes.footR.contact;
+    f.x=root(f).x;f.y=root(f).y;
+   }
+  }else break;
  }
 }
 function updateOriginalBoxes(){
