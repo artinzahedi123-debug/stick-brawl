@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 4</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 5</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 4 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -565,7 +565,7 @@ function integrateSkeleton(f){
   }
  }
  // Leg extensor muscles keep the pelvis supported only while a foot is actually planted.
- const feet=[n.footL,n.footR].filter(j=>j.contact);if(feet.length&&strength>0){const support=feet.reduce((s,j)=>s+j.surfaceY,0)/feet.length;const pelvis=n.pelvis,targetY=support-57;const vy=pelvis.y-pelvis.py;const accel=(targetY-pelvis.y)*TUNE.legSupportSpring*strength-vy*.11*strength;pelvis.y+=accel}
+ const feet=[n.footL,n.footR].filter(j=>j.contact&&Number.isFinite(j.surfaceY));if(feet.length&&strength>0){const support=Math.min(...feet.map(j=>j.surfaceY));const pelvis=n.pelvis,targetY=support-57;const vy=pelvis.y-pelvis.py;const accel=(targetY-pelvis.y)*TUNE.legSupportSpring*strength-vy*.11*strength;pelvis.y+=accel}
  solveSkeleton(f);
  for(const name of NODE_NAMES)collideJoint(n[name]);
  solveSkeleton(f);
@@ -2227,21 +2227,22 @@ function carryFightersWithMovingSupports(){
  for(const f of players){
   if(!f.alive)continue;
   const pelvis=f.nodes.pelvis,rootVy=pelvis.y-pelvis.py;
-  // A clear upward launch means the fighter is leaving the support, not riding it.
   if(rootVy< -2.2)continue;
   let best=null;
   for(const solid of dynamicSolids){
    const oldX=solid.prevX??solid.x,oldY=solid.prevY??solid.y;
    const dx=solid.x-oldX,dy=solid.y-oldY;
    if(Math.abs(dx)+Math.abs(dy)<.001)continue;
+   const bodyAboveSupport=pelvis.y<oldY+12&&pelvis.y>oldY-150;
    const sides=[];
    for(const side of ['L','R']){
     const foot=f.nodes['foot'+side];
     const overlaps=foot.x+foot.r>oldX+2&&foot.x-foot.r<oldX+solid.w-2;
-    const bottom=foot.y+foot.r,gap=bottom-oldY,footVy=foot.y-foot.py;
+    const gap=foot.y+foot.r-oldY,footVy=foot.y-foot.py;
     const storedContact=foot.contact&&foot.support===solid;
-    // Recover a lost contact reference using the foot vs. the support's prior top face.
-    const restingOnTop=overlaps&&gap>=-10&&gap<=18&&footVy>=-1.8&&footVy<=4.5;
+    // The broader recovery band catches a leg that has begun sinking into
+    // the crate, while the pelvis-height check rejects side-wall collisions.
+    const restingOnTop=bodyAboveSupport&&overlaps&&gap>=-12&&gap<=58&&footVy>=-2.5&&footVy<=9;
     if(storedContact||restingOnTop)sides.push({side,foot,gap});
    }
    if(!sides.length)continue;
@@ -2250,15 +2251,14 @@ function carryFightersWithMovingSupports(){
   }
   if(!best)continue;
   const {solid,dx,dy,sides}=best;
-  // Translate current and previous node positions together to preserve
-  // ragdoll constraints without injecting fake velocity or stretching bones.
   for(const name of NODE_NAMES){
    const n=f.nodes[name];n.x+=dx;n.px+=dx;n.y+=dy;n.py+=dy;
   }
   f.x+=dx;f.y+=dy;
   for(const rider of sides){
    const foot=f.nodes['foot'+rider.side];
-   // Re-seat small penetrations/gaps on the moving object's top surface.
+   // Keep the foot attached to the support top instead of letting the leg
+   // stretch downward through the moving object's collision surface.
    foot.y=solid.y-foot.r;foot.py=foot.y;
    foot.contact=true;foot.surfaceY=solid.y;foot.support=solid;
    const plant=f.footPlant[rider.side];
