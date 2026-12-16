@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 9</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 10</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -150,7 +150,7 @@ const MIDDLEBALL_RADIUS=46,MIDDLEBALL_SPIKES=15,MIDDLEBALL_OUTER=MIDDLEBALL_RADI
 const MIDDLEBALL_ANCHOR_X=WORLD/2,MIDDLEBALL_ANCHOR_Y=28,MIDDLEBALL_LINKS=8,MIDDLEBALL_LINK_LENGTH=26;
 const MIDDLEBALL_CHAIN_LENGTH=MIDDLEBALL_LINKS*MIDDLEBALL_LINK_LENGTH;
 const MIDDLEBALL_PENDULUM_LENGTH=MIDDLEBALL_CHAIN_LENGTH+MIDDLEBALL_RADIUS;
-let middleBall={activated:false,angle:0,previousAngle:0,angularVelocity:0,rotation:0};
+let middleBall={activated:false,angle:0,previousAngle:0,angularVelocity:0,rotation:0,contactKickThisFrame:0};
 const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=34,MADBALL_DIP_RAMP=24;
 // Duel modes have one central shelter; Classic keeps three for the four-way match.
 let MADBALL_DIPS=[575,1150,1725];
@@ -194,7 +194,7 @@ function resetSpikeyArena(){
 function resetMiddleBall(){
  // A single fixed-pivot pendulum is more stable than a chain of free Verlet
  // points: the chain length cannot stretch, sag into the grass or lose its hinge.
- middleBall={activated:false,angle:0,previousAngle:0,angularVelocity:0,rotation:0};
+ middleBall={activated:false,angle:0,previousAngle:0,angularVelocity:0,rotation:0,contactKickThisFrame:0};
 }
 function middleBallGroundY(x){
  if(x<MIDDLEBALL_GROUND_START||x>MIDDLEBALL_GROUND_END)return Infinity;
@@ -209,7 +209,28 @@ function middleBallPose(previous=false){
  const old=middleBallPose(true);
  return{x,y,vx:x-old.x,vy:y-old.y};
 }
-function resolveMiddleBallJoint(j){
+function applyMiddleBallBodyImpulse(ball,nx,ny,impactSpeed){
+ if(impactSpeed<=.08)return;
+ // A run gives the ball a light nudge; a dash or full-speed body-check
+ // produces a larger shove. The impulse is applied at the point of contact,
+ // so the lever arm naturally determines which direction the ball swings.
+ const impulse=clamp(impactSpeed*.18,.04,2.8);
+ const contactX=ball.x+nx*MIDDLEBALL_OUTER,contactY=ball.y+ny*MIDDLEBALL_OUTER;
+ const leverX=contactX-MIDDLEBALL_ANCHOR_X,leverY=contactY-MIDDLEBALL_ANCHOR_Y;
+ const forceX=-nx*impulse,forceY=-ny*impulse;
+ const torque=leverX*forceY-leverY*forceX;
+ const requestedKick=torque/(MIDDLEBALL_PENDULUM_LENGTH*MIDDLEBALL_PENDULUM_LENGTH)*8.5;
+ // Several ragdoll joints can touch the ball on the same frame. Accumulate
+ // their impacts, but cap the total so one contact cannot create an absurd jump.
+ const previous=middleBall.contactKickThisFrame||0;
+ const limited=clamp(previous+requestedKick,-.045,.045);
+ const acceptedKick=limited-previous;
+ if(Math.abs(acceptedKick)<.00001)return;
+ middleBall.contactKickThisFrame=limited;
+ middleBall.activated=true;
+ middleBall.angularVelocity=clamp(middleBall.angularVelocity+acceptedKick,-.19,.19);
+}
+function resolveMiddleBallJoint(j,f=null){
  if(activeMap!==MAP_MIDDLEBALL)return false;
  const oldBall=middleBallPose(true),ball=middleBallPose();
  // Sweep each Verlet joint through the ball's previous-to-current position.
@@ -233,6 +254,8 @@ function resolveMiddleBallJoint(j){
  const relativeVx=(j.x-j.px)-(ball.x-oldBall.x);
  const relativeVy=(j.y-j.py)-(ball.y-oldBall.y);
  const normalSpeed=relativeVx*nx+relativeVy*ny;
+ // Only an incoming, living fighter transfers momentum to the ball.
+ if(f&&f.alive&&normalSpeed<-.08)applyMiddleBallBodyImpulse(ball,nx,ny,-normalSpeed);
  // A little restitution gives the ragdoll a physical rebound, while the
  // small overlap epsilon lets the damage/contact detector see sustained touch.
  const surfaceDistance=radius+.2;
@@ -246,6 +269,8 @@ function resolveMiddleBallJoint(j){
  return true;
 }
 function updateMiddleBall(dt){
+ // Reset the small per-frame impact budget before fighters are integrated.
+ middleBall.contactKickThisFrame=0;
  // The ball is still until hit, then behaves as a fixed-length pendulum.
  // Semi-implicit integration keeps the return arc stable and prevents sag.
  if(activeMap!==MAP_MIDDLEBALL||!middleBall.activated)return;
@@ -714,12 +739,12 @@ function integrateSkeleton(f){
  // Leg extensor muscles keep the pelvis supported only while a foot is actually planted.
  const feet=[n.footL,n.footR].filter(j=>j.contact&&Number.isFinite(j.surfaceY));if(feet.length&&strength>0){const support=Math.min(...feet.map(j=>j.surfaceY));const pelvis=n.pelvis,targetY=support-57;const vy=pelvis.y-pelvis.py;const accel=(targetY-pelvis.y)*TUNE.legSupportSpring*strength-vy*.11*strength;pelvis.y+=accel}
  solveSkeleton(f);
- for(const name of NODE_NAMES)collideJoint(n[name]);
+ for(const name of NODE_NAMES)collideJoint(n[name],f);
  solveSkeleton(f);
- for(const name of NODE_NAMES)collideJoint(n[name]);
+ for(const name of NODE_NAMES)collideJoint(n[name],f);
  // The final constraint solve can push joints back into sloped ground.
  // Reapply contacts once more so no body point ends a frame embedded in terrain.
- for(const name of NODE_NAMES)collideJoint(n[name]);
+ for(const name of NODE_NAMES)collideJoint(n[name],f);
  // Grounded feet already receive strong tangential friction in collideJoint().
  const grounded=n.footL.contact||n.footR.contact;const was=f.grounded;f.grounded=grounded;
  if(grounded){const rootN=n.pelvis;const vy=rootN.y-rootN.py;if(vy>0){rootN.py=rootN.y-Math.min(vy,.4)} }
@@ -786,7 +811,7 @@ function resolveSolidRect(j,rect,prevX,prevY){
  else{j.x=rect.x+rect.w+j.r;j.px=j.x}
  return true;
 }
-function collideJoint(j){
+function collideJoint(j,f=null){
  const prevX=j.px,prevY=j.py;
  j.contact=false;j.surfaceY=Infinity;j.support=null;
  const floor=groundY(j.x);
@@ -800,7 +825,7 @@ function collideJoint(j){
  for(const solid of solids)resolveSolidRect(j,solid,prevX,prevY);
  // Treat the Middle Ball as a solid, swept physical obstacle even before
  // the chain has ever been struck by a bullet.
- if(activeMap===MAP_MIDDLEBALL)resolveMiddleBallJoint(j);
+ if(activeMap===MAP_MIDDLEBALL)resolveMiddleBallJoint(j,f);
  if(j.contact){
   const impact=j.y-prevY;
   if(j.name==='footL'||j.name==='footR'){
@@ -2376,9 +2401,9 @@ function collideFighters(){
    for(const f of players){
     if(!f.alive)continue;
     solveSkeleton(f);
-    for(const name of NODE_NAMES)collideJoint(f.nodes[name]);
+    for(const name of NODE_NAMES)collideJoint(f.nodes[name],f);
     solveSkeleton(f);
-    for(const name of NODE_NAMES)collideJoint(f.nodes[name]);
+    for(const name of NODE_NAMES)collideJoint(f.nodes[name],f);
     f.grounded=f.nodes.footL.contact||f.nodes.footR.contact;
     f.x=root(f).x;f.y=root(f).y;
    }
