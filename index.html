@@ -65,19 +65,20 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 .shell:fullscreen canvas{width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
 .shell:fullscreen .info{flex:0 0 auto}
 
+.pause-menu{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:22px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#1c3657d9,#07111fef 72%);backdrop-filter:blur(7px)}.pause-menu.hidden{display:none}.pause-card{position:relative;width:min(440px,100%);padding:34px 32px 26px;border:1px solid #426384;border-radius:13px;background:linear-gradient(145deg,#172c45f7,#0a1525fa);box-shadow:0 24px 80px #000b,inset 0 1px #b9dcff18;text-align:center}.pause-card:before{content:"";position:absolute;top:0;left:20%;right:20%;height:2px;background:linear-gradient(90deg,transparent,#51baff,transparent);box-shadow:0 0 22px #36aaff88}.pause-kicker{color:#62bdff;font-size:9px;font-weight:950;letter-spacing:.28em}.pause-card h2{margin:8px 0 7px;font-size:clamp(34px,6vw,48px);line-height:1;font-weight:950;letter-spacing:.16em}.pause-card p{margin:0 0 24px;color:#91a9c3;font-size:11px;letter-spacing:.06em}.pause-actions{display:grid;gap:9px}.pause-actions button{min-height:44px;padding:11px 16px;border:1px solid #3b5876;border-radius:6px;background:linear-gradient(180deg,#1b3049,#12243a);color:#eaf4ff;font:900 11px/1 system-ui,Segoe UI,Arial,sans-serif;letter-spacing:.14em;cursor:pointer;transition:transform .15s,border-color .15s,filter .15s}.pause-actions button:hover{transform:translateY(-1px);border-color:#80caff;filter:brightness(1.14)}.pause-actions .pause-resume{border-color:#75c7ff;background:linear-gradient(180deg,#62c4ff,#258ed4);color:#061524;box-shadow:0 7px 24px #168ee733}.pause-actions .pause-menu-exit{border-color:#684653;color:#ffb5bf;background:linear-gradient(180deg,#482b3a,#2c1c2c)}.pause-hint{margin-top:21px;color:#6f88a4;font-size:9px;font-weight:800;letter-spacing:.16em}.pause-key{display:inline-block;margin-right:5px;padding:3px 7px;border:1px solid #536a83;border-radius:4px;background:#091525;color:#dbeaff}
 </style>
 </head>
 <body>
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 15</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 16</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
 <section class="browser-section" id="arenaSection"><div class="section-heading"><h3>ARENAS</h3><span>Choose the battlefield</span></div><div class="arena-grid" id="arenaCards"></div></section></div>
 <div class="selection-bar"><div class="selection-summary"><strong id="selectionSummary">1 PLAYER / ORIGINAL ARENA</strong><span id="selectionHint">You versus an adaptive AI opponent.</span></div><button class="start-match" id="startMatch">START MATCH →</button></div></section>
-</div></div>
+<section class="pause-menu hidden" id="pauseMenu" aria-label="Pause menu"><div class="pause-card"><div class="pause-kicker">MATCH PAUSED</div><h2>PAUSED</h2><p>The fight is frozen. Take a breather.</p><div class="pause-actions"><button class="pause-resume" id="pauseResume" type="button">RESUME MATCH</button><button id="pauseRestart" type="button">RESTART MATCH</button><button class="pause-menu-exit" id="pauseMainMenu" type="button">MAIN MENU</button></div><div class="pause-hint"><span class="pause-key">ESC</span> TO RESUME</div></div></section></div></div>
 <div class="info"><div><strong class="red">PLAYER 1</strong> <span class="muted">·</span> <span class="key">A</span><span class="key">D</span> move <span class="key">W</span> jump <span class="key">Shift</span> dash <span class="key">S</span> guard <span class="key">F</span> punch <span class="key">G</span> kick <span class="key">Space</span> weapon</div><div><strong class="blue">PLAYER 2</strong> <span class="muted">·</span> <span class="key">←</span><span class="key">→</span> move <span class="key">↑</span> jump <span class="key">R-Shift</span> dash <span class="key">↓</span> guard <span class="key">,</span> punch <span class="key">.</span> kick <span class="key">/</span> weapon</div><div class="muted">Local play · wall jumps · movable crates · weapon pickups</div></div></div>
 <script>
 (()=>{
@@ -139,6 +140,8 @@ const menuHome=document.getElementById('menuHome'),menuBrowser=document.getEleme
 let selectedMenuMode='one',selectedMenuArena='original';
 const soundBtn=document.getElementById('soundBtn');
 const fullscreenBtn=document.getElementById('fullscreenBtn');
+const pauseMenu=document.getElementById('pauseMenu');
+const pauseResumeBtn=document.getElementById('pauseResume');
 const W=1000,H=580,WORLD=2300,VIEW_WORLD=1900,MAP_LAYOUT_SCALE=WORLD/1900,STEP=1/60,MAX_HEALTH=220,LIGHTSABER_BLADE_LENGTH=84;
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
@@ -509,7 +512,7 @@ function initAudio(){
  }catch(e){/* Audio is optional; the game remains playable if browser audio is unavailable. */}
 }
 function syncLightsaberHum(){
- const active=soundOn&&mode!=='menu'&&mode!=='finished'&&players.some(f=>f.alive&&f.weapon==='Lightsaber');
+ const active=soundOn&&!paused&&mode!=='menu'&&mode!=='finished'&&players.some(f=>f.alive&&f.weapon==='Lightsaber');
  if(!active){if(saberHumGain&&saberHumEnabled&&audioCtx)saberHumGain.gain.setTargetAtTime(.0001,audioCtx.currentTime,.09);saberHumEnabled=false;return}
  if(!audioCtx||!masterGain)initAudio();if(!audioCtx||!masterGain)return;
  if(!saberHumOsc){const osc=audioCtx.createOscillator(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.value=58;filter.type='lowpass';filter.frequency.value=390;gain.gain.value=.0001;osc.connect(filter);filter.connect(gain);gain.connect(masterGain);osc.start();saberHumOsc=osc;saberHumGain=gain}
@@ -552,7 +555,7 @@ function sfx(name){
   case'win':tone(440,.16,'triangle',.11,660);setTimeout(()=>tone(660,.23,'triangle',.095,880),120);break;
  }
 }
-function toggleSound(){soundOn=!soundOn;soundBtn.textContent='SOUND: '+(soundOn?'ON':'OFF')+' (M)';soundBtn.setAttribute('aria-pressed',String(soundOn));initAudio()}
+function toggleSound(){soundOn=!soundOn;soundBtn.textContent='SOUND: '+(soundOn?'ON':'OFF')+' (M)';soundBtn.setAttribute('aria-pressed',String(soundOn));initAudio();if(paused&&bgMusic)bgMusic.pause()}
 soundBtn.addEventListener('click',toggleSound);
 
 // ================================================================
@@ -607,6 +610,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
 
+let paused=false;
 let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],poisonEffects=[],particles=[],casings=[],slashes=[],saberTrails=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,cameraZoom=W/VIEW_WORLD,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
 function root(f){return f.nodes.pelvis}
 function nodeVelocity(n){return{x:n.x-n.px,y:n.y-n.py}}
@@ -872,7 +876,20 @@ function resetRound(){
  arenaLaser.angle=Math.PI/2;
  bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];poisonEffects=[];particles=[];casings=[];slashes=[];saberTrails=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
 }
+function setPaused(next){
+ if(next){
+  if(paused||mode==='menu'||mode==='finished'||!overlay.classList.contains('hidden'))return;
+  paused=true;menuHome.classList.add('hidden');menuBrowser.classList.add('hidden');pauseMenu.classList.remove('hidden');overlay.classList.remove('hidden');
+  keys.clear();pressed.clear();codes.clear();pressedCodes.clear();accumulator=0;lastTime=0;hitStop=0;slowTimer=0;
+  if(bgMusic)bgMusic.pause();syncLightsaberHum();pauseResumeBtn.focus({preventScroll:true});return;
+ }
+ if(!paused)return;
+ paused=false;pauseMenu.classList.add('hidden');overlay.classList.add('hidden');
+ keys.clear();pressed.clear();codes.clear();pressedCodes.clear();accumulator=0;lastTime=0;hitStop=0;slowTimer=0;
+ if(soundOn)syncBackgroundMusic();syncLightsaberHum();
+}
 function startGame(which,mapId=activeMap){
+ if(paused)setPaused(false);pauseMenu.classList.add('hidden');menuHome.classList.add('hidden');menuBrowser.classList.add('hidden');
  initAudio();mode=which;gameMode=which;setArenaMap(mapId);
  if(activeMap===MAP_MADBALL)resetMadBallHazard();
  if(activeMap===MAP_MIDDLEBALL)resetMiddleBall();
@@ -904,6 +921,7 @@ function updateMenuSelection(){
 }
 function openGameBrowser(){initAudio();menuHome.classList.add('hidden');menuBrowser.classList.remove('hidden');overlay.classList.remove('hidden');menuShell.classList.add('menu-active');updateMenuSelection()}
 function showMenu(title,text,final=false){
+ paused=false;pauseMenu.classList.add('hidden');
  overlayTitle.textContent=title;overlayText.textContent=text;overlayActions.replaceChildren();overlayActions.className='home-actions';menuBrowser.classList.add('hidden');menuHome.classList.remove('hidden');overlay.classList.remove('hidden');menuShell.classList.add('menu-active');
  if(final){const again=document.createElement('button');again.textContent='REMATCH';again.addEventListener('click',()=>startGame(gameMode,activeMap));const browse=document.createElement('button');browse.textContent='NEW MATCH';browse.addEventListener('click',openGameBrowser);overlayActions.append(again,browse)}
  else{const play=document.createElement('button');play.textContent='PLAY ↗';play.addEventListener('click',openGameBrowser);overlayActions.appendChild(play)}
@@ -914,10 +932,13 @@ document.getElementById('homePlay').addEventListener('click',openGameBrowser);
 document.getElementById('browserBack').addEventListener('click',()=>showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.'));
 document.querySelectorAll('.browser-tabs button').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.browser-tabs button').forEach(item=>item.classList.toggle('active',item===tab));const target=document.getElementById(tab.dataset.scroll);if(target)target.scrollIntoView({behavior:'smooth',block:'start'})}));
 document.getElementById('startMatch').addEventListener('click',()=>{if(selectedMenuMode==='classic')startClassic(selectedMenuArena);else startGame(selectedMenuMode,selectedMenuArena)});
-document.getElementById('resetBtn').addEventListener('click',()=>{mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.')});
+document.getElementById('resetBtn').addEventListener('click',()=>{if(paused)setPaused(false);mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.')});
+pauseResumeBtn.addEventListener('click',()=>setPaused(false));
+document.getElementById('pauseRestart').addEventListener('click',()=>startGame(gameMode,activeMap));
+document.getElementById('pauseMainMenu').addEventListener('click',()=>{if(paused)setPaused(false);mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.')});
 fullscreenBtn.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await menuShell.requestFullscreen()}catch(e){fullscreenBtn.textContent='FULLSCREEN UNAVAILABLE'}});
 document.addEventListener('fullscreenchange',()=>{const active=document.fullscreenElement===menuShell;fullscreenBtn.textContent=active?'EXIT FULLSCREEN':'FULLSCREEN';fullscreenBtn.setAttribute('aria-pressed',String(active))});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(!keys.has(k))pressed.add(k);keys.add(k);if(!codes.has(e.code))pressedCodes.add(e.code);codes.add(e.code);if(k==='m'&&!e.repeat)toggleSound()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.code==='Escape'){if(!e.repeat){e.preventDefault();if(paused)setPaused(false);else if(mode!=='menu'&&mode!=='finished'&&overlay.classList.contains('hidden'))setPaused(true)}return}if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(!keys.has(k))pressed.add(k);keys.add(k);if(!codes.has(e.code))pressedCodes.add(e.code);codes.add(e.code);if(k==='m'&&!e.repeat)toggleSound()});
 addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());codes.delete(e.code)});
 function down(...ks){return ks.some(k=>keys.has(k))}function tapped(...ks){return ks.some(k=>pressed.has(k))}function tappedCode(...cs){return cs.some(c=>pressedCodes.has(c))}
 function nearestLivingOpponent(f){
@@ -3488,10 +3509,12 @@ function sampleFrameRate(now){
 
 // Fixed 60 Hz simulation keeps constraints and springs stable across screens.
 function frame(now){sampleFrameRate(now);const elapsed=lastTime?Math.min(.05,(now-lastTime)/1000):STEP;lastTime=now;
- if(hitStop>0){hitStop=Math.max(0,hitStop-elapsed);accumulator=0}else{
-  let timeScale=1;if(slowTimer>0){timeScale=TUNE.killSlowMotion;slowTimer=Math.max(0,slowTimer-elapsed)}
-  accumulator+=elapsed*timeScale;let steps=0;while(accumulator>=STEP&&steps<4){update(STEP);accumulator-=STEP;steps++;if(hitStop>0)break}
- }
+ if(!paused){
+  if(hitStop>0){hitStop=Math.max(0,hitStop-elapsed);accumulator=0}else{
+   let timeScale=1;if(slowTimer>0){timeScale=TUNE.killSlowMotion;slowTimer=Math.max(0,slowTimer-elapsed)}
+   accumulator+=elapsed*timeScale;let steps=0;while(accumulator>=STEP&&steps<4){update(STEP);accumulator-=STEP;steps++;if(hitStop>0)break}
+  }
+ }else{accumulator=0;hitStop=0}
  draw();pressed.clear();pressedCodes.clear();requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
