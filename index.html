@@ -1786,7 +1786,7 @@ function tryMelee(attacker,target,kind){
   const facingBlock=victim.block&&victim.dir===-attacker.dir,wasParried=facingBlock&&victim.parryTimer>0;
   applyHit(victim,attacker,damage,scale,heavy,kind,contact);
   if(isLightsaber&&!facingBlock&&!wasParried&&victim.alive&&victim.lightsaberStunCooldown<=0){
-   // Stun timers use fixed 60 Hz simulation frames: 150 = 2.5 seconds,
+   // Stun timers use fixed 60 Hz simulation frames: 90 = 1.5 seconds,
    // while this target's 600-frame lockout prevents repeated stun chaining.
    victim.lightsaberStunCooldown=600;
    victim.stunTimer=Math.max(victim.stunTimer,90);
