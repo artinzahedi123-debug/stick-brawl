@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 10</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 11</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -599,7 +599,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  const maxHealth=mode==='classic'?330:MAX_HEALTH;
  const y=groundY(x)-57,nodes={},dir=id===0?1:-1;
  for(const name of NODE_NAMES){const [ox,oy]=REST[name];nodes[name]=makeNode(x+ox*dir,y+oy,name)}
- return{id,color,x,y,dir,nodes,ai,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
+ return{id,color,x,y,dir,nodes,ai,lastSafeX:x,lastSafeY:y,middleBallLostTimer:0,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
   attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,pickupCooldown:0,burn:null,flash:0,respawn:0,jumpBuffer:0,runDustTimer:0,
   impactMeter:0,stunTimer:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
@@ -1516,6 +1516,48 @@ function updateDash(f){
   if(f.dashTimer===0){const v=pelvis.x-pelvis.px;pelvis.px=pelvis.x-f.dashDir*Math.min(Math.abs(v),TUNE.dashBrakeSpeed)}
  }
 }
+function middleBallFighterIsLost(f){
+ const p=f.nodes.pelvis;
+ if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return true;
+ // The Middle Ball map has no ceiling; high launches could stay alive above the camera.
+ if(p.x< -140||p.x>WORLD+140||p.y< -210||p.y>H+105)return true;
+ let farthest=0;
+ for(const name of NODE_NAMES){
+  const n=f.nodes[name];
+  if(!Number.isFinite(n.x)||!Number.isFinite(n.y)||!Number.isFinite(n.px)||!Number.isFinite(n.py))return true;
+  if(n.x< -220||n.x>WORLD+220||n.y< -300||n.y>H+230)return true;
+  farthest=Math.max(farthest,Math.hypot(n.x-p.x,n.y-p.y));
+ }
+ return farthest>285;
+}
+function recoverMiddleBallFighter(f){
+ const reference=Number.isFinite(f.lastSafeX)?f.lastSafeX:(Number.isFinite(f.x)?f.x:WORLD/2);
+ const side=reference<WORLD/2?-1:1,choices=side<0?[300,520,760,930]:[1370,1540,1780,2000];
+ const ball=middleBallPose();let bestX=choices[0],bestScore=-Infinity;
+ for(const x of choices){
+  const y=middleBallGroundY(x)-57,ballClearance=Math.hypot(x-ball.x,y-ball.y);
+  let opponentClearance=Infinity;
+  for(const other of players){if(other===f||!other.alive)continue;opponentClearance=Math.min(opponentClearance,Math.hypot(x-other.x,y-other.y))}
+  const candidateScore=Math.min(ballClearance,440)*.85+Math.min(opponentClearance,320)*.55-Math.abs(x-reference)*.13;
+  if(candidateScore>bestScore){bestScore=candidateScore;bestX=x}
+ }
+ const ground=middleBallGroundY(bestX),y=ground-57,dir=f.dir||side;
+ f.x=bestX;f.y=y;
+ // Restore every physics node so a torn or non-finite ragdoll can recover too.
+ for(const name of NODE_NAMES){
+  const [ox,oy]=REST[name],n=f.nodes[name];
+  n.x=bestX+ox*dir;n.y=y+oy;n.px=n.x;n.py=n.y;
+  n.contact=false;n.surfaceY=Infinity;n.support=null;
+ }
+ f.grounded=true;f.lastSafeX=bestX;f.lastSafeY=y;f.middleBallLostTimer=0;
+ f.footPlant.L.active=false;f.footPlant.L.support=null;f.footPlant.R.active=false;f.footPlant.R.support=null;
+ f.moveInput=0;f.jumpBuffer=0;f.jumpCount=0;f.jumpInputConsumed=false;
+ f.dashTimer=0;f.airDashUsed=false;f.dashCooldown=Math.max(f.dashCooldown||0,24);
+ f.wallJumpCooldown=0;f.knockdownTimer=0;f.recoverPending=false;f.getUpTimer=0;
+ f.stunTimer=0;f.muscleShock=.22;f.block=false;f.guardTimer=0;f.parryTimer=0;f.flash=10;
+ spawnBurst(bestX,y-24,'#bfe8ff',14);
+ callout='FIGHTER RECOVERED!';calloutTimer=.9;calloutAge=0;
+}
 function updateFighter(f,other){
  if(!f.alive){integrateDeadFighter(f);return}
  if(f.knockdownTimer>0){
@@ -1594,7 +1636,18 @@ function updateFighter(f,other){
  if(f.grounded&&Math.abs(f.moveInput)>.05&&f.dashTimer<=0&&f.runDustTimer<=0){const foot=f.nodes[f.gaitPhase%2<1?'footL':'footR'];spawnDustPuff(foot.x,foot.y+3,3);spawnStreak(foot.x,foot.y+1,'#c5d9e9',-f.moveInput,7,1.7);f.runDustTimer=7}
  integrateSkeleton(f);
  f.x=root(f).x;f.y=root(f).y;
- if(f.y>H+280||f.x< -50||f.x>WORLD+50){killFighter(f,false)}
+ if(activeMap===MAP_MIDDLEBALL){
+  if(f.grounded&&f.x>MIDDLEBALL_GROUND_START+35&&f.x<MIDDLEBALL_GROUND_END-35&&Number.isFinite(groundY(f.x))&&Number.isFinite(f.y)){
+   f.lastSafeX=f.x;f.lastSafeY=f.y;
+  }
+  if(middleBallFighterIsLost(f)){
+   f.middleBallLostTimer=(f.middleBallLostTimer||0)+STEP;
+   // Allow the launch to finish and a natural fall to happen before recovery.
+   if(f.middleBallLostTimer>=.85)recoverMiddleBallFighter(f);
+  }else f.middleBallLostTimer=0;
+ }else if(f.y>H+280||f.x< -50||f.x>WORLD+50){
+  killFighter(f,false);
+ }
 }
 function integrateDeadFighter(f){
  const n=f.nodes;for(const name of NODE_NAMES){const j=n[name],vx=(j.x-j.px)*.985,vy=(j.y-j.py)*.99;j.px=j.x;j.py=j.y;j.x+=vx;j.y+=vy+TUNE.gravity*1.05}
