@@ -2333,6 +2333,12 @@ function updateBullets(){
   b.x=x2;b.y=y2;b.vy+=.012;b.life--;
   const blockerT=bulletWorldBlockTime(x1,y1,x2,y2,Math.max(1,b.size*.5));
   const middleBallHitT=activeMap===MAP_MIDDLEBALL?segmentPointHit(x1,y1,x2,y2,middleBallPose(),MIDDLEBALL_OUTER+Math.max(1,b.size*.5)):Infinity;
+  let pillarHit=null,pillarHitT=Infinity;
+  if(activeMap===MAP_CRATEPILLARS)for(const pillar of cratePillars){
+   if(pillar.collapsed)continue;
+   const t=segmentRectTime(x1,y1,x2,y2,pillar,Math.max(1,b.size*.5));
+   if(t<pillarHitT){pillarHitT=t;pillarHit=pillar}
+  }
   let snakeHit=null,snakeT=Infinity;
   for(const snake of snakes){
    if(snake.owner===b.owner)continue;
@@ -2356,7 +2362,11 @@ function updateBullets(){
    }
   }
   let didHit=false;
-  if(middleBallHitT<blockerT&&middleBallHitT<=snakeT&&middleBallHitT<=targetT){
+  if(pillarHit&&pillarHitT<=blockerT+.001&&pillarHitT<snakeT&&pillarHitT<targetT){
+   const hitX=x1+(x2-x1)*pillarHitT,hitY=y1+(y2-y1)*pillarHitT;
+   damageCratePillar(pillarHit,Math.max(1.2,(b.damage||4)*.40),Math.sign(b.vx)||1,Math.abs(b.vx)*.1,hitX,hitY);
+   spawnBurst(hitX,hitY,'#ffe28a',5);didHit=true;
+  }else if(middleBallHitT<blockerT&&middleBallHitT<=snakeT&&middleBallHitT<=targetT){
    const hitX=x1+(x2-x1)*middleBallHitT,hitY=y1+(y2-y1)*middleBallHitT;
    strikeMiddleBall(b,hitX,hitY);didHit=true;
   }else if(snakeHit&&snakeT<blockerT&&snakeT<=targetT){
