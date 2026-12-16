@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 8</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 9</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -147,8 +147,10 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_MIDDLEBALL='middleball';
 const MIDDLEBALL_FLOOR=388,MIDDLEBALL_GROUND_START=165,MIDDLEBALL_GROUND_END=WORLD-165;
 const MIDDLEBALL_RADIUS=46,MIDDLEBALL_SPIKES=15,MIDDLEBALL_OUTER=MIDDLEBALL_RADIUS+MIDDLEBALL_SPIKES;
-const MIDDLEBALL_ANCHOR_X=WORLD/2,MIDDLEBALL_ANCHOR_Y=28,MIDDLEBALL_LINKS=8,MIDDLEBALL_LINK_LENGTH=31;
-let middleBall={activated:false,rotation:0,links:[]};
+const MIDDLEBALL_ANCHOR_X=WORLD/2,MIDDLEBALL_ANCHOR_Y=28,MIDDLEBALL_LINKS=8,MIDDLEBALL_LINK_LENGTH=26;
+const MIDDLEBALL_CHAIN_LENGTH=MIDDLEBALL_LINKS*MIDDLEBALL_LINK_LENGTH;
+const MIDDLEBALL_PENDULUM_LENGTH=MIDDLEBALL_CHAIN_LENGTH+MIDDLEBALL_RADIUS;
+let middleBall={activated:false,angle:0,previousAngle:0,angularVelocity:0,rotation:0};
 const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=34,MADBALL_DIP_RAMP=24;
 // Duel modes have one central shelter; Classic keeps three for the four-way match.
 let MADBALL_DIPS=[575,1150,1725];
@@ -190,11 +192,9 @@ function resetSpikeyArena(){
  spikeyArena={activePair:0,activeIndex:0,phase:'interval',timer:0,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:rand(1.4,5.2)};
 }
 function resetMiddleBall(){
- middleBall={activated:false,rotation:0,links:[]};
- for(let i=0;i<=MIDDLEBALL_LINKS;i++){
-  const x=MIDDLEBALL_ANCHOR_X,y=MIDDLEBALL_ANCHOR_Y+i*MIDDLEBALL_LINK_LENGTH;
-  middleBall.links.push({x,y,px:x,py:y});
- }
+ // A single fixed-pivot pendulum is more stable than a chain of free Verlet
+ // points: the chain length cannot stretch, sag into the grass or lose its hinge.
+ middleBall={activated:false,angle:0,previousAngle:0,angularVelocity:0,rotation:0};
 }
 function middleBallGroundY(x){
  if(x<MIDDLEBALL_GROUND_START||x>MIDDLEBALL_GROUND_END)return Infinity;
@@ -202,13 +202,9 @@ function middleBallGroundY(x){
  return MIDDLEBALL_FLOOR-mound+Math.sin(x*.019)*.9+Math.sin(x*.041)*.45;
 }
 function middleBallPose(previous=false){
- const links=middleBall.links;
- if(links.length<2)return{x:MIDDLEBALL_ANCHOR_X,y:MIDDLEBALL_FLOOR-100,vx:0,vy:0};
- const tail=links[links.length-1],before=links[links.length-2];
- const tx=previous?tail.px:tail.x,ty=previous?tail.py:tail.y;
- const bx=previous?before.px:before.x,by=previous?before.py:before.y;
- const dx=tx-bx,dy=ty-by,length=Math.hypot(dx,dy)||1;
- const x=tx+dx/length*MIDDLEBALL_RADIUS,y=ty+dy/length*MIDDLEBALL_RADIUS;
+ const angle=previous?middleBall.previousAngle:middleBall.angle;
+ const x=MIDDLEBALL_ANCHOR_X+Math.sin(angle)*MIDDLEBALL_PENDULUM_LENGTH;
+ const y=MIDDLEBALL_ANCHOR_Y+Math.cos(angle)*MIDDLEBALL_PENDULUM_LENGTH;
  if(previous)return{x,y};
  const old=middleBallPose(true);
  return{x,y,vx:x-old.x,vy:y-old.y};
@@ -239,7 +235,7 @@ function resolveMiddleBallJoint(j){
  const normalSpeed=relativeVx*nx+relativeVy*ny;
  // A little restitution gives the ragdoll a physical rebound, while the
  // small overlap epsilon lets the damage/contact detector see sustained touch.
- const surfaceDistance=radius-.55;
+ const surfaceDistance=radius+.2;
  j.x=ball.x+nx*surfaceDistance;
  j.y=ball.y+ny*surfaceDistance;
  const bounce=normalSpeed<0?normalSpeed*1.18:0;
@@ -250,51 +246,35 @@ function resolveMiddleBallJoint(j){
  return true;
 }
 function updateMiddleBall(dt){
- // An unhit ball is completely still. Gravity and the chain solver only run
- // after a firearm round gives it a real impulse.
+ // The ball is still until hit, then behaves as a fixed-length pendulum.
+ // Semi-implicit integration keeps the return arc stable and prevents sag.
  if(activeMap!==MAP_MIDDLEBALL||!middleBall.activated)return;
- const links=middleBall.links;
- for(let i=1;i<links.length;i++){
-  const n=links[i],vx=(n.x-n.px)*.993,vy=(n.y-n.py)*.993;
-  n.px=n.x;n.py=n.y;n.x+=vx;n.y+=vy+TUNE.gravity*.48;
- }
- // Fixed top eye, with eight freely hinged, length-constrained chain spans.
- for(let pass=0;pass<12;pass++){
-  links[0].x=MIDDLEBALL_ANCHOR_X;links[0].y=MIDDLEBALL_ANCHOR_Y;
-  links[0].px=links[0].x;links[0].py=links[0].y;
-  for(let i=0;i<links.length-1;i++){
-   const a=links[i],b=links[i+1],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001;
-   const error=(d-MIDDLEBALL_LINK_LENGTH)/d;
-   if(i===0){
-    const cx=dx*error,cy=dy*error;
-    b.x-=cx;b.y-=cy;b.px-=cx;b.py-=cy;
-   }else{
-    const cx=dx*error*.5,cy=dy*error*.5;
-    a.x+=cx;a.y+=cy;a.px+=cx;a.py+=cy;
-    b.x-=cx;b.y-=cy;b.px-=cx;b.py-=cy;
-   }
-  }
- }
- const pose=middleBallPose();
- middleBall.rotation+=(pose.vx/MIDDLEBALL_RADIUS)*.42;
+ const frameScale=dt*60;
+ middleBall.previousAngle=middleBall.angle;
+ const angularAcceleration=-(TUNE.gravity/MIDDLEBALL_PENDULUM_LENGTH)*Math.sin(middleBall.angle);
+ middleBall.angularVelocity=(middleBall.angularVelocity+angularAcceleration*frameScale)*Math.pow(.9992,frameScale);
+ const nextAngle=middleBall.angle+middleBall.angularVelocity*frameScale;
+ const clampedAngle=clamp(nextAngle,-1.48,1.48);
+ if(clampedAngle!==nextAngle)middleBall.angularVelocity*=-.72;
+ middleBall.angle=clampedAngle;
+ middleBall.rotation+=middleBall.angularVelocity*1.15*frameScale;
 }
 function strikeMiddleBall(bullet,hitX,hitY){
- if(middleBall.links.length<2)return;
  middleBall.activated=true;
+ const pose=middleBallPose();
  const speed=Math.hypot(bullet.vx,bullet.vy)||1;
  const dirX=bullet.vx/speed,dirY=bullet.vy/speed;
- // Firearms transfer a much stronger directional impulse. Pistols and
- // shotgun pellets hit hard; automatic rifles stack repeated lighter kicks.
- const gunScale=bullet.automaticRifle?1.25:bullet.damage>=10?1.65:bullet.knockback!==undefined?1.4:1.25;
- const impulse=clamp((.9+speed*.09+(bullet.damage||4)*.055+(bullet.size||2)*.08)*gunScale,1.2,5.5);
- const tail=middleBall.links.length-1;
- for(const [index,share] of [[tail,1.42],[tail-1,.52],[tail-2,.20]]){
-  const node=middleBall.links[index];
-  if(node){node.px-=dirX*impulse*share;node.py-=dirY*impulse*share}
- }
- spawnActionSparks(hitX,hitY,'#ff405d',8);
- spawnBurst(hitX,hitY,'#ffb0bc',5);
- screenShake=Math.max(screenShake,.8+impulse*.5);
+ // Transfer the bullet's impulse as torque about the fixed ceiling hinge.
+ // A hit farther from the pivot has a longer lever arm and swings harder.
+ const gunScale=bullet.automaticRifle?2.0:bullet.damage>=10?2.7:bullet.knockback!==undefined?2.35:2.0;
+ const impulse=clamp((.9+speed*.09+(bullet.damage||4)*.055+(bullet.size||2)*.08)*gunScale,2.2,10.5);
+ const leverX=hitX-MIDDLEBALL_ANCHOR_X,leverY=hitY-MIDDLEBALL_ANCHOR_Y;
+ const torque=leverX*dirY-leverY*dirX;
+ middleBall.angularVelocity+=torque*impulse/(MIDDLEBALL_PENDULUM_LENGTH*MIDDLEBALL_PENDULUM_LENGTH)*3.2;
+ middleBall.angularVelocity=clamp(middleBall.angularVelocity,-.19,.19);
+ spawnActionSparks(hitX,hitY,'#ff405d',10);
+ spawnBurst(hitX,hitY,'#ffb0bc',7);
+ screenShake=Math.max(screenShake,1.2+impulse*.42);
 }
 function middleBallFighterContact(f){
  const ball=middleBallPose();
@@ -302,14 +282,14 @@ function middleBallFighterContact(f){
  for(const name of NODE_NAMES){
   const node=f.nodes[name],dx=node.x-ball.x,dy=node.y-ball.y,d=Math.hypot(dx,dy)||.001;
   const overlap=MIDDLEBALL_OUTER+node.r-d;
-  if(overlap>0&&(!best||overlap>best.overlap))best={overlap,nx:dx/d,ny:dy/d,node};
+  if(overlap>-1.5&&(!best||overlap>best.overlap))best={overlap,nx:dx/d,ny:dy/d,node};
  }
  for(const [aName,bName] of BONDS){
   const a=f.nodes[aName],b=f.nodes[bName],dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
   const t=len>1e-8?clamp(((ball.x-a.x)*dx+(ball.y-a.y)*dy)/len,0,1):0;
   const px=a.x+dx*t,py=a.y+dy*t,ox=px-ball.x,oy=py-ball.y,d=Math.hypot(ox,oy)||.001;
   const overlap=MIDDLEBALL_OUTER+4-d;
-  if(overlap>0&&(!best||overlap>best.overlap))best={overlap,nx:ox/d,ny:oy/d,a,b,t};
+  if(overlap>-1.5&&(!best||overlap>best.overlap))best={overlap,nx:ox/d,ny:oy/d,a,b,t};
  }
  return best?{...best,ball}:null;
 }
@@ -321,7 +301,7 @@ function resolveMiddleBallHits(){
  for(const f of players){
   if(!f.alive)continue;
   const hit=middleBallFighterContact(f);if(!hit)continue;
-  const correction=Math.min(hit.overlap+1,22);
+  const correction=Math.max(0,Math.min(hit.overlap+1,22));
   const move=(node,share)=>{
    node.x+=hit.nx*correction*share;node.y+=hit.ny*correction*share;
    node.px+=hit.nx*correction*share;node.py+=hit.ny*correction*share;
@@ -2942,20 +2922,28 @@ function drawMiddleBallTerrain(){
 }
 function drawMiddleBall(){
  if(activeMap!==MAP_MIDDLEBALL)return;
- const pose=middleBallPose(),links=middleBall.links;
+ const pose=middleBallPose(),angle=middleBall.angle;
  ctx.save();ctx.translate(-cameraX,0);
- // The eye and each chain segment are separate articulated metal pieces.
+ // Ceiling eye, fixed-pivot chain, then the ball attached to its lower end.
  ctx.fillStyle='#0b1028';ctx.strokeStyle='#263b68';ctx.lineWidth=4;
  ctx.beginPath();ctx.arc(MIDDLEBALL_ANCHOR_X,MIDDLEBALL_ANCHOR_Y,12,0,Math.PI*2);ctx.fill();ctx.stroke();
  ctx.fillStyle='#e64b72';ctx.beginPath();ctx.arc(MIDDLEBALL_ANCHOR_X,MIDDLEBALL_ANCHOR_Y,5,0,Math.PI*2);ctx.fill();
- for(let i=0;i<links.length-1;i++){
-  const a=links[i],b=links[i+1],angle=Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2;
-  ctx.save();ctx.translate((a.x+b.x)*.5,(a.y+b.y)*.5);ctx.rotate(angle);
+ const unitX=Math.sin(angle),unitY=Math.cos(angle);
+ const chainAngle=-angle;
+ for(let i=0;i<MIDDLEBALL_LINKS;i++){
+  const along=(i+.5)*MIDDLEBALL_LINK_LENGTH;
+  const x=MIDDLEBALL_ANCHOR_X+unitX*along,y=MIDDLEBALL_ANCHOR_Y+unitY*along;
+  ctx.save();ctx.translate(x,y);ctx.rotate(chainAngle+(i%2===0?-.035:.035));
   ctx.fillStyle='#11172e';ctx.strokeStyle='#07102a';ctx.lineWidth=2.5;
-  ctx.fillRect(-6,-11,12,22);ctx.strokeRect(-6,-11,12,22);
-  ctx.strokeStyle='#324777';ctx.lineWidth=1.7;ctx.strokeRect(-3.5,-8.5,7,17);
+  ctx.fillRect(-6,-12,12,24);ctx.strokeRect(-6,-12,12,24);
+  ctx.strokeStyle='#324777';ctx.lineWidth=1.7;ctx.strokeRect(-3.5,-9,7,18);
   ctx.restore();
  }
+ // Reinforced shackle visibly connects the chain to the spiked wrecking ball.
+ const attachX=pose.x-unitX*MIDDLEBALL_RADIUS*.83,attachY=pose.y-unitY*MIDDLEBALL_RADIUS*.83;
+ ctx.save();ctx.translate(attachX,attachY);ctx.rotate(chainAngle);
+ ctx.fillStyle='#171d36';ctx.strokeStyle='#52668a';ctx.lineWidth=3;
+ ctx.fillRect(-8,-8,16,16);ctx.strokeRect(-8,-8,16,16);ctx.restore();
  ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(middleBall.rotation);
  for(let i=0;i<MIDDLEBALL_SPIKES;i++){
   const a=i*Math.PI*2/MIDDLEBALL_SPIKES,half=Math.PI/MIDDLEBALL_SPIKES*.72;
