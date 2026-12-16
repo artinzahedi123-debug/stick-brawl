@@ -72,7 +72,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 16</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 17</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -612,6 +612,16 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
 
 let paused=false;
 let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],poisonEffects=[],particles=[],casings=[],slashes=[],saberTrails=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,cameraZoom=W/VIEW_WORLD,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
+const MAX_PARTICLES=240;
+let particleReplaceCursor=0;
+function addParticle(p){
+ if(particles.length<MAX_PARTICLES){particles.push(p);return}
+ if(p.kind==='smoke')return;
+ for(let tries=0;tries<12;tries++){
+  const index=particleReplaceCursor++%MAX_PARTICLES;
+  if(particles[index].kind==='smoke'){particles[index]=p;return}
+ }
+}
 function root(f){return f.nodes.pelvis}
 function nodeVelocity(n){return{x:n.x-n.px,y:n.y-n.py}}
 function impulseNode(n,ix,iy){n.px-=ix;n.py-=iy}
@@ -1464,7 +1474,7 @@ function startAttack(f,kind){
  if(kind==='kick'){f.attack.kick=25;f.attackDone.kick=false;f.cool.kick=39;impulseMany(f,['pelvis','chest','hip'+(f.dir>0?'R':'L')],f.dir*.42,-.12);const foot=f.nodes[f.dir>0?'footR':'footL'];spawnStreak(foot.x,foot.y,'#fff0b0',f.dir,18,4);spawnActionSparks(foot.x,foot.y,'#dff4ff',4);sfx('kick')}
 }
 function spawnStreak(x,y,color,dir,length=14,speed=3){
- particles.push({x,y,vx:-dir*rand(speed*.65,speed),vy:rand(-.8,.8),life:rand(8,15),max:15,color,size:rand(1.5,2.7),kind:'streak',length});
+ addParticle({x,y,vx:-dir*rand(speed*.65,speed),vy:rand(-.8,.8),life:rand(8,15),max:15,color,size:rand(1.5,2.7),kind:'streak',length});
 }
 function doJump(f,isDouble=false){
  const rootVelocity=f.nodes.pelvis.y-f.nodes.pelvis.py;
@@ -2143,6 +2153,17 @@ function bulletWorldBlockTime(x1,y1,x2,y2,radius){
  return earliest;
 }
 function updateBullets(){
+ // Build hurtbox bounds once per tick so distant fighters can be skipped.
+ const targetBounds=players.map(candidate=>{
+  if(!candidate.alive)return null;
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const hurt of HURTBOXES){
+   const a=candidate.nodes[hurt.a],b=candidate.nodes[hurt.b],r=hurt.r;
+   left=Math.min(left,a.x,b.x)-r;right=Math.max(right,a.x,b.x)+r;
+   top=Math.min(top,a.y,b.y)-r;bottom=Math.max(bottom,a.y,b.y)+r;
+  }
+  return{left,right,top,bottom};
+ });
  for(let i=bullets.length-1;i>=0;i--){
   const b=bullets[i],x1=b.x,y1=b.y,x2=x1+b.vx,y2=y1+b.vy;
   b.x=x2;b.y=y2;b.vy+=.012;b.life--;
@@ -2156,8 +2177,12 @@ function updateBullets(){
   }
   let target=null,targetBox=null,targetContact=null,targetT=Infinity;
   const bulletRadius=Math.max(1,b.size*.5);
-  for(const candidate of players){
-   if(!candidate.alive||candidate.id===b.owner)continue;
+  const sweptLeft=Math.min(x1,x2)-bulletRadius,sweptRight=Math.max(x1,x2)+bulletRadius;
+  const sweptTop=Math.min(y1,y2)-bulletRadius,sweptBottom=Math.max(y1,y2)+bulletRadius;
+  for(let candidateIndex=0;candidateIndex<players.length;candidateIndex++){
+   const candidate=players[candidateIndex],bounds=targetBounds[candidateIndex];
+   if(!candidate.alive||candidate.id===b.owner||!bounds)continue;
+   if(sweptRight<bounds.left||sweptLeft>bounds.right||sweptBottom<bounds.top||sweptTop>bounds.bottom)continue;
    for(const hurt of HURTBOXES){
     const hit=closestSegmentPair({x:x1,y:y1},{x:x2,y:y2},candidate.nodes[hurt.a],candidate.nodes[hurt.b]);
     if(hit.distance<=bulletRadius+hurt.r&&hit.s<targetT){
@@ -2205,8 +2230,8 @@ function explodeRocket(rocket,x,y,directTarget=null){
  const radius=TUNE.rpgBlastRadius,owner=players[rocket.owner];
  explosions.push({x,y,life:42,maxLife:42,radius,kind:'rpg'});
  // Thick charcoal smoke forms the main silhouette; bright yellow sparks punch through it.
- for(let i=0;i<34;i++){const angle=rand(0,Math.PI*2),speed=rand(.45,2.2),offset=rand(2,22);particles.push({x:x+Math.cos(angle)*offset,y:y+Math.sin(angle)*offset,vx:Math.cos(angle)*speed+rand(-.45,.45),vy:Math.sin(angle)*speed-rand(1.0,2.8),life:rand(38,70),max:70,color:['#080b10','#111720','#202630','#303640'][Math.floor(Math.random()*4)],size:rand(9,20),growth:rand(.10,.24),opacity:.9,kind:'smoke'})}
- for(let i=0;i<30;i++){const angle=rand(0,Math.PI*2),speed=rand(2.0,7.2);particles.push({x:x+rand(-5,5),y:y+rand(-5,5),vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-rand(.3,2),life:rand(12,25),max:25,color:Math.random()<.7?'#fff000':'#fff7aa',size:rand(1.8,3.6),kind:'streak',length:rand(3,9)})}
+ for(let i=0;i<22;i++){const angle=rand(0,Math.PI*2),speed=rand(.45,2.2),offset=rand(2,22);addParticle({x:x+Math.cos(angle)*offset,y:y+Math.sin(angle)*offset,vx:Math.cos(angle)*speed+rand(-.45,.45),vy:Math.sin(angle)*speed-rand(1.0,2.8),life:rand(38,70),max:70,color:['#080b10','#111720','#202630','#303640'][Math.floor(Math.random()*4)],size:rand(9,20),growth:rand(.10,.24),opacity:.9,kind:'smoke'})}
+ for(let i=0;i<20;i++){const angle=rand(0,Math.PI*2),speed=rand(2.0,7.2);addParticle({x:x+rand(-5,5),y:y+rand(-5,5),vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-rand(.3,2),life:rand(12,25),max:25,color:Math.random()<.7?'#fff000':'#fff7aa',size:rand(1.8,3.6),kind:'streak',length:rand(3,9)})}
  spawnActionSparks(x,y,'#ffe45c',12);
  const blastCrate=rect=>{
   const cx=clamp(x,rect.x,rect.x+rect.w),cy=clamp(y,rect.y,rect.y+rect.h),dx=cx-x,dy=cy-y,d=Math.hypot(dx,dy);
@@ -2257,7 +2282,7 @@ function updateRockets(){
   if(blockerT<Infinity){explodeRocket(rocket,x1+(x2-x1)*blockerT,y1+(y2-y1)*blockerT,null);rockets.splice(i,1);continue;}
   rocket.x=x2;rocket.y=y2;rocket.vy+=TUNE.rpgGravity;rocket.age++;rocket.life--;
   rocket.trail.unshift({x:rocket.x,y:rocket.y});if(rocket.trail.length>12)rocket.trail.pop();
-  if(rocket.age%2===0)particles.push({x:rocket.x-rocket.vx*.7,y:rocket.y-rocket.vy*.7,vx:rand(-.45,.45),vy:rand(-.25,.45),life:rand(12,20),max:20,color:'#707985',size:rand(3,5),kind:'smoke'});
+  if(rocket.age%2===0)addParticle({x:rocket.x-rocket.vx*.7,y:rocket.y-rocket.vy*.7,vx:rand(-.45,.45),vy:rand(-.25,.45),life:rand(12,20),max:20,color:'#707985',size:rand(3,5),kind:'smoke'});
   if(rocket.life<=0||rocket.x<0||rocket.x>WORLD||rocket.y>H+70||rocket.y< -40){spawnBurst(rocket.x,rocket.y,'#929ca8',4);rockets.splice(i,1);}
  }
 }
@@ -2363,15 +2388,15 @@ function updatePoisonEffects(){
  }
 }
 function updateCasings(){for(let i=casings.length-1;i>=0;i--){const c=casings[i];c.vy+=.22;c.x+=c.vx;c.y+=c.vy;c.angle+=c.spin;const floor=groundY(c.x)-2;if(c.y>floor){c.y=floor;c.vy*=-.32;c.vx*=.72;c.spin*=.5}c.life--;if(c.life<=0)casings.splice(i,1)}}
-function spawnBurst(x,y,color,count=8){for(let i=0;i<count;i++)particles.push({x,y,vx:rand(-3.8,3.8),vy:rand(-4.2,2),life:rand(13,31),max:31,color,size:rand(1.4,3.4)})}
-function spawnDustPuff(x,y,count=5){for(let i=0;i<count;i++)particles.push({x:x+rand(-5,5),y:y+rand(-2,2),vx:rand(-1.5,1.5),vy:rand(-1.8,-.35),life:rand(16,27),max:27,color:Math.random()<.5?'#8392a2':'#b2c0cc',size:rand(3,6),growth:.055,opacity:.26,kind:'smoke'})}
-function spawnActionSparks(x,y,color='#eaf6ff',count=7){for(let i=0;i<count;i++){const angle=rand(0,Math.PI*2),speed=rand(1.2,4.6);particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:rand(9,19),max:19,color,size:rand(1.1,2.5),kind:'streak',length:rand(3,8)})}}
-function spawnSaberSparks(x,y,count=14){const colors=['#ff263f','#ff7180','#ffc3ca','#fff4f5'];for(let i=0;i<count;i++){const angle=rand(0,Math.PI*2),speed=rand(1.4,5.2);particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:rand(10,23),max:23,color:colors[Math.floor(Math.random()*colors.length)],size:rand(1.2,2.8),kind:'streak',length:rand(2,7)})}}
+function spawnBurst(x,y,color,count=8){for(let i=0;i<count;i++)addParticle({x,y,vx:rand(-3.8,3.8),vy:rand(-4.2,2),life:rand(13,31),max:31,color,size:rand(1.4,3.4)})}
+function spawnDustPuff(x,y,count=5){for(let i=0;i<count;i++)addParticle({x:x+rand(-5,5),y:y+rand(-2,2),vx:rand(-1.5,1.5),vy:rand(-1.8,-.35),life:rand(16,27),max:27,color:Math.random()<.5?'#8392a2':'#b2c0cc',size:rand(3,6),growth:.055,opacity:.26,kind:'smoke'})}
+function spawnActionSparks(x,y,color='#eaf6ff',count=7){for(let i=0;i<count;i++){const angle=rand(0,Math.PI*2),speed=rand(1.2,4.6);addParticle({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:rand(9,19),max:19,color,size:rand(1.1,2.5),kind:'streak',length:rand(3,8)})}}
+function spawnSaberSparks(x,y,count=14){const colors=['#ff263f','#ff7180','#ffc3ca','#fff4f5'];for(let i=0;i<count;i++){const angle=rand(0,Math.PI*2),speed=rand(1.4,5.2);addParticle({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:rand(10,23),max:23,color:colors[Math.floor(Math.random()*colors.length)],size:rand(1.2,2.8),kind:'streak',length:rand(2,7)})}}
 function applyLightsaberBurn(target,source){if(!target.alive||(target.burn&&target.burn.ticksLeft>0))return;target.burn={ticksLeft:4,timer:15,fxTimer:0,sourceId:source.id}}
 function updateLightsaberBurns(){
  for(const f of players){if(!f.burn)continue;if(!f.alive){f.burn=null;continue}
   const burn=f.burn;burn.timer--;burn.fxTimer--;
-  if(burn.fxTimer<=0){const node=f.nodes[Math.random()<.5?'chest':'shoulder'+(Math.random()<.5?'L':'R')];particles.push({x:node.x+rand(-4,4),y:node.y+rand(-5,5),vx:rand(-.7,.7),vy:rand(-1.8,-.4),life:rand(8,14),max:14,color:Math.random()<.5?'#ff3c4f':'#ffad62',size:rand(1.5,2.8),kind:'streak',length:rand(2,5)});burn.fxTimer=5}
+  if(burn.fxTimer<=0){const node=f.nodes[Math.random()<.5?'chest':'shoulder'+(Math.random()<.5?'L':'R')];addParticle({x:node.x+rand(-4,4),y:node.y+rand(-5,5),vx:rand(-.7,.7),vy:rand(-1.8,-.4),life:rand(8,14),max:14,color:Math.random()<.5?'#ff3c4f':'#ffad62',size:rand(1.5,2.8),kind:'streak',length:rand(2,5)});burn.fxTimer=5}
   if(burn.timer>0)continue;f.health=Math.max(0,f.health-1);f.flash=Math.max(f.flash,2);spawnSaberSparks(f.nodes.chest.x,f.nodes.chest.y,3);burn.ticksLeft--;
   if(f.health<=0){const source=players.find(p=>p.id===burn.sourceId);killFighter(f,true,Math.sign(f.x-(source?source.x:f.x-1))||-1);f.burn=null;continue}
   if(burn.ticksLeft<=0)f.burn=null;else burn.timer=15;
@@ -2383,7 +2408,14 @@ function updateSaberTrails(){
  if(saberTrails.length>90)saberTrails.splice(0,saberTrails.length-90);
 }
 function updateParticles(){
- for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;if(p.kind==='smoke'){p.vy-=.012;p.vx*=.965;p.vy*=.986;p.size+=p.growth||.035}else{p.vy+=.12;p.vx*=.985}p.life--;if(p.life<=0)particles.splice(i,1)}
+ let write=0;
+ for(let i=0;i<particles.length;i++){
+  const p=particles[i];p.x+=p.vx;p.y+=p.vy;
+  if(p.kind==='smoke'){p.vy-=.012;p.vx*=.965;p.vy*=.986;p.size+=p.growth||.035}
+  else{p.vy+=.12;p.vx*=.985}
+  p.life--;if(p.life>0)particles[write++]=p;
+ }
+ particles.length=write;
  for(let i=slashes.length-1;i>=0;i--){slashes[i].life--;if(slashes[i].life<=0)slashes.splice(i,1)}
  for(let i=explosions.length-1;i>=0;i--){explosions[i].life--;if(explosions[i].life<=0)explosions.splice(i,1)}
 }
@@ -2459,10 +2491,13 @@ function collideFighters(){
    let spikeyRamApplied=false;
    if(Math.abs(a.x-b.x)>150||Math.abs(a.y-b.y)>145)continue;
    const contacts=[];
-   for(const ca of HURTBOXES){
-    const ba=capsuleBounds(a,ca);
-    for(const cb of HURTBOXES){
-     const bb=capsuleBounds(b,cb);
+   // Cache each hurtbox once while gathering this pair's contacts.
+   const boundsA=HURTBOXES.map(c=>capsuleBounds(a,c));
+   const boundsB=HURTBOXES.map(c=>capsuleBounds(b,c));
+   for(let ai=0;ai<HURTBOXES.length;ai++){
+    const ca=HURTBOXES[ai],ba=boundsA[ai];
+    for(let bi=0;bi<HURTBOXES.length;bi++){
+     const cb=HURTBOXES[bi],bb=boundsB[bi];
      if(ba.right<bb.left||bb.right<ba.left||ba.bottom<bb.top||bb.bottom<ba.top)continue;
      const hit=closestSegmentPair(a.nodes[ca.a],a.nodes[ca.b],b.nodes[cb.a],b.nodes[cb.b]);
      const penetration=ca.r+cb.r-hit.distance;
@@ -3380,11 +3415,10 @@ function drawPickups(){
 }
 function drawBullets(){
  ctx.save();ctx.translate(-cameraX,0);ctx.lineCap='round';
+ ctx.shadowBlur=0;
  for(const b of bullets){const tx=b.x-b.vx*1.45,ty=b.y-b.vy*1.45;
-  ctx.globalAlpha=.34;ctx.strokeStyle='#ffe600';ctx.lineWidth=b.size*3.4;ctx.shadowColor='#ffe600';ctx.shadowBlur=22;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
-  ctx.globalAlpha=.92;ctx.strokeStyle='#fff000';ctx.lineWidth=b.size*1.5;ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
-  ctx.globalAlpha=1;ctx.strokeStyle='#fffbd0';ctx.lineWidth=Math.max(1,b.size*.52);ctx.shadowBlur=5;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
-  ctx.fillStyle='#fff8a6';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(b.x,b.y,Math.max(1,b.size*.65),0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=.34;ctx.strokeStyle='#ffe600';ctx.lineWidth=b.size*2.8;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
+  ctx.globalAlpha=.96;ctx.strokeStyle='#fffbd0';ctx.lineWidth=Math.max(1,b.size*.62);ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
  }
  ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore();
 }
@@ -3417,11 +3451,20 @@ function drawEffects(){
  ctx.save();ctx.translate(-cameraX,0);
  for(const t of saberTrails){const alpha=clamp(t.life/t.maxLife,0,1);ctx.lineCap='round';ctx.globalAlpha=alpha*.22;ctx.strokeStyle='#ff1537';ctx.shadowColor='#ff1738';ctx.shadowBlur=22;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.62;ctx.shadowBlur=12;ctx.lineWidth=8;ctx.strokeStyle='#ff4059';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.88;ctx.shadowBlur=7;ctx.lineWidth=2.4;ctx.strokeStyle='#ffe7ea';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke()}
  for(const s of slashes){const alpha=clamp(s.life/(s.kind==='lightsaber-impact'?11:18),0,1);ctx.globalAlpha=alpha;if(s.kind==='lightsaber-impact'){const glow=ctx.createRadialGradient(s.x,s.y,1,s.x,s.y,19);glow.addColorStop(0,'rgba(255,247,248,.95)');glow.addColorStop(.22,'rgba(255,95,114,.86)');glow.addColorStop(1,'rgba(255,28,55,0)');ctx.fillStyle=glow;ctx.shadowColor='#ff203e';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(s.x,s.y,19*(1.12-alpha*.12),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;continue}if(s.kind==='lightsaber'){ctx.strokeStyle='#ff2545';ctx.shadowColor='#ff1b3d';ctx.shadowBlur=22;ctx.lineWidth=13;ctx.beginPath();const start=s.dir>0?-1.02:Math.PI-1.02,end=s.dir>0?1.02:Math.PI+1.02;ctx.arc(s.x,s.y,55,start,end);ctx.stroke();ctx.globalAlpha=alpha*.8;ctx.strokeStyle='#ffe5e8';ctx.shadowBlur=10;ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,55,start,end);ctx.stroke()}else{ctx.strokeStyle='#eaf8ff';ctx.shadowColor='#9ee9ff';ctx.shadowBlur=18;ctx.lineWidth=5;ctx.beginPath();const start=s.dir>0?-.9:Math.PI-.9,end=s.dir>0?.9:Math.PI+.9;ctx.arc(s.x,s.y,43,start,end);ctx.stroke()}ctx.globalAlpha=1}
+ // Avoid a shadow filter and a fresh radial gradient for every particle.
+ ctx.shadowBlur=0;
  for(const p of particles){
-  const life=clamp(p.life/p.max,0,1);ctx.globalAlpha=life;ctx.fillStyle=p.color;ctx.strokeStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=5;
-  if(p.kind==='smoke'){const radius=p.size*(.72+(1-life)*.65),g=ctx.createRadialGradient(p.x-radius*.22,p.y-radius*.2,Math.max(1,radius*.08),p.x,p.y,radius);g.addColorStop(0,p.color);g.addColorStop(.68,p.color);g.addColorStop(1,'rgba(0,0,0,0)');ctx.globalAlpha=life*(p.opacity??.38);ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fill()}
-  else if(p.kind==='streak'){ctx.lineWidth=p.size;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*(p.length||12),p.y-p.vy*(p.length||12));ctx.stroke()}
-  else ctx.fillRect(p.x,p.y,p.size,p.size);
+  const life=clamp(p.life/p.max,0,1);
+  if(p.kind==='smoke'){
+   const radius=p.size*(.72+(1-life)*.65);
+   ctx.globalAlpha=life*(p.opacity??.38);ctx.fillStyle=p.color;
+   ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fill();
+  }else if(p.kind==='streak'){
+   ctx.globalAlpha=life;ctx.strokeStyle=p.color;ctx.lineWidth=p.size;
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*(p.length||12),p.y-p.vy*(p.length||12));ctx.stroke();
+  }else{
+   ctx.globalAlpha=life;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size);
+  }
  }
  for(const e of explosions)drawRpgExplosionEffect(e);
  ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore();
