@@ -1439,6 +1439,157 @@ function middleBallAIPlan(f,o){
 
 
 
+
+function cratePillarSupportSurfaces(){
+ const surfaces=[];
+ for(const pillar of cratePillars){
+  for(const block of pillar.blocks)if(!block.broken)surfaces.push({x:block.x,y:block.y,w:block.w,h:block.h,pillarId:pillar.id,kind:'crate'});
+  surfaces.push({x:pillar.base.x,y:pillar.base.y,w:pillar.base.w,h:pillar.base.h,pillarId:pillar.id,kind:'base'});
+ }
+ return surfaces;
+}
+function cratePillarCurrentSupport(f){
+ const surfaces=cratePillarSupportSurfaces();
+ const feet=[f.nodes.footL,f.nodes.footR].filter(foot=>foot.contact&&Number.isFinite(foot.surfaceY));
+ for(const foot of feet){
+  const match=surfaces.find(surface=>Math.abs(surface.y-foot.surfaceY)<3&&foot.x>=surface.x+4&&foot.x<=surface.x+surface.w-4);
+  if(match)return match;
+ }
+ const expectedY=f.y+57;
+ return surfaces.filter(surface=>f.x>=surface.x+12&&f.x<=surface.x+surface.w-12)
+  .sort((a,b)=>Math.abs(a.y-expectedY)-Math.abs(b.y-expectedY))
+  .find(surface=>Math.abs(surface.y-expectedY)<42)||null;
+}
+function cratePillarTopSurface(pillar){
+ if(!pillar)return null;
+ const blocks=pillar.blocks.filter(block=>!block.broken).sort((a,b)=>a.y-b.y);
+ return blocks[0]||pillar.base;
+}
+function cratePillarRouteIsReasonable(f,targetPillar){
+ const source=cratePillarCurrentSupport(f)||cratePillarTopSurface(cratePillars.find(p=>p.id===f.pillarId));
+ const target=cratePillarTopSurface(targetPillar);
+ if(!source||!target)return false;
+ if(source.pillarId===targetPillar.id)return true;
+ const dir=Math.sign((target.x+target.w*.5)-f.x)||1;
+ const gap=dir>0?Math.max(0,target.x-(source.x+source.w)):Math.max(0,source.x-(target.x+target.w));
+ let reach=f.dashCooldown<=0?(f.grounded?760:690):(f.airDashUsed?430:600);
+ const heightDelta=target.y-source.y;
+ if(heightDelta< -90)reach-=clamp(Math.abs(heightDelta)*.42,35,150);
+ else if(heightDelta>130)reach+=clamp(heightDelta*.18,20,85);
+ const personality=f.aiBrain?.personality||'balanced';
+ const riskFactor=personality==='aggressive'?1.12:personality==='chaotic'?1.18:personality==='conservative'?.90:1;
+ f.aiBrain.voidRouteRisk=clamp(gap/Math.max(1,reach*riskFactor),0,2);
+ return gap<=reach*riskFactor;
+}
+function cratePillarPredictLanding(f,controls,options={}){
+ const surfaces=cratePillarSupportSurfaces();
+ if(!surfaces.length)return null;
+ const pelvis=f.nodes.pelvis,brain=f.aiBrain||{};
+ let x=f.x,y=f.y,vx=pelvis.x-pelvis.px,vy=pelvis.y-pelvis.py;
+ const moveDir=(controls.right?1:0)-(controls.left?1:0);
+ const dashReady=f.dashCooldown<=0&&(f.grounded||!f.airDashUsed);
+ const useDash=f.dashTimer>0||(controls.dash&&dashReady)||(options.tryDash&&dashReady);
+ const dashDir=moveDir||f.dir||Math.sign(vx)||1;
+ const dashFrames=f.dashTimer>0?f.dashTimer:useDash?TUNE.dashDuration:0;
+ const firstJump=f.grounded&&controls.jump;
+ const canDouble=!f.grounded&&f.jumpCount===1&&brain.doubleJumpWanted;
+ const useDouble=(controls.jump&&canDouble)||(options.tryDoubleJump&&canDouble)||(firstJump&&options.tryDoubleJump);
+ const doubleFrame=useDouble?(firstJump?13:controls.jump?0:9):Infinity;
+ if(firstJump)vy=-TUNE.jumpVelocity;
+ for(let frame=0;frame<112;frame++){
+  if(frame===doubleFrame)vy=clamp(vy-TUNE.doubleJumpVelocity,-13.6,-7.8);
+  if(frame<dashFrames)vx=lerp(vx,dashDir*TUNE.dashSpeed,.82);
+  else{
+   vx=clamp(vx+moveDir*TUNE.airControl,-13.2,13.2);
+   vx*=.99;
+  }
+  const previousY=y;
+  vy=Math.min(18,vy+TUNE.gravity);
+  x+=vx;y+=vy;
+  if(frame<2||vy<0)continue;
+  for(const surface of surfaces){
+   const landingRootY=surface.y-57;
+   if(previousY<=landingRootY+2&&y>=landingRootY&&
+      x>=surface.x+20&&x<=surface.x+surface.w-20){
+    return{surface,x,y,frames:frame+1,usedDouble:useDouble,usedDash:useDash};
+   }
+  }
+ }
+ return null;
+}
+function cratePillarNearestLanding(f,direction=0){
+ const surfaces=cratePillarSupportSurfaces();
+ let best=null,bestScore=Infinity;
+ const vx=f.nodes.pelvis.x-f.nodes.pelvis.px;
+ const projectedX=f.x+clamp(vx*16,-280,280);
+ for(const surface of surfaces){
+  const center=surface.x+surface.w*.5,dx=center-projectedX;
+  if(direction&&Math.sign(dx)!==direction&&Math.abs(dx)>55)continue;
+  const vertical=Math.max(0,surface.y-57-f.y);
+  const score=Math.abs(dx)+vertical*.62+(surface.kind==='base'?0:14);
+  if(score<bestScore){bestScore=score;best=surface}
+ }
+ return best;
+}
+function cratePillarHazardAwareness(f,controls){
+ if(!f.ai||!f.aiBrain||activeMap!==MAP_CRATEPILLARS)return;
+ const brain=f.aiBrain,personality=brain.personality||'balanced';
+ let direction=(controls.right?1:0)-(controls.left?1:0);
+ const committed=['weapon hunt','starting pillar raid','raiding enemy pillar','sabotaging enemy pillar'].includes(brain.mode);
+ const support=f.grounded?cratePillarCurrentSupport(f):null;
+ if(support&&direction){
+  const edge=direction>0?(support.x+support.w-f.x):(f.x-support.x);
+  brain.voidEdgeDistance=Math.max(0,edge);
+  if(edge<88){
+   if(committed||personality==='aggressive'||personality==='chaotic'){
+    if(!controls.jump&&f.jumpCount===0&&brain.jumpLock<=0){
+     controls.jump=true;brain.jumpLock=17;brain.doubleJumpWanted=true;brain.framesSinceJump=0;
+    }
+    if(edge<54&&f.dashCooldown<=0&&!f.airDashUsed)controls.dash=true;
+    brain.voidAwareness='edge jump';
+   }else if(edge<43){
+    if(direction>0)controls.right=false;else controls.left=false;
+    brain.voidAwareness='holding safe edge';brain.mode='avoiding void';
+   }
+  }else brain.voidAwareness='safe platform';
+ }
+ if(f.grounded)return;
+
+ // Check where the ragdoll's current trajectory will first touch an intact crate
+ // or yellow base. A jump without a viable landing is treated as a void risk.
+ let landing=cratePillarPredictLanding(f,controls);
+ if(landing){
+  brain.voidAwareness='landing predicted';brain.voidLandingPillarId=landing.surface.pillarId;
+  return;
+ }
+ const rescue=cratePillarPredictLanding(f,controls,{tryDoubleJump:true,tryDash:true});
+ if(rescue){
+  if(rescue.usedDouble&&!controls.jump&&f.jumpCount===1&&brain.doubleJumpWanted&&brain.jumpLock<=0){
+   controls.jump=true;brain.jumpLock=18;brain.doubleJumpWanted=false;
+  }
+  if(rescue.usedDash&&!controls.dash&&f.dashCooldown<=0&&!f.airDashUsed)controls.dash=true;
+  brain.voidAwareness='midair recovery';brain.voidLandingPillarId=rescue.surface.pillarId;
+  return;
+ }
+
+ // No safe landing on the current line: steer toward a survivable platform and
+ // spend an available double jump or air dash to correct the trajectory.
+ const horizontal=Math.sign(direction||f.nodes.pelvis.x-f.nodes.pelvis.px||f.dir);
+ const fallback=cratePillarNearestLanding(f,horizontal);
+ if(fallback){
+  const targetX=fallback.x+fallback.w*.5,dx=targetX-f.x;
+  controls.left=dx< -16;controls.right=dx>16;
+  if(f.jumpCount===1&&brain.doubleJumpWanted&&brain.jumpLock<=0){controls.jump=true;brain.jumpLock=18;brain.doubleJumpWanted=false}
+  else if(f.dashCooldown<=0&&!f.airDashUsed)controls.dash=true;
+  brain.voidLandingPillarId=fallback.pillarId;brain.voidAwareness='recovering toward platform';
+ }else{
+  brain.voidAwareness='no safe landing';
+  controls.punch=false;controls.kick=false;
+  if(f.jumpCount===1&&brain.doubleJumpWanted&&brain.jumpLock<=0){controls.jump=true;brain.jumpLock=18;brain.doubleJumpWanted=false}
+  if(f.dashCooldown<=0&&!f.airDashUsed)controls.dash=true;
+ }
+}
+
 function cratePillarTravel(f,b,targetX,targetY=f.y){
  const dx=targetX-f.x,gap=Math.abs(dx);
  let jump=false,dash=false;
@@ -1470,7 +1621,9 @@ function cratePillarAIPlan(f,o){
  const rangeToTarget=Math.abs(o.x-f.x);
  const pickup=aiChoosePickup(f,o,rangeToTarget);
  const pickupLimit=personality==='aggressive'?WORLD:personality==='chaotic'?WORLD:personality==='conservative'?WORLD*.78:WORLD*.9;
- const wantsPickup=!!pickup&&(!f.weapon||pickup.distance<pickupLimit);
+ const pickupPillar=pickup?cratePillars.find(p=>pickup.item.x>=p.base.x-8&&pickup.item.x<=p.base.x+p.base.w+8):null;
+ const pickupRouteSafe=!!pickupPillar&&cratePillarRouteIsReasonable(f,pickupPillar);
+ const wantsPickup=!!pickup&&pickupRouteSafe&&(!f.weapon||pickup.distance<pickupLimit);
  if(wantsPickup){
   b.targetPickup=pickup.item;b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
   b.pillarRaidTargetId=null;b.pillarRaidTimer=0;
@@ -1485,7 +1638,7 @@ function cratePillarAIPlan(f,o){
   b.pillarRaidTimer=Math.max(0,(b.pillarRaidTimer||0)-1);
   const raidTarget=players.find(p=>p.id===b.pillarRaidTargetId&&p.alive);
   const raidPillar=raidTarget?cratePillars.find(p=>p.ownerId===raidTarget.id&&!p.collapsed):null;
-  if(!raidTarget||!raidPillar||b.pillarRaidTimer<=0){
+  if(!raidTarget||!raidPillar||b.pillarRaidTimer<=0||!cratePillarRouteIsReasonable(f,raidPillar)){
    b.pillarRaidTargetId=null;b.pillarRaidTimer=0;b.pillarRaidCooldown=rand(190,330);
   }else{
    b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
@@ -1511,7 +1664,7 @@ function cratePillarAIPlan(f,o){
  // Aggressive bots actively raid unarmed; chaotic bots do so fairly often.
  // Conservative bots usually hold their tower, with balanced bots in between.
  const raidChance=personality==='aggressive'?.0105:personality==='chaotic'?.0075:personality==='conservative'?.00015:.0018;
- if(!firearm&&targetP&&b.pillarRaidCooldown<=0&&b.pillarRaidTargetId==null&&opponents.length&&Math.random()<raidChance){
+ if(!firearm&&targetP&&cratePillarRouteIsReasonable(f,targetP)&&b.pillarRaidCooldown<=0&&b.pillarRaidTargetId==null&&opponents.length&&Math.random()<raidChance){
   b.pillarRaidTargetId=o.id;b.pillarRaidTimer=rand(540,780);
   b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
   const travel=cratePillarTravel(f,b,targetP.center,targetP.base.y-245);
@@ -1866,6 +2019,7 @@ function updateFighter(f,other){
  if(f.lightsaberStunCooldown>0)f.lightsaberStunCooldown--;
  f.impactMeter=Math.max(0,f.impactMeter-TUNE.impactMeterDecay);
  const c=getControls(f,other),pelvis=root(f);
+ if(f.ai&&activeMap===MAP_CRATEPILLARS)cratePillarHazardAwareness(f,c);
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
  if(downed||recovering||f.stunTimer>0){
   c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;
