@@ -148,7 +148,7 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 
 // Enclosed laser arena. World dimensions stay unchanged.
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_CRATEPILLARS='cratepillars',MAP_MIDDLEBALL='middleball';
-const CRATE_PILLAR_CENTERS=[390,875,1425,1910];
+const CRATE_PILLAR_CENTERS=[280,860,1440,2020];
 let cratePillars=[];
 const MIDDLEBALL_FLOOR=388,MIDDLEBALL_GROUND_START=165,MIDDLEBALL_GROUND_END=WORLD-165;
 const MIDDLEBALL_RADIUS=46,MIDDLEBALL_SPIKES=15,MIDDLEBALL_OUTER=MIDDLEBALL_RADIUS+MIDDLEBALL_SPIKES;
@@ -427,77 +427,114 @@ function resolveSpikeyCrushes(){
  }
 }
 
+
 function resetCratePillars(){
  cratePillars=CRATE_PILLAR_CENTERS.map((center,id)=>{
-  const base={x:center-49,y:ARENA_FLOOR-68,w:98,h:68,prevX:center-49,prevY:ARENA_FLOOR-68};
-  return{id,ownerId:null,anchorX:center,center,x:center-19,y:base.y-146,w:38,h:146,prevX:center-19,prevY:base.y-146,base,
-   integrity:120,maxIntegrity:120,lean:0,leanVelocity:0,damageFlash:0,bodyHitCooldown:0,effectCooldown:0,
-   collapsed:false,fallTimer:0,debrisX:center,debrisY:base.y-73,debrisAngle:0,debrisVX:0,debrisVY:0};
+  const base={x:center-90,y:ARENA_FLOOR-100,w:180,h:100,prevX:center-90,prevY:ARENA_FLOOR-100};
+  const blocks=Array.from({length:4},(_,level)=>({
+   id:level,pillarId:id,level,x:center-39,y:base.y-(level+1)*72,w:78,h:72,
+   prevX:center-39,prevY:base.y-(level+1)*72,vx:0,vy:0,
+   integrity:78,maxIntegrity:78,damageFlash:0,effectCooldown:0,
+   broken:false,debrisLife:0,debrisX:center,debrisY:base.y-(level+.5)*72,debrisVX:0,debrisVY:0,debrisAngle:0
+  }));
+  return{id,ownerId:null,anchorX:center,center,base,blocks,collapsed:false,bodyHitCooldown:0};
  });
 }
 function cratePillarSolids(){
  const solids=[];
- for(const p of cratePillars){if(!p.collapsed)solids.push(p);solids.push(p.base)}
+ for(const pillar of cratePillars){
+  for(const block of pillar.blocks)if(!block.broken)solids.push(block);
+  solids.push(pillar.base);
+ }
  return solids;
 }
-function collapseCratePillar(p,direction=1){
- if(!p||p.collapsed)return;
- p.collapsed=true;p.fallTimer=.95;
- p.debrisX=p.anchorX;p.debrisY=p.y+p.h*.5;p.debrisAngle=p.lean;
- p.debrisVX=(Math.sign(direction)||1)*3.1;p.debrisVY=-2.1;
- spawnActionSparks(p.anchorX,p.base.y-34,'#ffe45b',18);
- spawnBurst(p.anchorX,p.base.y-25,'#d49a32',12);
+function collapseCratePillar(pillar,direction=1){
+ if(!pillar||pillar.collapsed)return;
+ pillar.collapsed=true;
  callout='PILLAR COLLAPSED!';calloutTimer=1.05;calloutAge=0;
+ spawnActionSparks(pillar.center,pillar.base.y-38,'#ffe45b',20);
+ spawnBurst(pillar.center,pillar.base.y-28,'#d49a32',14);
  screenShake=Math.max(screenShake,4.2);sfx('land');
 }
-function damageCratePillar(p,amount,direction=1,impact=1,hitX=null,hitY=null){
- if(!p||p.collapsed||amount<=0)return;
- p.integrity=Math.max(0,p.integrity-amount);p.damageFlash=1;
- const lever=clamp((p.base.y-(hitY??p.y+p.h*.5))/p.h,.12,1);
- p.leanVelocity=clamp(p.leanVelocity+(Math.sign(direction)||1)*clamp(impact*.006,.002,.045)*lever,-.065,.065);
- if(p.effectCooldown<=0){
-  spawnActionSparks(hitX??p.anchorX,hitY??p.y+p.h*.5,'#ffd05a',3);
-  p.effectCooldown=.075;
+function damageCrateBlock(pillar,block,amount,direction=1,impact=1,hitX=null,hitY=null){
+ if(!pillar||!block||block.broken||amount<=0)return;
+ block.integrity=Math.max(0,block.integrity-amount);block.damageFlash=1;
+ const dir=Math.sign(direction)||1;
+ block.vx=clamp((block.vx||0)+dir*clamp(impact*.12,.08,1.8),-6.5,6.5);
+ block.vy=clamp((block.vy||0)-clamp(impact*.009,.025,.32),-5,8);
+ if(block.effectCooldown<=0){
+  spawnActionSparks(hitX??(block.x+block.w*.5),hitY??(block.y+block.h*.5),'#ffd05a',4);
+  block.effectCooldown=.075;
  }
- if(p.integrity<=0)collapseCratePillar(p,direction);
+ if(block.integrity<=0){
+  block.broken=true;block.debrisLife=.58;
+  block.debrisX=block.x+block.w*.5;block.debrisY=block.y+block.h*.5;
+  block.debrisVX=dir*(1.2+Math.min(impact*.12,3.2));block.debrisVY=-2.4;block.debrisAngle=0;
+  spawnBurst(block.debrisX,block.debrisY,'#d9ae48',10);spawnActionSparks(block.debrisX,block.debrisY,'#ffe58c',9);
+  pillar.collapsed=pillar.blocks.every(item=>item.broken);
+  if(pillar.collapsed)collapseCratePillar(pillar,dir);
+  else{callout='CRATE BROKEN!';calloutTimer=.65;calloutAge=0}
+  sfx('land');
+ }
 }
 function updateCratePillars(dt){
  if(activeMap!==MAP_CRATEPILLARS)return;
- for(const p of cratePillars){
-  p.bodyHitCooldown=Math.max(0,p.bodyHitCooldown-dt);
-  p.effectCooldown=Math.max(0,p.effectCooldown-dt);
-  p.damageFlash=Math.max(0,p.damageFlash-dt*8);
-  if(p.collapsed){
-   if(p.fallTimer>0){
-    p.fallTimer=Math.max(0,p.fallTimer-dt);
-    p.debrisVY+=.34;p.debrisX+=p.debrisVX;p.debrisY+=p.debrisVY;p.debrisAngle+=p.debrisVX*.006;
-    p.debrisVX*=.985;
+ const frameScale=dt*60;
+ for(const pillar of cratePillars){
+  pillar.bodyHitCooldown=Math.max(0,pillar.bodyHitCooldown-dt);
+  for(const block of pillar.blocks){
+   block.damageFlash=Math.max(0,block.damageFlash-dt*8);
+   block.effectCooldown=Math.max(0,block.effectCooldown-dt);
+   if(block.broken){
+    if(block.debrisLife>0){
+     block.debrisLife=Math.max(0,block.debrisLife-dt);
+     block.debrisVY+=.34*frameScale;
+     block.debrisX+=block.debrisVX*frameScale;block.debrisY+=block.debrisVY*frameScale;
+     block.debrisAngle+=block.debrisVX*.012*frameScale;block.debrisVX*=Math.pow(.985,frameScale);
+    }
+    continue;
    }
-   continue;
+   block.prevX=block.x;block.prevY=block.y;
+   block.vy=Math.min(13,(block.vy||0)+TUNE.gravity*frameScale);
+   block.x+=(block.vx||0)*frameScale;block.y+=block.vy*frameScale;
+   block.vx=(block.vx||0)*Math.pow(.982,frameScale);
+   const oldBottom=block.prevY+block.h,newBottom=block.y+block.h;
+   const supports=[pillar.base,...pillar.blocks.filter(other=>other!==block&&!other.broken&&other.y>=oldBottom-10)]
+    .filter(support=>block.x+block.w>support.x+3&&block.x<support.x+support.w-3)
+    .sort((a,b)=>a.y-b.y);
+   let landed=false;
+   if(block.vy>=0)for(const support of supports){
+    if(oldBottom<=support.y+10&&newBottom>=support.y){
+     block.y=support.y-block.h;block.vy=0;block.vx*=.78;landed=true;break;
+    }
+   }
+   if(!landed&&block.y>H+100){
+    block.broken=true;block.debrisLife=0;
+    pillar.collapsed=pillar.blocks.every(item=>item.broken);
+    if(pillar.collapsed)collapseCratePillar(pillar,Math.sign(block.vx)||1);
+   }
   }
-  p.prevX=p.x;p.prevY=p.y;
-  p.leanVelocity=(-p.lean*.012+p.leanVelocity)*.91;
-  p.lean=clamp(p.lean+p.leanVelocity,-.115,.115);
-  p.x=p.anchorX-p.w*.5+Math.sin(p.lean)*p.h;
  }
 }
 function applyCratePillarBodyHits(){
  if(activeMap!==MAP_CRATEPILLARS)return;
- for(const f of players){
-  if(!f.alive)continue;
-  const bodyLeft=f.x-15,bodyRight=f.x+15,bodyTop=f.y-56,bodyBottom=f.y+39;
-  const speed=Math.abs(nodeVelocity(root(f)).x);
-  const direction=Math.sign(f.moveInput||nodeVelocity(root(f)).x);
+ for(const fighter of players){
+  if(!fighter.alive)continue;
+  const bodyLeft=fighter.x-16,bodyRight=fighter.x+16,bodyTop=fighter.y-58,bodyBottom=fighter.y+42;
+  const speed=Math.abs(nodeVelocity(root(fighter)).x);
+  const direction=Math.sign(fighter.moveInput||nodeVelocity(root(fighter)).x);
   if(!direction)continue;
-  for(const p of cratePillars){
-   if(p.collapsed||p.bodyHitCooldown>0)continue;
-   if(bodyRight<=p.x||bodyLeft>=p.x+p.w||bodyBottom<=p.y+4||bodyTop>=p.y+p.h-3)continue;
-   if((direction>0&&f.x>=p.anchorX)||(direction<0&&f.x<=p.anchorX))continue;
-   const dashing=f.dashTimer>0;
+  for(const pillar of cratePillars){
+   if(pillar.bodyHitCooldown>0)continue;
+   const hitBlock=pillar.blocks.find(block=>!block.broken&&bodyRight>block.x&&bodyLeft<block.x+block.w&&bodyBottom>block.y+4&&bodyTop<block.y+block.h-3);
+   if(!hitBlock)continue;
+   if((direction>0&&fighter.x>=hitBlock.x+hitBlock.w*.5)||(direction<0&&fighter.x<=hitBlock.x+hitBlock.w*.5))continue;
+   const dashing=fighter.dashTimer>0;
    if(!dashing&&speed<.85)continue;
-   const amount=dashing?10.5:clamp(speed*.34,.7,1.65);
-   damageCratePillar(p,amount,direction,dashing?7:1.4,direction>0?p.x:p.x+p.w,f.y-15);
-   p.bodyHitCooldown=dashing?.15:.30;
+   const impact=dashing?7:Math.max(1.0,speed);
+   const damage=dashing?7.5:clamp(speed*.30,.65,1.45);
+   damageCrateBlock(pillar,hitBlock,damage,direction,impact,direction>0?hitBlock.x:hitBlock.x+hitBlock.w,fighter.y-15);
+   pillar.bodyHitCooldown=dashing?.15:.30;
   }
  }
 }
@@ -553,10 +590,10 @@ function madBallGroundY(x){
 }
 function groundY(x){
  if(activeMap===MAP_CRATEPILLARS){
-  let surface=Infinity;
-  for(const p of cratePillars){
-   if(!p.collapsed&&x>=p.x-1&&x<=p.x+p.w+1)surface=Math.min(surface,p.y);
-   if(x>=p.base.x-1&&x<=p.base.x+p.base.w+1)surface=Math.min(surface,p.base.y);
+  let surface=H+180;
+  for(const pillar of cratePillars){
+   for(const block of pillar.blocks)if(!block.broken&&x>=block.x-1&&x<=block.x+block.w+1)surface=Math.min(surface,block.y);
+   if(x>=pillar.base.x-1&&x<=pillar.base.x+pillar.base.w+1)surface=Math.min(surface,pillar.base.y);
   }
   return surface;
  }
@@ -1001,7 +1038,7 @@ function previewSvg(inner,view='180 90'){return '<svg viewBox="'+view+'" preserv
 function modeArt(mode){const base='<rect width="180" height="90" fill="#0d1d30"/><path d="M0 70 H180" stroke="#88a5bf" stroke-width="3"/><path d="M0 74 H180" stroke="#263f59" stroke-width="12"/>',colors=['#ff6477','#60c8ff','#a9e56f','#ffc66d'];const figs=mode==='classic'?[fighterPreview(34,58,colors[0]),fighterPreview(76,51,colors[1]),fighterPreview(119,57,colors[2]),fighterPreview(157,45,colors[3])]:[fighterPreview(54,57,colors[0]),fighterPreview(128,57,colors[1],-1)];return previewSvg(base+figs)}
 function arenaArt(map){
  if(map==='random')return previewSvg('<rect width="320" height="150" fill="#101d31"/><g fill="#526b7f" opacity=".85"><rect x="18" y="111" width="68" height="10"/><rect x="105" y="89" width="66" height="9"/><rect x="203" y="111" width="96" height="10"/></g><g fill="#c69b36"><rect x="44" y="56" width="10" height="55"/><rect x="139" y="35" width="10" height="54"/><rect x="247" y="45" width="10" height="66"/></g>'+fighterPreview(90,94,'#ff6477')+fighterPreview(184,94,'#60c8ff')+fighterPreview(270,94,'#a9e56f'),"0 0 320 150");
- if(map==='cratepillars')return previewSvg('<rect width="320" height="150" fill="#101b29"/><g fill="#a98325" stroke="#e5c24c" stroke-width="2"><rect x="28" y="86" width="34" height="48"/><rect x="30" y="30" width="12" height="56"/><rect x="111" y="86" width="34" height="48"/><rect x="122" y="24" width="12" height="62"/><rect x="192" y="86" width="34" height="48"/><rect x="203" y="32" width="12" height="54"/><rect x="274" y="86" width="34" height="48"/><rect x="285" y="21" width="12" height="65"/></g><g fill="#f5e550"><rect x="27" y="84" width="36" height="4"/><rect x="110" y="84" width="36" height="4"/><rect x="191" y="84" width="36" height="4"/><rect x="273" y="84" width="36" height="4"/></g>'+fighterPreview(45,25,'#ff6477')+fighterPreview(127,19,'#60c8ff')+fighterPreview(208,27,'#a9e56f')+fighterPreview(290,16,'#ffc66d'),"0 0 320 150");
+ if(map==='cratepillars')return previewSvg('<rect width="320" height="150" fill="#101b29"/><g fill="#a98325" stroke="#e5c24c" stroke-width="2"><rect x="30" y="112" width="20" height="23"/><rect x="30" y="89" width="20" height="23"/><rect x="30" y="66" width="20" height="23"/><rect x="30" y="43" width="20" height="23"/><rect x="107" y="112" width="20" height="23"/><rect x="107" y="89" width="20" height="23"/><rect x="107" y="66" width="20" height="23"/><rect x="107" y="43" width="20" height="23"/><rect x="184" y="112" width="20" height="23"/><rect x="184" y="89" width="20" height="23"/><rect x="184" y="66" width="20" height="23"/><rect x="184" y="43" width="20" height="23"/><rect x="261" y="112" width="20" height="23"/><rect x="261" y="89" width="20" height="23"/><rect x="261" y="66" width="20" height="23"/><rect x="261" y="43" width="20" height="23"/></g><g fill="#f5e550"><rect x="15" y="135" width="50" height="15"/><rect x="92" y="135" width="50" height="15"/><rect x="169" y="135" width="50" height="15"/><rect x="246" y="135" width="50" height="15"/></g>','0 0 320 150');
  if(map==='original')return previewSvg('<rect width="320" height="150" fill="#142a42"/><path d="M0 112 L46 112 L61 98 H111 L128 112 H192 L209 96 H260 L278 112 H320 V150 H0Z" fill="#2a4058" stroke="#a9c9df" stroke-width="3"/><g fill="#354e68" stroke="#bdd5e8" stroke-width="2"><rect x="23" y="61" width="60" height="8"/><rect x="127" y="42" width="62" height="8"/><rect x="230" y="59" width="62" height="8"/></g><g fill="#8b6845" stroke="#d1ab7c" stroke-width="2"><rect x="89" y="81" width="22" height="20"/><rect x="239" y="78" width="24" height="22"/></g>'+fighterPreview(155,91,'#ff6477')+fighterPreview(186,91,'#60c8ff'),"0 0 320 150");
  if(map==='laser')return previewSvg('<rect width="320" height="150" fill="#142940"/><g fill="#2e4966" stroke="#9ec0dc" stroke-width="2"><rect x="18" y="98" width="68" height="8"/><rect x="102" y="75" width="58" height="8"/><rect x="174" y="50" width="55" height="8"/><rect x="242" y="78" width="60" height="8"/></g><g fill="#765638" stroke="#d7b67e" stroke-width="3"><rect x="127" y="98" width="38" height="37"/><rect x="213" y="98" width="29" height="29"/></g><path d="M160 -5 L252 148" stroke="#ffc84b" stroke-width="15" opacity=".16"/><path d="M160 -5 L252 148" stroke="#ffcf4b" stroke-width="5"/><circle cx="160" cy="7" r="9" fill="#3e536b" stroke="#d2e4f2" stroke-width="2"/><path d="M0 137 H320" stroke="#92aec7" stroke-width="4"/>',"0 0 320 150");
  if(map==='middleball')return previewSvg('<rect width="320" height="150" fill="#3c4039"/><path d="M0 0 H320 V108 C286 103 260 112 230 108 S174 104 146 110 S80 99 0 108Z" fill="#333b38"/><path d="M0 115 L45 112 L66 103 L97 110 L131 111 L159 105 L190 110 L230 109 L264 112 L320 108 V150 H0Z" fill="#241b2a" stroke="#e02b4e" stroke-width="4"/><g fill="#ee3654"><circle cx="42" cy="52" r="17"/><circle cx="58" cy="42" r="18"/><circle cx="75" cy="53" r="16"/><circle cx="56" cy="63" r="17"/><circle cx="258" cy="34" r="26"/><circle cx="278" cy="42" r="20"/><circle cx="240" cy="45" r="22"/><circle cx="258" cy="58" r="24"/></g><g stroke="#4c1b2c" stroke-width="7" fill="none"><path d="M61 109 L62 78 L52 61 M62 85 L76 66 M259 106 L259 73 L246 52 M259 84 L275 62"/></g><g stroke="#0d1330" stroke-width="5" fill="#10142e"><path d="M150 7 L157 26 L151 45 L159 64 L152 83 L159 98 L152 111"/><path d="M145 12 L154 4 L164 12 L162 28 L148 28Z"/><path d="M144 39 L157 35 L165 44 L161 60 L147 59Z"/></g><g fill="#03051b" stroke="#182044" stroke-width="2"><circle cx="160" cy="104" r="30"/></g><g fill="#03051b"><path d="M160 67 L167 77 L175 64 L173 80 L190 82 L179 92 L193 101 L177 103 L183 119 L168 111 L159 128 L153 112 L137 121 L145 105 L128 99 L144 91 L132 78 L150 81Z"/></g>'+fighterPreview(106,100,'#ff6477')+fighterPreview(216,100,'#60c8ff'),"0 0 320 150");
@@ -1009,7 +1046,7 @@ function arenaArt(map){
   return previewSvg('<rect width="320" height="150" fill="#251a2e"/><path d="M0 94 H60 L78 112 H125 L143 94 H182 L202 112 H245 L265 94 H320 V150 H0Z" fill="#24162b" stroke="#d01d4a" stroke-width="4"/><circle cx="246" cy="48" r="27" fill="#080918" stroke="#a01b40" stroke-width="3"/><path d="M246 9 V20 M246 76 V87 M207 48 H219 M273 48 H285 M219 21 L228 30 M264 67 L273 76 M273 21 L264 30 M228 67 L219 76" stroke="#e72c55" stroke-width="4"/>'+fighterPreview(107,88,'#65c8ff'),"0 0 320 150");
 }
 const modeInfo=[['one','1 PLAYER','YOU VS AI','Fight an adaptive computer opponent.'],['two','2 PLAYERS','LOCAL VERSUS','Local head-to-head on one keyboard.'],['classic','CLASSIC','4-WAY FREE-FOR-ALL','You against three AI fighters. First to 11.']];
-const arenaInfo=[['random','RANDOM ARENA','Let the game choose a battlefield.','ROTATION'],['original','ORIGINAL ARENA','Uneven ground, platforms and movable crates.','PHYSICS'],['laser','LASER CRATE ARENA','Movable cover, stacked platforms and a sweeping beam.','HAZARD'],['madball','MAD BALL ARENA','Race for limited shelters before the giant hazard rolls through.','SURVIVAL'],['spikey','SPIKEY PLATFORMS ARENA','Four spiked crushers drop in sequence and hold the floor for 10 seconds.','HAZARD'],['cratepillars','CRATE PILLARS MAP','Four destructible towers. Protect yours, sabotage the others.','PHYSICS'],['middleball','MIDDLE BALL ARENA','A suspended spiked orb swings only when bullets strike it; the ends drop away.','PHYSICS']];
+const arenaInfo=[['random','RANDOM ARENA','Let the game choose a battlefield.','ROTATION'],['original','ORIGINAL ARENA','Uneven ground, platforms and movable crates.','PHYSICS'],['laser','LASER CRATE ARENA','Movable cover, stacked platforms and a sweeping beam.','HAZARD'],['madball','MAD BALL ARENA','Race for limited shelters before the giant hazard rolls through.','SURVIVAL'],['spikey','SPIKEY PLATFORMS ARENA','Four spiked crushers drop in sequence and hold the floor for 10 seconds.','HAZARD'],['cratepillars','CRATE PILLARS MAP','Four towers built from stacked, breakable crates.','PHYSICS'],['middleball','MIDDLE BALL ARENA','A suspended spiked orb swings only when bullets strike it; the ends drop away.','PHYSICS']];
 function renderBrowserCards(){
  document.getElementById('modeCards').innerHTML=modeInfo.map(([id,name,tag,desc])=>'<button type="button" class="mode-card" data-mode="'+id+'" aria-pressed="false"><span class="mode-thumb">'+modeArt(id)+'</span><span class="mode-copy"><strong>'+name+'</strong><span>'+tag+'</span><small>'+desc+'</small></span></button>').join('');
  document.getElementById('arenaCards').innerHTML=arenaInfo.map(([id,name,desc,meta])=>{const index=arenaInfo.filter(item=>item[0]!=='random').findIndex(item=>item[0]===id)+1;const slot=id==='random'?'RANDOM':'0'+index;return '<button type="button" class="arena-card" data-arena="'+id+'" aria-pressed="false"><span class="arena-thumb">'+arenaArt(id)+'</span><span class="arena-card-copy"><strong>'+name+'</strong><small>'+desc+'</small><span class="arena-meta">'+slot+' / '+(id==='random'?'PICK':'ARENA')+' <em>'+meta+'</em></span></span></button>'}).join('');
@@ -1399,39 +1436,32 @@ function middleBallAIPlan(f,o){
  return{left:moveDir<0,right:moveDir>0,jump,dash,block:false,punch:false,kick:false,use:false};
 }
 
+
 function cratePillarAIPlan(f,o){
  if(activeMap!==MAP_CRATEPILLARS||!f.aiBrain||!o||!o.alive)return null;
  const b=f.aiBrain;
  const own=cratePillars.find(p=>p.id===f.pillarId)||cratePillars.reduce((best,p)=>!best||Math.abs(p.center-f.x)<Math.abs(best.center-f.x)?p:best,null);
  if(!own)return null;
- const targetP=cratePillars.find(p=>p.ownerId===o.id)||null;
- const firearm=['Pistol','Assault Rifle','Snake Launcher','RPG'].includes(f.weapon);
- const threat=aiProjectileThreat(f);
- const threatened=!!threat&&threat.frames<10;
+ const targetP=cratePillars.find(p=>p.ownerId===o.id&&!p.collapsed)||null;
+ const firearm=['Pistol','Assault Rifle','Snake Launcher','RPG','Sawed-Off Shotgun'].includes(f.weapon);
+ const threat=aiProjectileThreat(f),threatened=!!threat&&threat.frames<10;
  b.pillarRaidCooldown=Math.max(0,(b.pillarRaidCooldown||0)-1);
  if(b.pillarRaidTargetId!=null&&!players.some(p=>p.id===b.pillarRaidTargetId&&p.alive)){
   b.pillarRaidTargetId=null;b.pillarRaidCooldown=360;
  }
- // Aggressive personalities occasionally abandon their own safe tower and
- // attempt a double-jump/dash assault on another fighter's pillar.
  if(!firearm&&b.pillarRaidTargetId==null&&b.pillarRaidCooldown<=0&&mode!=='two'&&
     (b.personality==='aggressive'||b.personality==='chaotic')&&
-    Math.random()<(b.personality==='aggressive'?.00125:.00062)){
-  b.pillarRaidTargetId=o.id;
- }
+    Math.random()<(b.personality==='aggressive'?.00125:.00062))b.pillarRaidTargetId=o.id;
  if(b.pillarRaidTargetId!=null){
   const raidTarget=players.find(p=>p.id===b.pillarRaidTargetId&&p.alive);
-  const raidPillar=raidTarget?cratePillars.find(p=>p.ownerId===raidTarget.id):null;
+  const raidPillar=raidTarget?cratePillars.find(p=>p.ownerId===raidTarget.id&&!p.collapsed):null;
   if(raidTarget&&raidPillar){
-   b.pillarAimId=null;b.pillarAimX=null;
+   b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
    const gap=raidPillar.center-f.x,remaining=Math.abs(gap);
    if(remaining>132){
     let jump=false,dash=false;
-    if(f.grounded&&b.jumpLock<=0){
-     jump=true;b.jumpLock=20;b.doubleJumpWanted=true;b.framesSinceJump=0;
-    }else if(!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=9&&b.jumpLock<=0){
-     jump=true;b.doubleJumpWanted=false;b.jumpLock=18;
-    }
+    if(f.grounded&&b.jumpLock<=0){jump=true;b.jumpLock=20;b.doubleJumpWanted=true;b.framesSinceJump=0}
+    else if(!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>=9&&b.jumpLock<=0){jump=true;b.doubleJumpWanted=false;b.jumpLock=18}
     if(remaining>205&&f.dashCooldown<=0&&(f.grounded||!f.airDashUsed))dash=true;
     b.mode='raiding enemy pillar';
     return{left:gap<0,right:gap>0,jump,dash,block:threatened,punch:false,kick:false,use:false};
@@ -1442,18 +1472,21 @@ function cratePillarAIPlan(f,o){
   }
   b.pillarRaidTargetId=null;b.pillarRaidCooldown=360;
  }
- const homeX=own.collapsed?own.base.x+own.base.w*.5:own.anchorX;
- const homeTolerance=own.collapsed?24:13;
- let moveDir=Math.abs(homeX-f.x)>homeTolerance?Math.sign(homeX-f.x):0;
- if(firearm&&targetP&&!targetP.collapsed){
-  b.pillarAimId=targetP.id;b.pillarAimX=targetP.center;b.mode='sabotaging enemy pillar';
-  const range=Math.abs(targetP.center-f.x);
-  const maxRange=f.weapon==='RPG'?650:f.weapon==='Assault Rifle'?590:f.weapon==='Snake Launcher'?520:465;
-  return{left:moveDir<0,right:moveDir>0,jump:false,dash:false,block:threatened&&threat.frames<7,punch:false,kick:false,use:range<maxRange&&f.cool.weapon<=1&&Math.random()<.78};
+ const homeX=own.collapsed?own.base.x+own.base.w*.5:own.center;
+ const homeTolerance=own.collapsed?24:15;
+ const moveDir=Math.abs(homeX-f.x)>homeTolerance?Math.sign(homeX-f.x):0;
+ if(firearm&&targetP){
+  const targets=targetP.blocks.filter(block=>!block.broken);
+  const aimBlock=targets.reduce((best,block)=>!best||block.integrity<best.integrity?block:best,null);
+  if(aimBlock){
+   b.pillarAimId=targetP.id;b.pillarAimX=aimBlock.x+aimBlock.w*.5;b.pillarAimY=aimBlock.y+aimBlock.h*.52;b.mode='sabotaging enemy crates';
+   const range=Math.abs(b.pillarAimX-f.x);
+   const maxRange=f.weapon==='RPG'?650:f.weapon==='Assault Rifle'?590:f.weapon==='Snake Launcher'?520:f.weapon==='Sawed-Off Shotgun'?235:465;
+   return{left:moveDir<0,right:moveDir>0,jump:false,dash:false,block:threatened&&threat.frames<7,punch:false,kick:false,use:range<maxRange&&f.cool.weapon<=1&&Math.random()<.78};
+  }
  }
- b.pillarAimId=null;b.pillarAimX=null;b.mode='guarding own pillar';
- const range=Math.abs(o.x-f.x),vertical=Math.abs(o.y-f.y);
- const close=range<132&&vertical<128;
+ b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;b.mode='guarding own crates';
+ const range=Math.abs(o.x-f.x),vertical=Math.abs(o.y-f.y),close=range<132&&vertical<128;
  return{left:moveDir<0,right:moveDir>0,jump:false,dash:false,block:threatened&&threat.frames<7,
   punch:close&&range<100&&f.cool.punch<=1,kick:close&&range<124&&f.cool.kick<=1&&Math.random()<.24,
   use:!!f.weapon&&f.cool.weapon<=1&&close&&range<150};
@@ -1821,7 +1854,8 @@ function updateFighter(f,other){
  let weaponTarget=other;
  if(f.ai&&activeMap===MAP_CRATEPILLARS&&f.aiBrain?.pillarAimId!=null){
   const aimPillar=cratePillars.find(p=>p.id===f.aiBrain.pillarAimId&&!p.collapsed);
-  if(aimPillar){const aimY=aimPillar.y+aimPillar.h*.55;weaponTarget={id:aimPillar.ownerId??(other?other.id:-1),alive:true,nodes:{chest:{x:aimPillar.center,y:aimY,py:aimY}}}}
+  const aimBlock=aimPillar?.blocks.find(block=>!block.broken);
+   if(aimPillar&&aimBlock){const aimX=Number.isFinite(f.aiBrain.pillarAimX)?f.aiBrain.pillarAimX:aimBlock.x+aimBlock.w*.5;const aimY=Number.isFinite(f.aiBrain.pillarAimY)?f.aiBrain.pillarAimY:aimBlock.y+aimBlock.h*.5;weaponTarget={id:aimPillar.ownerId??(other?other.id:-1),alive:true,nodes:{chest:{x:aimX,y:aimY,py:aimY}}}}
  }
  if(weaponTrigger&&f.cool.weapon<=0&&f.weapon&&weaponTarget)useWeapon(f,weaponTarget);
  // Multi-frame active windows: a moving opponent should not make a single
@@ -2334,10 +2368,10 @@ function updateBullets(){
   const blockerT=bulletWorldBlockTime(x1,y1,x2,y2,Math.max(1,b.size*.5));
   const middleBallHitT=activeMap===MAP_MIDDLEBALL?segmentPointHit(x1,y1,x2,y2,middleBallPose(),MIDDLEBALL_OUTER+Math.max(1,b.size*.5)):Infinity;
   let pillarHit=null,pillarHitT=Infinity;
-  if(activeMap===MAP_CRATEPILLARS)for(const pillar of cratePillars){
-   if(pillar.collapsed)continue;
-   const t=segmentRectTime(x1,y1,x2,y2,pillar,Math.max(1,b.size*.5));
-   if(t<pillarHitT){pillarHitT=t;pillarHit=pillar}
+  if(activeMap===MAP_CRATEPILLARS)for(const pillar of cratePillars)for(const block of pillar.blocks){
+   if(block.broken)continue;
+   const t=segmentRectTime(x1,y1,x2,y2,block,Math.max(1,b.size*.5));
+   if(t<pillarHitT){pillarHitT=t;pillarHit=block}
   }
   let snakeHit=null,snakeT=Infinity;
   for(const snake of snakes){
@@ -2364,7 +2398,8 @@ function updateBullets(){
   let didHit=false;
   if(pillarHit&&pillarHitT<=blockerT+.001&&pillarHitT<snakeT&&pillarHitT<targetT){
    const hitX=x1+(x2-x1)*pillarHitT,hitY=y1+(y2-y1)*pillarHitT;
-   damageCratePillar(pillarHit,Math.max(1.2,(b.damage||4)*.40),Math.sign(b.vx)||1,Math.abs(b.vx)*.1,hitX,hitY);
+   const hitPillar=cratePillars[pillarHit.pillarId];
+   damageCrateBlock(hitPillar,pillarHit,Math.max(2,(b.damage||4)*.75),Math.sign(b.vx)||1,Math.abs(b.vx),hitX,hitY);
    spawnBurst(hitX,hitY,'#ffe28a',5);didHit=true;
   }else if(middleBallHitT<blockerT&&middleBallHitT<=snakeT&&middleBallHitT<=targetT){
    const hitX=x1+(x2-x1)*middleBallHitT,hitY=y1+(y2-y1)*middleBallHitT;
@@ -2416,10 +2451,15 @@ function explodeRocket(rocket,x,y,directTarget=null){
  };
  for(const box of boxes)blastCrate(box);
  if(activeMap===MAP_LASER)blastCrate(arenaCrate);
- if(activeMap===MAP_CRATEPILLARS)for(const pillar of cratePillars){
-  if(pillar.collapsed)continue;
-  const cx=clamp(x,pillar.x,pillar.x+pillar.w),cy=clamp(y,pillar.y,pillar.y+pillar.h),distance=Math.hypot(cx-x,cy-y);
-  if(distance<radius){const falloff=1-distance/radius;damageCratePillar(pillar,40*falloff,Math.sign(cx-x)||1,7*falloff,cx,cy)}
+ if(activeMap===MAP_CRATEPILLARS)for(const pillar of cratePillars)for(const block of pillar.blocks){
+  if(block.broken)continue;
+  const cx=clamp(x,block.x,block.x+block.w),cy=clamp(y,block.y,block.y+block.h),distance=Math.hypot(cx-x,cy-y);
+  if(distance<radius){
+   const falloff=1-distance/radius,dx=cx-x,dy=cy-y,d=Math.hypot(dx,dy)||1;
+   damageCrateBlock(pillar,block,88*falloff,Math.sign(dx)||1,5+5*falloff,cx,cy);
+   block.vx=clamp(block.vx+dx/d*(1.5+2.8*falloff),-7,7);
+   block.vy=clamp(block.vy+dy/d*(1.2+2.4*falloff)-1,-8,9);
+  }
  }
  for(const f of players){
   if(!f.alive)continue;
@@ -3405,43 +3445,55 @@ function drawCratePillarTerrain(){
  ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(0,ARENA_FLOOR,WORLD,H+120-ARENA_FLOOR);
  ctx.restore();
 }
+
 function drawCratePillars(){
  if(activeMap!==MAP_CRATEPILLARS)return;
  ctx.save();ctx.translate(-cameraX,0);
- for(const p of cratePillars){
-  const b=p.base;
-  const baseGrad=ctx.createLinearGradient(b.x,b.y,b.x+b.w,b.y+b.h);
-  baseGrad.addColorStop(0,'#d4b53d');baseGrad.addColorStop(.48,'#a88625');baseGrad.addColorStop(1,'#66501d');
-  ctx.fillStyle=baseGrad;ctx.fillRect(b.x,b.y,b.w,b.h);
-  ctx.fillStyle='#f0df4e';ctx.fillRect(b.x-2,b.y-3,b.w+4,6);
-  ctx.fillStyle='rgba(255,244,147,.42)';ctx.fillRect(b.x+7,b.y+8,3,b.h-15);
-  ctx.fillStyle='rgba(45,35,14,.55)';ctx.fillRect(b.x+b.w-8,b.y+7,4,b.h-7);
-  ctx.strokeStyle='rgba(255,232,115,.7)';ctx.lineWidth=1.5;ctx.strokeRect(b.x+.5,b.y+.5,b.w-1,b.h-1);
-  if(!p.collapsed){
-   ctx.save();ctx.translate(p.anchorX,b.y);ctx.rotate(p.lean);
-   const beam=ctx.createLinearGradient(-p.w/2,0,p.w/2,0);
-   beam.addColorStop(0,'#87621e');beam.addColorStop(.35,'#c39a36');beam.addColorStop(.68,'#a87d27');beam.addColorStop(1,'#614719');
-   ctx.fillStyle=beam;ctx.fillRect(-p.w/2,-p.h,p.w,p.h);
-   ctx.strokeStyle='#e2bd54';ctx.lineWidth=2;ctx.strokeRect(-p.w/2+1,-p.h+1,p.w-2,p.h-2);
-   ctx.strokeStyle='rgba(80,57,19,.55)';ctx.lineWidth=2;
-   for(let y=-p.h+9;y<-8;y+=19){
-    ctx.beginPath();ctx.moveTo(-p.w/2+3,y+9);ctx.lineTo(p.w/2-3,y);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(-p.w/2+3,y+18);ctx.lineTo(p.w/2-3,y+9);ctx.stroke();
+ for(const pillar of cratePillars){
+  const base=pillar.base;
+  const baseGrad=ctx.createLinearGradient(base.x,base.y,base.x+base.w,base.y+base.h);
+  baseGrad.addColorStop(0,'#e0c64a');baseGrad.addColorStop(.48,'#ad8d28');baseGrad.addColorStop(1,'#69521b');
+  ctx.fillStyle=baseGrad;ctx.fillRect(base.x,base.y,base.w,base.h);
+  ctx.fillStyle='#f7e95b';ctx.fillRect(base.x-3,base.y-4,base.w+6,7);
+  ctx.fillStyle='rgba(255,249,169,.38)';ctx.fillRect(base.x+10,base.y+10,4,base.h-18);
+  ctx.fillStyle='rgba(53,42,15,.52)';ctx.fillRect(base.x+base.w-12,base.y+8,5,base.h-8);
+  ctx.strokeStyle='rgba(255,239,119,.78)';ctx.lineWidth=2;ctx.strokeRect(base.x+1,base.y+1,base.w-2,base.h-2);
+  for(let rib=18;rib<base.h-8;rib+=24){ctx.fillStyle='rgba(71,55,16,.19)';ctx.fillRect(base.x+17,base.y+rib,base.w-34,2)}
+  for(const block of pillar.blocks){
+   if(block.broken){
+    if(block.debrisLife>0){
+     ctx.save();ctx.globalAlpha=clamp(block.debrisLife/.58,0,1);
+     ctx.translate(block.debrisX,block.debrisY);ctx.rotate(block.debrisAngle);
+     ctx.fillStyle='#ad842e';ctx.strokeStyle='#f0c755';ctx.lineWidth=3;
+     ctx.fillRect(-block.w*.5,-block.h*.38,block.w,block.h*.76);
+     ctx.strokeRect(-block.w*.5,-block.h*.38,block.w,block.h*.76);
+     ctx.restore();
+    }
+    continue;
    }
-   ctx.restore();
-   const integrity=p.integrity/p.maxIntegrity;
-   if(integrity<.62){
-    ctx.save();ctx.strokeStyle='rgba(48,31,13,.9)';ctx.lineWidth=2.2;
-    ctx.beginPath();ctx.moveTo(p.x+p.w*.24,p.y+p.h*.43);ctx.lineTo(p.x+p.w*.52,p.y+p.h*.51);ctx.lineTo(p.x+p.w*.39,p.y+p.h*.66);ctx.lineTo(p.x+p.w*.70,p.y+p.h*.78);ctx.stroke();ctx.restore();
+   const g=ctx.createLinearGradient(block.x,block.y,block.x+block.w,block.y+block.h);
+   g.addColorStop(0,'#d1aa43');g.addColorStop(.46,'#aa812c');g.addColorStop(1,'#6d501d');
+   ctx.fillStyle=g;ctx.fillRect(block.x,block.y,block.w,block.h);
+   ctx.strokeStyle='#efce69';ctx.lineWidth=3;ctx.strokeRect(block.x+1.5,block.y+1.5,block.w-3,block.h-3);
+   ctx.strokeStyle='rgba(62,43,13,.82)';ctx.lineWidth=2;ctx.strokeRect(block.x+7,block.y+7,block.w-14,block.h-14);
+   ctx.beginPath();ctx.moveTo(block.x+8,block.y+block.h-9);ctx.lineTo(block.x+block.w-8,block.y+9);
+   ctx.moveTo(block.x+8,block.y+9);ctx.lineTo(block.x+block.w-8,block.y+block.h-9);ctx.stroke();
+   ctx.strokeStyle='rgba(249,220,133,.48)';ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.moveTo(block.x+block.w*.5,block.y+5);ctx.lineTo(block.x+block.w*.5,block.y+block.h-5);ctx.stroke();
+   const integrity=block.integrity/block.maxIntegrity;
+   if(integrity<.72){
+    ctx.strokeStyle='rgba(39,27,9,.95)';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(block.x+block.w*.25,block.y+block.h*.25);
+    ctx.lineTo(block.x+block.w*.48,block.y+block.h*.45);
+    ctx.lineTo(block.x+block.w*.38,block.y+block.h*.68);
+    ctx.lineTo(block.x+block.w*.73,block.y+block.h*.8);ctx.stroke();
    }
-   ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(p.anchorX-20,p.y-13,40,4);
-   ctx.fillStyle=integrity>.55?'#f3d65b':integrity>.25?'#e9a13b':'#e65b45';
-   ctx.fillRect(p.anchorX-20,p.y-13,40*integrity,4);
-   if(p.damageFlash>0){ctx.globalAlpha=p.damageFlash*.24;ctx.fillStyle='#fff2a6';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.globalAlpha=1}
-  }else if(p.fallTimer>0){
-   ctx.save();ctx.globalAlpha=clamp(p.fallTimer/.65,0,1);ctx.translate(p.debrisX,p.debrisY);ctx.rotate(p.debrisAngle);
-   ctx.fillStyle='#a77a28';ctx.strokeStyle='#e2bd54';ctx.lineWidth=3;ctx.fillRect(-p.h*.5,-p.w*.5,p.h,p.w);ctx.strokeRect(-p.h*.5,-p.w*.5,p.h,p.w);
-   ctx.restore();
+   if(integrity<.999){
+    ctx.fillStyle='rgba(0,0,0,.52)';ctx.fillRect(block.x+11,block.y+block.h-8,block.w-22,3);
+    ctx.fillStyle=integrity>.55?'#f3d65b':integrity>.25?'#e9a13b':'#e65b45';
+    ctx.fillRect(block.x+11,block.y+block.h-8,(block.w-22)*integrity,3);
+   }
+   if(block.damageFlash>0){ctx.globalAlpha=block.damageFlash*.25;ctx.fillStyle='#fff4b1';ctx.fillRect(block.x,block.y,block.w,block.h);ctx.globalAlpha=1}
   }
  }
  ctx.restore();
