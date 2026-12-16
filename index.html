@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 5</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 6</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 4 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -442,7 +442,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
   attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,pickupCooldown:0,burn:null,flash:0,respawn:0,jumpBuffer:0,runDustTimer:0,
   impactMeter:0,stunTimer:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
-  wallJumpCooldown:0,shotgunRecoilFrames:0,
+  wallJumpCooldown:0,shotgunRecoilFrames:0,weaponRecoilFrames:0,weaponRecoilAngle:0,weaponRecoilSpeed:22,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
 
@@ -541,6 +541,17 @@ function poseTargets(f){
    p['shoulder'+front]=[13,-30];p['elbow'+front]=[19,-32];p['hand'+front]=[24,-25];
   }
   if(f.attack.lightsaber>0){p['shoulder'+front]=[13,-30];p['elbow'+front]=[20,-34];p['hand'+front]=[27,-28]}
+ }
+ const recoil=clamp(f.weaponRecoilFrames/12,0,1);
+ if(recoil>.015&&(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher')){
+  const gunSide=f.dir>0?'R':'L',supportSide=gunSide==='R'?'L':'R';
+  p.chest[0]-=5.5*recoil;p.chest[1]-=2.0*recoil;
+  p.neck[0]-=7*recoil;p.head[0]-=4*recoil;
+  p['shoulder'+gunSide]=[13-5*recoil,-31-3*recoil];
+  p['elbow'+gunSide]=[23-10*recoil,-20-7*recoil];
+  p['hand'+gunSide]=[31-17*recoil,-7-12*recoil];
+  p['elbow'+supportSide]=[-25,-17-2*recoil];
+  p['hand'+supportSide]=[-32,-2-3*recoil];
  }
  return p;
 }
@@ -1328,10 +1339,12 @@ function updateFighter(f,other){
  if(f.moveInput&&f.dashTimer<=0){impulseNode(pelvis,f.moveInput*(f.grounded?TUNE.groundedControl:TUNE.airControl),0);impulseNode(f.nodes.chest,f.moveInput*(f.grounded?.035:.018),0)}
  else if(!f.moveInput&&f.dashTimer<=0){const vx=pelvis.x-pelvis.px;pelvis.px=pelvis.x-vx*(f.grounded?.77:.985)}
  if(f.shotgunRecoilFrames>0)f.shotgunRecoilFrames--;
+ if(f.weaponRecoilFrames>0)f.weaponRecoilFrames--;
+ f.weaponRecoilAngle=(f.weaponRecoilAngle||0)*.84;
  const rootSpeed=pelvis.x-pelvis.px;
- // The normal run-speed cap would erase most of a powerful shotgun launch.
- // Temporarily lift that cap only for the recoil impulse.
- const speedLimit=f.shotgunRecoilFrames>0?52:13.2;
+ // Preserve strong weapon kickback for a short window instead of flattening
+ // it with the normal running speed cap.
+ const speedLimit=f.shotgunRecoilFrames>0?52:f.weaponRecoilFrames>0?Math.max(18,f.weaponRecoilSpeed||22):13.2;
  if(Math.abs(rootSpeed)>speedLimit&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*speedLimit;
  if(c.jump)f.jumpBuffer=8;else if(f.jumpBuffer>0)f.jumpBuffer--;
  if(!c.jump&&!f.jumpBuffer)f.jumpInputConsumed=false;
@@ -1577,6 +1590,32 @@ function spawnRocket(owner,target,x,y){
 // ================================================================
 // Weapons are independent tumbling objects when dropped; falling drops can be caught in mid-air.
 // ================================================================
+function applyGunRecoil(f,kind,hand){
+ const profiles={
+  pistol:{body:3.1,chest:1.55,arm:3.8,lift:1.05,angle:.19,frames:11,speed:26,shake:1.7,color:'#fff1a1',sparks:11},
+  rifle:{body:1.85,chest:1.05,arm:2.5,lift:.62,angle:.105,frames:9,speed:22,shake:1.25,color:'#fff1a1',sparks:8},
+  snake:{body:7.2,chest:4.0,arm:5.6,lift:2.15,angle:.34,frames:20,speed:36,shake:3.6,color:'#8dff9f',sparks:20}
+ };
+ const profile=profiles[kind];if(!profile)return;
+ const dir=f.dir||1,side=dir>0?'R':'L',back=side==='R'?'L':'R',scale=rand(.84,1.2);
+ const lateral=rand(-.42,.42);
+ impulseNode(root(f),-dir*profile.body*scale,-profile.lift*scale);
+ impulseNode(f.nodes.chest,-dir*profile.chest*scale,-profile.lift*.62*scale);
+ impulseNode(f.nodes.neck,-dir*profile.chest*.38*scale,-profile.lift*.22*scale);
+ impulseNode(f.nodes['shoulder'+side],-dir*profile.arm*.42*scale,-profile.lift*.30*scale);
+ impulseNode(f.nodes['elbow'+side],-dir*profile.arm*.78*scale,-profile.lift*.72*scale);
+ impulseNode(f.nodes['hand'+side],-dir*profile.arm*1.08*scale,-profile.lift*scale);
+ impulseNode(f.nodes['elbow'+back],dir*profile.arm*.12*scale,-profile.lift*.15*scale);
+ impulseNode(f.nodes['hand'+back],dir*profile.arm*.16*scale,-profile.lift*.12*scale);
+ impulseNode(f.nodes.chest,lateral,0);
+ f.weaponRecoilFrames=Math.max(f.weaponRecoilFrames||0,profile.frames);
+ f.weaponRecoilSpeed=Math.max(f.weaponRecoilSpeed||0,profile.speed);
+ f.weaponRecoilAngle=clamp((f.weaponRecoilAngle||0)-profile.angle*rand(.82,1.18),-.9,.12);
+ const muzzleX=hand.x+dir*17,muzzleY=hand.y-3;
+ spawnBurst(muzzleX,muzzleY,profile.color,profile.sparks);
+ spawnActionSparks(muzzleX,muzzleY,kind==='snake'?'#9dffad':'#fff8c2',kind==='snake'?12:6);
+ screenShake=Math.max(screenShake,profile.shake*rand(.82,1.18));
+}
 function useWeapon(f,other){
  if(f.weapon==='RPG'){
   const hand=f.nodes[f.dir>0?'handR':'handL'];
@@ -1609,8 +1648,9 @@ function useWeapon(f,other){
  if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=mode==='classic'?46:34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}
  if(f.weapon==='Snake Launcher'){
   const hand=f.nodes[f.dir>0?'handR':'handL'];
-  if(snakes.length<=24){const spread=[[-6,-.28],[-2,-.09],[2,.09],[6,.28]];for(const [vertical,curve] of spread)spawnSnake(f,other,hand.x+f.dir*15,hand.y+vertical,curve)}
-  f.cool.weapon=mode==='classic'?118:88;sfx('snake');screenShake=Math.max(screenShake,1.2);return;
+  if(snakes.length<=24){const spread=[[-6,-.28],[-2,-.09],[2,.09],[6,.28]];for(const [vertical,curve] of spread)spawnSnake(f,other,hand.x+f.dir*15,hand.y+vertical+rand(-1.5,1.5),curve+rand(-.07,.07))}
+  applyGunRecoil(f,'snake',hand);
+  f.cool.weapon=mode==='classic'?118:88;sfx('snake');return;
  }
  const rifle=f.weapon==='Assault Rifle',fullAuto=rifle||f.weapon==='Pistol',hand=f.nodes[f.dir>0?'handR':'handL'];
  let shotVy=rand(-.24,.24);
@@ -1620,9 +1660,10 @@ function useWeapon(f,other){
   const predictedY=other.nodes.chest.y+targetVy*travel*.62+rand(-11,11);
   shotVy=clamp((predictedY-(hand.y-3))/travel,-4.2,4.2)+rand(-.08,.08);
  }
- bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*(rifle?13:15),vy:f.ai?shotVy:rand(-.24,.24),owner:f.id,damage:rifle?5:13,knockback:rifle ? .18 : undefined,automaticRifle:rifle,life:rifle?60:55,color:'#fff000',size:rifle?2.4:3.4});
- spawnBurst(hand.x+f.dir*13,hand.y,'#fff000',7);spawnActionSparks(hand.x+f.dir*13,hand.y,'#fff9bd',4);
- impulseMany(f,['hand'+(f.dir>0?'R':'L'),'elbow'+(f.dir>0?'R':'L'),'chest','neck'], -f.dir*(rifle?.85:1.45),-.10);
+ const recoilDrift=f.ai?0:clamp(f.weaponRecoilAngle||0,-.9,0)*(rifle?3.2:4.8);
+ bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*(rifle?13:15),vy:f.ai?shotVy:rand(-.24,.24)+recoilDrift,owner:f.id,damage:rifle?5:13,knockback:rifle ? .18 : undefined,automaticRifle:rifle,life:rifle?60:55,color:'#fff000',size:rifle?2.4:3.4});
+ spawnBurst(hand.x+f.dir*13,hand.y,'#fff000',rifle?10:13);spawnActionSparks(hand.x+f.dir*13,hand.y,'#fff9bd',rifle?6:9);
+ applyGunRecoil(f,rifle?'rifle':'pistol',hand);
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
  f.cool.weapon=fullAuto?5:(mode==='classic'?38:27);sfx('shot');screenShake=Math.max(screenShake,.9);
 }
@@ -2866,7 +2907,7 @@ function drawFighter(f){
  // Flat, clean circular head, sized to read clearly at normal gameplay scale.
  ctx.beginPath();ctx.arc(headX,headY,headR,0,Math.PI*2);ctx.fill();
 
- if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);if(f.weapon==='Lightsaber')ctx.rotate(lightsaberAngle(f));ctx.shadowBlur=f.weapon==='Lightsaber'?22:12;drawWeaponSprite(f.weapon);ctx.restore()}
+ if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);if(f.weapon==='Lightsaber')ctx.rotate(lightsaberAngle(f));else if(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher')ctx.rotate(f.weaponRecoilAngle||0);ctx.shadowBlur=f.weapon==='Lightsaber'?22:12;drawWeaponSprite(f.weapon);ctx.restore()}
  if(f.block){ctx.globalAlpha=.32;ctx.strokeStyle=f.parryTimer>0?'#9ef6ff':'#dff5ff';ctx.lineWidth=f.parryTimer>0?3:2;ctx.beginPath();ctx.arc(f.x,f.y-24,34,-1.15,1.15);ctx.stroke()}
  ctx.restore();
 }
