@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 7</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 8</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -147,7 +147,7 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_MIDDLEBALL='middleball';
 const MIDDLEBALL_FLOOR=388,MIDDLEBALL_GROUND_START=165,MIDDLEBALL_GROUND_END=WORLD-165;
 const MIDDLEBALL_RADIUS=46,MIDDLEBALL_SPIKES=15,MIDDLEBALL_OUTER=MIDDLEBALL_RADIUS+MIDDLEBALL_SPIKES;
-const MIDDLEBALL_ANCHOR_X=WORLD/2,MIDDLEBALL_ANCHOR_Y=28,MIDDLEBALL_LINKS=8,MIDDLEBALL_LINK_LENGTH=25;
+const MIDDLEBALL_ANCHOR_X=WORLD/2,MIDDLEBALL_ANCHOR_Y=28,MIDDLEBALL_LINKS=8,MIDDLEBALL_LINK_LENGTH=31;
 let middleBall={activated:false,rotation:0,links:[]};
 const MADBALL_FLOOR=385,MADBALL_DIP_DEPTH=175,MADBALL_DIP_HALF=34,MADBALL_DIP_RAMP=24;
 // Duel modes have one central shelter; Classic keeps three for the four-way match.
@@ -213,6 +213,42 @@ function middleBallPose(previous=false){
  const old=middleBallPose(true);
  return{x,y,vx:x-old.x,vy:y-old.y};
 }
+function resolveMiddleBallJoint(j){
+ if(activeMap!==MAP_MIDDLEBALL)return false;
+ const oldBall=middleBallPose(true),ball=middleBallPose();
+ // Sweep each Verlet joint through the ball's previous-to-current position.
+ // This catches a dash that crosses the entire hazard between physics frames.
+ const x1=j.px-oldBall.x,y1=j.py-oldBall.y;
+ const x2=j.x-ball.x,y2=j.y-ball.y,dx=x2-x1,dy=y2-y1;
+ const len2=dx*dx+dy*dy;
+ const t=len2>1e-8?clamp(-(x1*dx+y1*dy)/len2,0,1):0;
+ const cx=x1+dx*t,cy=y1+dy*t,d=Math.hypot(cx,cy);
+ const radius=MIDDLEBALL_OUTER+j.r;
+ if(d>=radius)return false;
+ let nx,ny;
+ if(d>.001){nx=cx/d;ny=cy/d}
+ else{
+  const previousDistance=Math.hypot(x1,y1);
+  if(previousDistance>.001){nx=x1/previousDistance;ny=y1/previousDistance}
+  else{
+   const speed=Math.hypot(dx,dy)||1;nx=-dx/speed;ny=-dy/speed;
+  }
+ }
+ const relativeVx=(j.x-j.px)-(ball.x-oldBall.x);
+ const relativeVy=(j.y-j.py)-(ball.y-oldBall.y);
+ const normalSpeed=relativeVx*nx+relativeVy*ny;
+ // A little restitution gives the ragdoll a physical rebound, while the
+ // small overlap epsilon lets the damage/contact detector see sustained touch.
+ const surfaceDistance=radius-.55;
+ j.x=ball.x+nx*surfaceDistance;
+ j.y=ball.y+ny*surfaceDistance;
+ const bounce=normalSpeed<0?normalSpeed*1.18:0;
+ const finalRelativeVx=relativeVx-bounce*nx;
+ const finalRelativeVy=relativeVy-bounce*ny;
+ j.px=j.x-(finalRelativeVx+(ball.x-oldBall.x));
+ j.py=j.y-(finalRelativeVy+(ball.y-oldBall.y));
+ return true;
+}
 function updateMiddleBall(dt){
  // An unhit ball is completely still. Gravity and the chain solver only run
  // after a firearm round gives it a real impulse.
@@ -247,11 +283,12 @@ function strikeMiddleBall(bullet,hitX,hitY){
  middleBall.activated=true;
  const speed=Math.hypot(bullet.vx,bullet.vy)||1;
  const dirX=bullet.vx/speed,dirY=bullet.vy/speed;
- // Pistol and heavier rounds transfer more impulse; rifle pellets can still
- // start the swing through repeated, lighter hits.
- const impulse=clamp(.30+speed*.016+(bullet.damage||4)*.025+(bullet.size||2)*.02,.25,1.08);
+ // Firearms transfer a much stronger directional impulse. Pistols and
+ // shotgun pellets hit hard; automatic rifles stack repeated lighter kicks.
+ const gunScale=bullet.automaticRifle?1.25:bullet.damage>=10?1.65:bullet.knockback!==undefined?1.4:1.25;
+ const impulse=clamp((.9+speed*.09+(bullet.damage||4)*.055+(bullet.size||2)*.08)*gunScale,1.2,5.5);
  const tail=middleBall.links.length-1;
- for(const [index,share] of [[tail,.78],[tail-1,.24],[tail-2,.08]]){
+ for(const [index,share] of [[tail,1.42],[tail-1,.52],[tail-2,.20]]){
   const node=middleBall.links[index];
   if(node){node.px-=dirX*impulse*share;node.py-=dirY*impulse*share}
  }
@@ -781,6 +818,9 @@ function collideJoint(j){
  for(const p of platforms)resolvePlatformContact(j,p,prevX,prevY);
  const solids=activeMap===MAP_LASER?[arenaCrate,...boxes]:activeMap===MAP_SPIKEY?spikeyPlatforms:boxes;
  for(const solid of solids)resolveSolidRect(j,solid,prevX,prevY);
+ // Treat the Middle Ball as a solid, swept physical obstacle even before
+ // the chain has ever been struck by a bullet.
+ if(activeMap===MAP_MIDDLEBALL)resolveMiddleBallJoint(j);
  if(j.contact){
   const impact=j.y-prevY;
   if(j.name==='footL'||j.name==='footR'){
