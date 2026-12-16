@@ -1013,7 +1013,7 @@ function resetRound(){
  arenaCrate={x:center-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
  bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];poisonEffects=[];particles=[];casings=[];slashes=[];saberTrails=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
- if(activeMap===MAP_CRATEPILLARS)seedCratePillarWeapons();
+
 }
 function setPaused(next){
  if(next){
@@ -1450,6 +1450,7 @@ function cratePillarTravel(f,b,targetX,targetY=f.y){
  if(gap>170&&f.dashCooldown<=0&&(f.grounded||!f.airDashUsed))dash=true;
  return{left:dx< -18,right:dx>18,jump,dash};
 }
+
 function cratePillarAIPlan(f,o){
  if(activeMap!==MAP_CRATEPILLARS||!f.aiBrain||!o||!o.alive)return null;
  const b=f.aiBrain,personality=b.personality||'balanced';
@@ -1461,62 +1462,64 @@ function cratePillarAIPlan(f,o){
   .sort((a,b)=>Math.abs(a.center-f.x)-Math.abs(b.center-f.x))[0]||null;
  const firearm=['Pistol','Assault Rifle','Snake Launcher','RPG','Sawed-Off Shotgun'].includes(f.weapon);
  const threat=aiProjectileThreat(f),threatened=!!threat&&threat.frames<10;
- b.pillarRaidCooldown=Math.max(0,(b.pillarRaidCooldown||0)-1);
+ if(b.pillarRaidCooldown==null)b.pillarRaidCooldown=rand(25,75);
+ b.pillarRaidCooldown=Math.max(0,b.pillarRaidCooldown-1);
 
- // Map-specific AI previously returned before generic weapon pickup logic.
- // Hunt nearby weapons, and cross to another tower when the useful drop is there.
+ // Pickups are the first priority whenever a bot is unarmed. Armed bots still
+ // pursue upgrades through the normal weapon-quality selector.
  const rangeToTarget=Math.abs(o.x-f.x);
  const pickup=aiChoosePickup(f,o,rangeToTarget);
- const pickupLimit=personality==='aggressive'?720:personality==='chaotic'?780:personality==='conservative'?420:590;
+ const pickupLimit=personality==='aggressive'?WORLD:personality==='chaotic'?WORLD:personality==='conservative'?WORLD*.78:WORLD*.9;
  const wantsPickup=!!pickup&&(!f.weapon||pickup.distance<pickupLimit);
  if(wantsPickup){
   b.targetPickup=pickup.item;b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
+  b.pillarRaidTargetId=null;b.pillarRaidTimer=0;
   b.mode='weapon hunt';
   const travel=cratePillarTravel(f,b,pickup.x,pickup.y);
   return{...travel,block:threatened&&threat.frames<7,punch:false,kick:false,use:false};
  }
  b.targetPickup=null;
 
- // Raids are timed so bots do not camp forever or chase one opponent endlessly.
+ // Stop raids when the target is gone, the target tower falls, or the raid timer expires.
  if(b.pillarRaidTargetId!=null){
   b.pillarRaidTimer=Math.max(0,(b.pillarRaidTimer||0)-1);
   const raidTarget=players.find(p=>p.id===b.pillarRaidTargetId&&p.alive);
   const raidPillar=raidTarget?cratePillars.find(p=>p.ownerId===raidTarget.id&&!p.collapsed):null;
   if(!raidTarget||!raidPillar||b.pillarRaidTimer<=0){
-   b.pillarRaidTargetId=null;b.pillarRaidTimer=0;b.pillarRaidCooldown=rand(260,430);
+   b.pillarRaidTargetId=null;b.pillarRaidTimer=0;b.pillarRaidCooldown=rand(190,330);
   }else{
    b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
    const gap=raidPillar.center-f.x,remaining=Math.abs(gap);
    if(remaining>118){
-    const travel=cratePillarTravel(f,b,raidPillar.center,raidPillar.base.y-250);
+    const travel=cratePillarTravel(f,b,raidPillar.center,raidPillar.base.y-245);
     b.mode='raiding enemy pillar';
     return{...travel,block:threatened&&threat.frames<7,punch:false,kick:false,use:false};
    }
-   b.mode='fighting on enemy pillar';
+   b.mode='sabotaging enemy pillar';
    const close=Math.abs(raidTarget.x-f.x),vertical=Math.abs(raidTarget.y-f.y);
    return{
     left:close>62&&raidTarget.x<f.x,right:close>62&&raidTarget.x>f.x,
     jump:vertical>45&&!f.grounded&&f.jumpCount===1&&b.doubleJumpWanted&&b.framesSinceJump>10,
     dash:false,block:threatened,
-    punch:close<112&&vertical<105&&f.cool.punch<=1,
-    kick:close<132&&vertical<110&&f.cool.kick<=1&&Math.random()<.36,
+    punch:f.cool.punch<=1&&(close<112||Math.abs(f.x-raidPillar.center)<72),
+    kick:f.cool.kick<=1&&(close<132||Math.abs(f.x-raidPillar.center)<72)&&Math.random()<.52,
     use:!!f.weapon&&f.cool.weapon<=1&&close<190
    };
   }
  }
 
- // Aggressive bots raid often; chaotic bots take occasional risks; conservative
- // bots mostly defend and shoot. Everyone still has a reason to move.
- const raidChance=personality==='aggressive'?.0032:personality==='chaotic'?.00245:personality==='conservative'?.00024:.0011;
- if(targetP&&b.pillarRaidCooldown<=0&&b.pillarRaidTargetId==null&&opponents.length&&Math.random()<raidChance){
-  b.pillarRaidTargetId=o.id;b.pillarRaidTimer=rand(480,660);
+ // Aggressive bots actively raid unarmed; chaotic bots do so fairly often.
+ // Conservative bots usually hold their tower, with balanced bots in between.
+ const raidChance=personality==='aggressive'?.0105:personality==='chaotic'?.0075:personality==='conservative'?.00015:.0018;
+ if(!firearm&&targetP&&b.pillarRaidCooldown<=0&&b.pillarRaidTargetId==null&&opponents.length&&Math.random()<raidChance){
+  b.pillarRaidTargetId=o.id;b.pillarRaidTimer=rand(540,780);
   b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
-  const travel=cratePillarTravel(f,b,targetP.center,targetP.base.y-250);
+  const travel=cratePillarTravel(f,b,targetP.center,targetP.base.y-245);
   b.mode='starting pillar raid';
   return{...travel,block:threatened,punch:false,kick:false,use:false};
  }
 
- // Armed bots attack the weakest remaining crate on an enemy tower.
+ // Armed bots fire at the weakest surviving enemy crate from their own tower.
  if(firearm&&targetP){
   const targets=targetP.blocks.filter(block=>!block.broken);
   const aimBlock=targets.reduce((best,block)=>!best||block.integrity<best.integrity?block:best,null);
@@ -1532,21 +1535,23 @@ function cratePillarAIPlan(f,o){
  }
  b.pillarAimId=null;b.pillarAimX=null;b.pillarAimY=null;
 
- // Defenders react to intruders instead of remaining passive.
+ // Conservative personalities defend their own pillar. If an enemy lands
+ // beside them they fight; otherwise they keep their footing and watch.
  const homeX=own.collapsed?own.base.x+own.base.w*.5:own.center;
  const moveDir=Math.abs(homeX-f.x)>25?Math.sign(homeX-f.x):0;
- const range=Math.abs(o.x-f.x),vertical=Math.abs(o.y-f.y),close=range<185&&vertical<145;
+ const range=Math.abs(o.x-f.x),vertical=Math.abs(o.y-f.y),close=range<190&&vertical<155;
  if(close){
   b.mode='defending own pillar';
-  const approach=range>82?Math.sign(o.x-f.x):0;
+  const approach=personality==='conservative'&&range>100?0:(range>76?Math.sign(o.x-f.x):0);
   return{left:approach<0,right:approach>0,jump:vertical>45&&f.grounded&&b.jumpLock<=0,
-   dash:range>135&&f.dashCooldown<=0,block:threatened,
-   punch:range<105&&vertical<105&&f.cool.punch<=1,
-   kick:range<130&&vertical<115&&f.cool.kick<=1&&Math.random()<.42,
-   use:!!f.weapon&&f.cool.weapon<=1&&range<185};
+   dash:range>145&&f.dashCooldown<=0,block:threatened,
+   punch:range<112&&vertical<115&&f.cool.punch<=1,
+   kick:range<138&&vertical<120&&f.cool.kick<=1&&Math.random()<.45,
+   use:!!f.weapon&&f.cool.weapon<=1&&range<190};
  }
- b.mode='guarding own crates';
- return{left:moveDir<0,right:moveDir>0,jump:false,dash:false,block:threatened&&threat.frames<7,punch:false,kick:false,use:false};
+ b.mode='defending own crates';
+ return{left:personality==='conservative'?false:moveDir<0,right:personality==='conservative'?false:moveDir>0,
+  jump:false,dash:false,block:threatened&&threat.frames<7,punch:false,kick:false,use:false};
 }
 function aiThink(f,o){
  const b=f.aiBrain, idle={left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
@@ -1918,8 +1923,12 @@ function updateFighter(f,other){
  // Multi-frame active windows: a moving opponent should not make a single
  // frame decide whether the whole punch or kick connects. Mark the attack
  // consumed only after contact (including a successful block).
- if(f.attack.punch>0&&f.attack.punch<=15&&f.attack.punch>=7&&!f.attackDone.punch){f.attackDone.punch=tryMelee(f,other,'punch')}
- if(f.attack.kick>0&&f.attack.kick<=17&&f.attack.kick>=8&&!f.attackDone.kick){f.attackDone.kick=tryMelee(f,other,'kick')}
+ if(f.attack.punch>0&&f.attack.punch<=15&&f.attack.punch>=7&&!f.attackDone.punch){
+  const fighterHit=tryMelee(f,other,'punch'),crateHit=tryCratePillarSabotage(f,'punch');f.attackDone.punch=fighterHit||crateHit;
+ }
+ if(f.attack.kick>0&&f.attack.kick<=17&&f.attack.kick>=8&&!f.attackDone.kick){
+  const fighterHit=tryMelee(f,other,'kick'),crateHit=tryCratePillarSabotage(f,'kick');f.attackDone.kick=fighterHit||crateHit;
+ }
  if(f.attack.katana>0&&f.attack.katana<=16&&f.attack.katana>=8&&!f.attackDone.katana){f.attackDone.katana=tryMelee(f,other,'katana')}
  if(f.attack.lightsaber>0&&f.attack.lightsaber<=17&&f.attack.lightsaber>=7&&!f.attackDone.lightsaber){f.attackDone.lightsaber=tryMelee(f,other,'lightsaber')}
  if(f.knockdownTimer>0||f.recoverPending)f.muscleShock=1;
@@ -2055,6 +2064,28 @@ function triggerKnockdown(f,dir,force=2){
  impulseNode(f.nodes.chest,dir*force*.16,-force*.24);
  spawnBurst(f.x,f.y-24,'#eaf5ff',12);
  screenShake=Math.max(screenShake,3.2);hitStop=Math.max(hitStop,2/60);sfx('hit');
+ return true;
+}
+
+function tryCratePillarSabotage(attacker,kind){
+ if(activeMap!==MAP_CRATEPILLARS||!attacker.ai||attacker.weapon||!attacker.aiBrain)return false;
+ const targetId=attacker.aiBrain.pillarRaidTargetId;
+ if(targetId==null)return false;
+ const pillar=cratePillars.find(p=>p.ownerId===targetId&&!p.collapsed);
+ if(!pillar)return false;
+ const dx=Math.abs(attacker.x-pillar.center);
+ if(dx>105)return false;
+ const block=pillar.blocks.filter(item=>!item.broken).sort((a,b)=>a.y-b.y)[0];
+ if(!block)return false;
+ // Fighters sabotage the upper crates once they have physically reached the tower.
+ if(attacker.y>block.y+42||attacker.y<block.y-180)return false;
+ const direction=Math.sign(attacker.x-(block.x+block.w*.5))||attacker.dir||1;
+ const kick=kind==='kick';
+ damageCrateBlock(pillar,block,kick?21:13,direction,kick?14:9,
+  block.x+block.w*.5,block.y+block.h*.5);
+ block.vx=clamp(block.vx+direction*(kick?4.2:2.7),-8.5,8.5);
+ block.vy=clamp(block.vy-(kick?1.6:.65),-8,8);
+ spawnActionSparks(block.x+block.w*.5,block.y+block.h*.5,kick?'#fff0a8':'#d9f3ff',kick?12:7);
  return true;
 }
 function tryMelee(attacker,target,kind){
@@ -2272,14 +2303,6 @@ function nextSpawnWeapon(){
   for(let i=weaponSpawnBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[weaponSpawnBag[i],weaponSpawnBag[j]]=[weaponSpawnBag[j],weaponSpawnBag[i]]}
  }
  return weaponSpawnBag.pop();
-}
-function seedCratePillarWeapons(){
- for(const pillar of cratePillars){
-  const weapon=nextSpawnWeapon();
-  pickups.push({type:'weapon',weapon,ammo:weapon==='RPG'?3:0,x:pillar.center,y:-22,vx:rand(-.12,.12),vy:0,
-   angle:rand(-.12,.12),spin:rand(-.025,.025),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
- }
- crateTimer=rand(TUNE.weaponSpawnMin,TUNE.weaponSpawnMax);
 }
 function spawnWeaponDrop(){
  if(weaponMapCount()>=TUNE.maxMapWeapons)return false;
