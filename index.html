@@ -1481,30 +1481,40 @@ function cratePillarRouteIsReasonable(f,targetPillar){
  f.aiBrain.voidRouteRisk=clamp(gap/Math.max(1,reach*riskFactor),0,2);
  return gap<=reach*riskFactor;
 }
+
 function cratePillarPredictLanding(f,controls,options={}){
  const surfaces=cratePillarSupportSurfaces();
  if(!surfaces.length)return null;
  const pelvis=f.nodes.pelvis,brain=f.aiBrain||{};
  let x=f.x,y=f.y,vx=pelvis.x-pelvis.px,vy=pelvis.y-pelvis.py;
- const moveDir=(controls.right?1:0)-(controls.left?1:0);
+ const targetX=Number.isFinite(options.targetX)?options.targetX:null;
+ const initialDir=(controls.right?1:0)-(controls.left?1:0);
  const dashReady=f.dashCooldown<=0&&(f.grounded||!f.airDashUsed);
  const useDash=f.dashTimer>0||(controls.dash&&dashReady)||(options.tryDash&&dashReady);
- const dashDir=moveDir||f.dir||Math.sign(vx)||1;
+ const dashDir=targetX!==null?Math.sign(targetX-f.x)||f.dir||1:initialDir||f.dir||Math.sign(vx)||1;
  const dashFrames=f.dashTimer>0?f.dashTimer:useDash?TUNE.dashDuration:0;
  const firstJump=f.grounded&&controls.jump;
- const canDouble=!f.grounded&&f.jumpCount===1&&brain.doubleJumpWanted;
- const useDouble=(controls.jump&&canDouble)||(options.tryDoubleJump&&canDouble)||(firstJump&&options.tryDoubleJump);
- const doubleFrame=useDouble?(firstJump?13:controls.jump?0:9):Infinity;
+ const canDouble=f.jumpCount===1&&brain.doubleJumpWanted;
+ const useDouble=(controls.jump&&!f.grounded&&canDouble)||(options.tryDoubleJump&&canDouble)||(firstJump&&options.tryDoubleJump);
+ const doubleFrame=useDouble?(firstJump?Math.max(0,brain.jumpLock||17):controls.jump?0:Math.max(0,brain.jumpLock||0)):Infinity;
  if(firstJump)vy=-TUNE.jumpVelocity;
  for(let frame=0;frame<112;frame++){
+  let moveDir=initialDir;
+  if(targetX!==null&&frame>=dashFrames){
+   const dx=targetX-x;
+   const desiredSpeed=clamp(dx*.065,-4.4,4.4);
+   const steering=desiredSpeed-vx;
+   moveDir=Math.abs(steering)>.38?Math.sign(steering):0;
+  }
   if(frame===doubleFrame)vy=clamp(vy-TUNE.doubleJumpVelocity,-13.6,-7.8);
-  if(frame<dashFrames)vx=lerp(vx,dashDir*TUNE.dashSpeed,.82);
+  if(frame<dashFrames)vx=lerp(vx,dashDir*TUNE.dashSpeed,.82)*TUNE.damping;
   else{
-   vx=clamp(vx+moveDir*TUNE.airControl,-13.2,13.2);
-   vx*=.99;
+   if(moveDir)vx+=moveDir*TUNE.airControl;
+   else vx*=.985;
+   vx=clamp(vx,-13.2,13.2)*TUNE.damping;
   }
   const previousY=y;
-  vy=Math.min(18,vy+TUNE.gravity);
+  vy=vy*TUNE.verticalDamping+TUNE.gravity;
   x+=vx;y+=vy;
   if(frame<2||vy<0)continue;
   for(const surface of surfaces){
@@ -1531,6 +1541,7 @@ function cratePillarNearestLanding(f,direction=0){
  }
  return best;
 }
+
 function cratePillarHazardAwareness(f,controls){
  if(!f.ai||!f.aiBrain||activeMap!==MAP_CRATEPILLARS)return;
  const brain=f.aiBrain,personality=brain.personality||'balanced';
@@ -1555,14 +1566,13 @@ function cratePillarHazardAwareness(f,controls){
  }
  if(f.grounded)return;
 
- // Check where the ragdoll's current trajectory will first touch an intact crate
- // or yellow base. A jump without a viable landing is treated as a void risk.
- let landing=cratePillarPredictLanding(f,controls);
+ const targetX=Number.isFinite(brain.pillarRouteTargetX)?brain.pillarRouteTargetX:undefined;
+ let landing=cratePillarPredictLanding(f,controls,{targetX});
  if(landing){
   brain.voidAwareness='landing predicted';brain.voidLandingPillarId=landing.surface.pillarId;
   return;
  }
- const rescue=cratePillarPredictLanding(f,controls,{tryDoubleJump:true,tryDash:true});
+ const rescue=cratePillarPredictLanding(f,controls,{tryDoubleJump:true,tryDash:true,targetX});
  if(rescue){
   if(rescue.usedDouble&&!controls.jump&&f.jumpCount===1&&brain.doubleJumpWanted&&brain.jumpLock<=0){
    controls.jump=true;brain.jumpLock=18;brain.doubleJumpWanted=false;
@@ -1571,20 +1581,16 @@ function cratePillarHazardAwareness(f,controls){
   brain.voidAwareness='midair recovery';brain.voidLandingPillarId=rescue.surface.pillarId;
   return;
  }
-
- // No safe landing on the current line: steer toward a survivable platform and
- // spend an available double jump or air dash to correct the trajectory.
  const horizontal=Math.sign(direction||f.nodes.pelvis.x-f.nodes.pelvis.px||f.dir);
  const fallback=cratePillarNearestLanding(f,horizontal);
  if(fallback){
-  const targetX=fallback.x+fallback.w*.5,dx=targetX-f.x;
+  const fallbackX=fallback.x+fallback.w*.5,dx=fallbackX-f.x;
   controls.left=dx< -16;controls.right=dx>16;
   if(f.jumpCount===1&&brain.doubleJumpWanted&&brain.jumpLock<=0){controls.jump=true;brain.jumpLock=18;brain.doubleJumpWanted=false}
   else if(f.dashCooldown<=0&&!f.airDashUsed)controls.dash=true;
   brain.voidLandingPillarId=fallback.pillarId;brain.voidAwareness='recovering toward platform';
  }else{
-  brain.voidAwareness='no safe landing';
-  controls.punch=false;controls.kick=false;
+  brain.voidAwareness='no safe landing';controls.punch=false;controls.kick=false;
   if(f.jumpCount===1&&brain.doubleJumpWanted&&brain.jumpLock<=0){controls.jump=true;brain.jumpLock=18;brain.doubleJumpWanted=false}
   if(f.dashCooldown<=0&&!f.airDashUsed)controls.dash=true;
  }
@@ -1592,6 +1598,12 @@ function cratePillarHazardAwareness(f,controls){
 
 function cratePillarTravel(f,b,targetX,targetY=f.y){
  const dx=targetX-f.x,gap=Math.abs(dx);
+ b.pillarRouteTargetX=targetX;
+ const vx=f.nodes.pelvis.x-f.nodes.pelvis.px;
+ const maxSpeed=f.grounded?8.2:4.4;
+ const desiredSpeed=clamp(dx*.065,-maxSpeed,maxSpeed);
+ const steering=desiredSpeed-vx;
+ const moveDir=Math.abs(steering)>.38?Math.sign(steering):0;
  let jump=false,dash=false;
  if(gap>112&&f.grounded&&b.jumpLock<=0){
   jump=true;b.jumpLock=17;b.doubleJumpWanted=true;b.framesSinceJump=0;
@@ -1599,12 +1611,12 @@ function cratePillarTravel(f,b,targetX,targetY=f.y){
   jump=true;b.doubleJumpWanted=false;b.jumpLock=16;
  }
  if(gap>170&&f.dashCooldown<=0&&(f.grounded||!f.airDashUsed))dash=true;
- return{left:dx< -18,right:dx>18,jump,dash};
+ return{left:moveDir<0,right:moveDir>0,jump,dash};
 }
-
 function cratePillarAIPlan(f,o){
  if(activeMap!==MAP_CRATEPILLARS||!f.aiBrain||!o||!o.alive)return null;
  const b=f.aiBrain,personality=b.personality||'balanced';
+ b.pillarRouteTargetX=null;
  const own=cratePillars.find(p=>p.id===f.pillarId)||cratePillars.reduce((best,p)=>!best||Math.abs(p.center-f.x)<Math.abs(best.center-f.x)?p:best,null);
  if(!own)return null;
  const opponents=players.filter(p=>p.alive&&p.id!==f.id);
