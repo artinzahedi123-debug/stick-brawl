@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 3</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 4</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 4 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -180,10 +180,10 @@ let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
 let arenaCrate={x:WORLD/2-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
 const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX_HEALTH*.5};
 let spikeyPlatforms=[];
-let spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:5,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:5};
+let spikeyArena={activePair:0,activeIndex:0,phase:'interval',timer:0,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:rand(1.4,5.2)};
 function resetSpikeyArena(){
  spikeyPlatforms=[0,1,2,3].map(index=>({index,x:70+index*560,y:-40,prevX:70+index*560,prevY:-40,homeY:-40,w:510,h:46,spikeDepth:46}));
- spikeyArena={activePair:0,activeIndex:0,phase:'warning',timer:0,warningDuration:5,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:5};
+ spikeyArena={activePair:0,activeIndex:0,phase:'interval',timer:0,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:rand(1.4,5.2)};
 }
 function spikeyActivePair(){return spikeyPlatforms.slice(spikeyArena.activePair*2,spikeyArena.activePair*2+2)}
 function updateSpikeyArena(dt){
@@ -192,10 +192,9 @@ function updateSpikeyArena(dt){
  const state=spikeyArena,pair=spikeyActivePair();state.timer+=dt;
  const downY=ARENA_FLOOR-pair[0].h-pair[0].spikeDepth;
  const movePair=(from,to,t)=>{for(const p of pair)p.y=from+(to-from)*t};
- const label=state.activePair===0?'LEFT PAIR':'RIGHT PAIR';
- if(state.phase==='warning'){
-  movePair(pair[0].homeY,pair[0].homeY,0);
-  if(state.timer>=state.warningDuration){state.phase='drop';state.timer=0;callout=label+' DROPPING!';calloutTimer=.95;calloutAge=0;sfx('guard');screenShake=Math.max(screenShake,1.3)}
+ if(state.phase==='interval'){
+  // The next drop is scheduled privately; there is no warning or countdown.
+  if(state.timer>=state.intervalDuration){state.phase='drop';state.timer=0}
  }else if(state.phase==='drop'){
   const t=clamp(state.timer/state.dropDuration,0,1),ease=t*t;movePair(pair[0].homeY,downY,ease);
   if(t>=1){state.phase='hold';state.timer=0;movePair(downY,downY,0);screenShake=Math.max(screenShake,3.2);sfx('land')}
@@ -204,8 +203,12 @@ function updateSpikeyArena(dt){
   if(state.timer>=state.holdDuration){state.phase='rise';state.timer=0}
  }else if(state.phase==='rise'){
   const t=clamp(state.timer/state.riseDuration,0,1),ease=t*t*(3-2*t);movePair(downY,pair[0].homeY,ease);
-  if(t>=1){movePair(pair[0].homeY,pair[0].homeY,0);state.activePair=1-state.activePair;state.activeIndex=state.activePair*2;state.warningDuration=1.2;state.phase='interval';state.timer=0}
- }else if(state.phase==='interval'&&state.timer>=state.intervalDuration){state.phase='warning';state.timer=0}
+  if(t>=1){
+   movePair(pair[0].homeY,pair[0].homeY,0);
+   state.activePair=1-state.activePair;state.activeIndex=state.activePair*2;
+   state.phase='interval';state.timer=0;state.intervalDuration=rand(1.2,5.0);
+  }
+ }
 }
 function triangleContainsPoint(px,py,ax,ay,bx,by,cx,cy){
  const cross=(x1,y1,x2,y2,x3,y3)=>(x1-x3)*(y2-y3)-(x2-x3)*(y1-y3);
@@ -2223,35 +2226,48 @@ function carryFightersWithMovingSupports(){
  if(!dynamicSolids.length)return;
  for(const f of players){
   if(!f.alive)continue;
-  const movedSupports=new Map();
-  // Use actual foot contact from the previous physics step. It remains valid
-  // even when impact shock temporarily disables the planted-foot pose spring.
-  for(const side of ['L','R']){
-   const foot=f.nodes['foot'+side],support=foot.support;
-   if(!foot.contact||!support||!dynamicSolids.includes(support))continue;
-   const dx=support.x-(support.prevX??support.x),dy=support.y-(support.prevY??support.y);
+  const pelvis=f.nodes.pelvis,rootVy=pelvis.y-pelvis.py;
+  // A clear upward launch means the fighter is leaving the support, not riding it.
+  if(rootVy< -2.2)continue;
+  let best=null;
+  for(const solid of dynamicSolids){
+   const oldX=solid.prevX??solid.x,oldY=solid.prevY??solid.y;
+   const dx=solid.x-oldX,dy=solid.y-oldY;
    if(Math.abs(dx)+Math.abs(dy)<.001)continue;
-   if(!movedSupports.has(support))movedSupports.set(support,{x:dx,y:dy});
+   const sides=[];
+   for(const side of ['L','R']){
+    const foot=f.nodes['foot'+side];
+    const overlaps=foot.x+foot.r>oldX+2&&foot.x-foot.r<oldX+solid.w-2;
+    const bottom=foot.y+foot.r,gap=bottom-oldY,footVy=foot.y-foot.py;
+    const storedContact=foot.contact&&foot.support===solid;
+    // Recover a lost contact reference using the foot vs. the support's prior top face.
+    const restingOnTop=overlaps&&gap>=-10&&gap<=18&&footVy>=-1.8&&footVy<=4.5;
+    if(storedContact||restingOnTop)sides.push({side,foot,gap});
+   }
+   if(!sides.length)continue;
+   const score=sides.length*100+Math.hypot(dx,dy);
+   if(!best||score>best.score)best={solid,dx,dy,sides,score};
   }
-  if(!movedSupports.size)continue;
-  let dx=0,dy=0,count=0;
-  for(const delta of movedSupports.values()){dx+=delta.x;dy+=delta.y;count++}
-  dx/=count;dy/=count;
-  if(Math.abs(dx)+Math.abs(dy)<.001)continue;
-  // Translate current AND previous node positions together: carry the whole
-  // ragdoll without injecting velocity or stretching its bone constraints.
+  if(!best)continue;
+  const {solid,dx,dy,sides}=best;
+  // Translate current and previous node positions together to preserve
+  // ragdoll constraints without injecting fake velocity or stretching bones.
   for(const name of NODE_NAMES){
    const n=f.nodes[name];n.x+=dx;n.px+=dx;n.y+=dy;n.py+=dy;
   }
   f.x+=dx;f.y+=dy;
-  // Keep active planted-foot pose anchors aligned with their moving support.
-  for(const side of ['L','R']){
-   const plant=f.footPlant[side],support=plant.support;
-   if(!plant.active||!support||!movedSupports.has(support))continue;
-   const delta=movedSupports.get(support);
-   plant.x+=delta.x;plant.y+=delta.y;
-   plant.supportX=support.x;plant.supportY=support.y;
+  for(const rider of sides){
+   const foot=f.nodes['foot'+rider.side];
+   // Re-seat small penetrations/gaps on the moving object's top surface.
+   foot.y=solid.y-foot.r;foot.py=foot.y;
+   foot.contact=true;foot.surfaceY=solid.y;foot.support=solid;
+   const plant=f.footPlant[rider.side];
+   if(plant.active){
+    plant.x=foot.x;plant.y=foot.y;
+    plant.support=solid;plant.supportX=solid.x;plant.supportY=solid.y;
+   }
   }
+  f.grounded=true;
  }
 }
 function rayRectEntry(ox,oy,dx,dy,rect,maxDistance){
@@ -2646,9 +2662,8 @@ function drawSpikeyPlatforms(){
  ctx.save();ctx.translate(-cameraX,0);
  const activePair=spikeyActivePair();
  for(const p of spikeyPlatforms){
-  const active=activePair.includes(p),warning=active&&(spikeyArena.phase==='warning'||spikeyArena.phase==='interval');
-  const pulse=warning ? 0.4+0.6*(0.5+0.5*Math.sin(performance.now()*0.022)) : 1;
-  ctx.save();ctx.shadowColor=warning?'#ff4058':'#cfeeff';ctx.shadowBlur=warning?20*pulse:8;
+  const active=activePair.includes(p);
+  ctx.save();ctx.shadowColor=active?'#cfeeff':'#8294ad';ctx.shadowBlur=active?9:5;
   ctx.fillStyle='#070a24';
   const teeth=Math.floor(p.w/31),step=p.w/teeth;
   for(let i=0;i<teeth;i++){
@@ -2659,26 +2674,15 @@ function drawSpikeyPlatforms(){
   const body=ctx.createLinearGradient(p.x,p.y,p.x,p.y+p.h);
   body.addColorStop(0,'#11152f');body.addColorStop(0.58,'#080c28');body.addColorStop(1,'#030718');
   ctx.fillStyle=body;ctx.fillRect(p.x,p.y,p.w,p.h);
-  ctx.strokeStyle=warning?'rgba(255,91,109,'+(0.4*pulse)+')':'#202744';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.w-2,p.h-2);
-  ctx.globalAlpha=warning?pulse:1;ctx.fillStyle='#f2f8ff';ctx.shadowColor=warning?'#ff596d':'#ffffff';ctx.shadowBlur=warning?28:21;
-  ctx.fillRect(p.x,p.y-2,p.w,8);ctx.shadowBlur=0;ctx.globalAlpha=1;
+  ctx.strokeStyle=active?'#202744':'#171d35';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.w-2,p.h-2);
+  ctx.fillStyle='#f2f8ff';ctx.shadowColor='#cfeeff';ctx.shadowBlur=active?14:7;
+  ctx.fillRect(p.x,p.y-2,p.w,8);ctx.shadowBlur=0;
   ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(p.x+12,p.y+12,p.w-24,2);
   ctx.restore();
  }
  ctx.restore();
 }
-function drawSpikeyStatus(){
- if(activeMap!==MAP_SPIKEY||mode==='menu')return;
- const state=spikeyArena,pairName=state.activePair===0?'LEFT PAIR':'RIGHT PAIR',nextName=state.activePair===0?'RIGHT PAIR':'LEFT PAIR';
- const remaining=duration=>Math.max(0,duration-state.timer).toFixed(1);
- let message='',color='#eaf5ff';
- if(state.phase==='warning'){message=pairName+' DROPS IN '+remaining(state.warningDuration)+'s';color='#ffbdc5'}
- else if(state.phase==='drop'){message=pairName+' DESCENDING '+remaining(state.dropDuration)+'s';color='#ff8c9c'}
- else if(state.phase==='hold'){message=pairName+' STAYS DOWN - LIFTS IN '+remaining(state.holdDuration)+'s';color='#ffffff'}
- else if(state.phase==='rise'){message=pairName+' LIFTING '+remaining(state.riseDuration)+'s';color='#c8e8ff'}
- else{message=nextName+' DROPS IN '+remaining(state.intervalDuration)+'s';color='#c8e8ff'}
- ctx.save();ctx.textAlign='center';ctx.font='900 13px system-ui';ctx.fillStyle=color;ctx.shadowColor='#080d18';ctx.shadowBlur=8;ctx.fillText(message,W/2,105);ctx.restore();
-}
+
 function drawTerrain(){
  if(activeMap===MAP_SPIKEY){drawSpikeyTerrain();return}
  if(activeMap===MAP_MADBALL){drawMadBallTerrain();return}
@@ -2979,7 +2983,7 @@ function draw(){
  for(const f of players)drawFighter(f);
  drawEffects();drawMadBall();
  ctx.restore();
- if(mode!=='menu'){drawHUD();drawCallout();drawMadBallStatus();drawSpikeyStatus()}
+ if(mode!=='menu'){drawHUD();drawCallout();drawMadBallStatus()}
  else{
   ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';
   ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';
