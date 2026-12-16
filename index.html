@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 11</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 12</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -1516,6 +1516,14 @@ function updateDash(f){
   if(f.dashTimer===0){const v=pelvis.x-pelvis.px;pelvis.px=pelvis.x-f.dashDir*Math.min(Math.abs(v),TUNE.dashBrakeSpeed)}
  }
 }
+function middleBallFellIntoEndPit(f){
+ const p=f.nodes.pelvis;
+ if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return false;
+ const outsideIsland=p.x<MIDDLEBALL_GROUND_START||p.x>MIDDLEBALL_GROUND_END;
+ // The empty space beside either island edge is lethal once the fighter
+ // has fallen clearly below the grass line.
+ return outsideIsland&&p.y>MIDDLEBALL_FLOOR+48;
+}
 function middleBallFighterIsLost(f){
  const p=f.nodes.pelvis;
  if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return true;
@@ -1640,9 +1648,14 @@ function updateFighter(f,other){
   if(f.grounded&&f.x>MIDDLEBALL_GROUND_START+35&&f.x<MIDDLEBALL_GROUND_END-35&&Number.isFinite(groundY(f.x))&&Number.isFinite(f.y)){
    f.lastSafeX=f.x;f.lastSafeY=f.y;
   }
-  if(middleBallFighterIsLost(f)){
+  // The open end pits are lethal. Check them before off-screen recovery so
+  // falling through either gap never respawns a fighter on the island.
+  if(middleBallFellIntoEndPit(f)){
+   f.middleBallLostTimer=0;
+   killFighter(f,false);
+  }else if(middleBallFighterIsLost(f)){
    f.middleBallLostTimer=(f.middleBallLostTimer||0)+STEP;
-   // Allow the launch to finish and a natural fall to happen before recovery.
+   // Allow launches and genuinely broken ragdolls to settle before recovery.
    if(f.middleBallLostTimer>=.85)recoverMiddleBallFighter(f);
   }else f.middleBallLostTimer=0;
  }else if(f.y>H+280||f.x< -50||f.x>WORLD+50){
