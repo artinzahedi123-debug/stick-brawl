@@ -71,7 +71,7 @@ html,body{background:#081322}body{padding:18px;background:radial-gradient(ellips
 <div class="shell">
 <header><div class="brand-lockup"><svg class="brand-mini" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="brand">STICK BRAWL</div></div><div class="head-actions"><button id="soundBtn" aria-pressed="true">SOUND: ON (M)</button><button id="fullscreenBtn" type="button" aria-pressed="false">FULLSCREEN</button><button id="resetBtn">MAIN MENU</button></div></header>
 <div class="stage"><canvas id="game" width="1000" height="580" aria-label="Stick Brawl game"></canvas><div class="overlay" id="overlay">
-<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 12</div></section>
+<section class="menu-home" id="menuHome"><svg class="home-logo" viewBox="0 0 100 100" role="img" aria-label="Stick figure logo"><circle cx="50" cy="15" r="9" fill="#eff7ff"/><path d="M50 27 L47 53 L27 79 M47 53 L69 79 M49 35 L25 48 M49 35 L76 24" fill="none" stroke="#eff7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 21 L82 12" fill="none" stroke="#52bdff" stroke-width="4" stroke-linecap="round"/></svg><h1 id="overlayTitle">STICK BRAWL</h1><p id="overlayText"></p><div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY ↗</button></div><div class="version-label">VERSION 13</div></section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 5 ARENAS</div></div>
 <section class="browser-section" id="modeSection"><div class="section-heading"><h3>GAME MODES</h3><span>Pick how the brawl begins</span></div><div class="mode-grid" id="modeCards"></div></section>
@@ -3424,6 +3424,16 @@ function drawHUD(){
  ctx.textAlign='left';ctx.restore();
 }
 function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,punchIn=1+Math.sin(Math.min(1,t*5)*Math.PI)*.16;ctx.save();ctx.globalAlpha=clamp(calloutTimer*2,0,1);ctx.translate(W/2,H*.34);ctx.scale(punchIn,punchIn);ctx.textAlign='center';ctx.font='1000 40px system-ui';ctx.fillStyle='#effaff';ctx.strokeStyle='#20344d';ctx.lineWidth=5;ctx.shadowColor='#62caff';ctx.shadowBlur=20;ctx.strokeText(callout,0,0);ctx.fillText(callout,0,0);ctx.restore()}
+function drawFPSCounter(){
+ const label=frameRateValue>0?'FPS '+frameRateValue:'FPS --';
+ ctx.save();
+ ctx.font='700 10px ui-monospace, SFMono-Regular, Consolas, monospace';
+ const width=ctx.measureText(label).width+16,x=W-width-12,y=H-29;
+ ctx.fillStyle='rgba(3,9,16,.78)';ctx.fillRect(x,y,width,19);
+ ctx.strokeStyle='rgba(161,190,218,.22)';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,width-1,18);
+ ctx.fillStyle='#dce9f7';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(label,x+8,y+9.5);
+ ctx.restore();
+}
 function draw(){
  ctx.clearRect(0,0,W,H);ctx.save();
  if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));
@@ -3437,7 +3447,7 @@ function draw(){
  for(const f of players)drawFighter(f);
  drawEffects();drawMadBall();drawMiddleBall();
  ctx.restore();
- if(mode!=='menu'){drawHUD();drawCallout();drawMadBallStatus();drawMiddleBallStatus()}
+ if(mode!=='menu'){drawHUD();drawCallout();drawMadBallStatus();drawMiddleBallStatus();if(mode==='one'||mode==='two'||mode==='classic')drawFPSCounter()}
  else{
   ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';
   ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';
@@ -3446,8 +3456,19 @@ function draw(){
  ctx.restore();
 }
 
+let frameRateValue=0,frameRateFrames=0,frameRateWindowStart=null;
+function sampleFrameRate(now){
+ if(frameRateWindowStart===null)frameRateWindowStart=now;
+ frameRateFrames++;
+ const elapsedMs=now-frameRateWindowStart;
+ if(elapsedMs>=500){
+  frameRateValue=Math.round(frameRateFrames*1000/elapsedMs);
+  frameRateFrames=0;frameRateWindowStart=now;
+ }
+}
+
 // Fixed 60 Hz simulation keeps constraints and springs stable across screens.
-function frame(now){const elapsed=lastTime?Math.min(.05,(now-lastTime)/1000):STEP;lastTime=now;
+function frame(now){sampleFrameRate(now);const elapsed=lastTime?Math.min(.05,(now-lastTime)/1000):STEP;lastTime=now;
  if(hitStop>0){hitStop=Math.max(0,hitStop-elapsed);accumulator=0}else{
   let timeScale=1;if(slowTimer>0){timeScale=TUNE.killSlowMotion;slowTimer=Math.max(0,slowTimer-elapsed)}
   accumulator+=elapsed*timeScale;let steps=0;while(accumulator>=STEP&&steps<4){update(STEP);accumulator-=STEP;steps++;if(hitStop>0)break}
