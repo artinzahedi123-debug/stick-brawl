@@ -56,3 +56,8 @@ https://wsos.app/music/gravel-groove-engine
 - **Pistol:** uses the supplied MrFriends clip, restarted for each bullet.
 - **RPG:** uses the supplied `1218.MP3` clip once for each rocket launch.
 - The weapon clips are stored in `assets/audio/` and follow the existing SOUND toggle. The RPG impact/explosion sound remains separate.
+
+
+## Version 33 weapon audio timing
+
+The rifle and pistol samples have their short leading-silence sections removed so the shot transient starts immediately on each bullet event. The RPG retains the full `1218.MP3` recording for each launch.

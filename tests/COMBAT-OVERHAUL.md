@@ -101,3 +101,11 @@ The Version 30 lunge values are intentionally a substantial step up from Version
 - [ ] SOUND OFF immediately pauses/mutes weapon samples; SOUND ON restores them.
 - [ ] Shotgun, sniper, katana, lightsaber, pickup and other existing sounds remain unchanged.
 - [ ] Gravel Groove Engine background music remains at 16% volume and continues to loop.
+
+
+## Version 33 weapon audio timing
+
+- [ ] Rifle shot begins immediately on every automatic-fire bullet event.
+- [ ] Pistol shot begins immediately on every pistol bullet event, without the source clip's leading silence.
+- [ ] The automatic-fire samples restart cleanly at the weapon's existing firing cadence.
+- [ ] RPG retains the full `1218.MP3` sample for each launch.
