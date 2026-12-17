@@ -197,7 +197,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:1000/580;background:#0c
 </div>
 <div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY</button></div>
 <div class="home-hint">GRAB A WEAPON · KEEP YOUR BALANCE · OWN THE ARENA</div>
-<div class="version-label">VERSION 22</div>
+<div class="version-label">VERSION 23</div>
 </section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 6 ARENAS</div></div>
@@ -269,6 +269,7 @@ const fullscreenBtn=document.getElementById('fullscreenBtn');
 const pauseMenu=document.getElementById('pauseMenu');
 const pauseResumeBtn=document.getElementById('pauseResume');
 const W=1000,H=580,WORLD=2300,VIEW_WORLD=1900,MAP_LAYOUT_SCALE=WORLD/1900,STEP=1/60,MAX_HEALTH=220,LIGHTSABER_BLADE_LENGTH=84;
+const REGEN_DELAY_SECONDS=5,REGEN_RATE=4,REGEN_BUDGET=35,REGEN_HEALTH_GAP=20;
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
@@ -856,6 +857,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
   impactMeter:0,stunTimer:0,lightsaberStunCooldown:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   wallJumpCooldown:0,shotgunRecoilFrames:0,weaponRecoilFrames:0,weaponRecoilAngle:0,weaponRecoilSpeed:22,
+   regenDelay:0,regenRecovered:0,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
 
@@ -2426,6 +2428,26 @@ function tryMelee(attacker,target,kind){
  if(hitEnemySnakeWithMelee(attacker,kind))connected=true;
  return connected;
 }
+function regenerationCeiling(f){return Math.max(0,(f.maxHealth||MAX_HEALTH)-REGEN_HEALTH_GAP)}
+function registerPlayerCombatDamage(source,target){
+ if(!source||!target||source===target||source.id===target.id)return;
+ // Both sides must disengage: landing a hit also delays the attacker's recovery.
+ target.regenDelay=REGEN_DELAY_SECONDS;
+ source.regenDelay=REGEN_DELAY_SECONDS;
+}
+function updateCombatRegeneration(dt){
+ if(mode==='menu'||mode==='finished'||roundEnding)return;
+ for(const f of players){
+  if(!f.alive)continue;
+  if(f.regenDelay>0){f.regenDelay=Math.max(0,f.regenDelay-dt);continue;}
+  const ceiling=regenerationCeiling(f),budgetLeft=REGEN_BUDGET-f.regenRecovered;
+  if(f.health>=ceiling||budgetLeft<=.001)continue;
+  const restored=Math.min(REGEN_RATE*dt,budgetLeft,ceiling-f.health);
+  if(restored<=0)continue;
+  f.health=Math.min(ceiling,f.health+restored);
+  f.regenRecovered=Math.min(REGEN_BUDGET,f.regenRecovered+restored);
+ }
+}
 function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  if(!target.alive)return;
  const lightRifleBullet=kind==='bullet'&&hitInfo?.automaticRifle===true;
@@ -2448,6 +2470,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  const rawAmount=facingBlock?(guardBreak?Math.ceil(damage*.62):Math.max(1,Math.ceil(damage*.24))):damage;
  const amount=rawAmount;
  target.health=Math.max(0,target.health-amount);target.flash=7;
+  if(amount>0)registerPlayerCombatDamage(source,target);
  const dir=Math.sign(target.x-source.x)||source.dir;
  if(facingBlock){
   const guardImpulse=lightRifleBullet?knockback*.08:guardBreak?knockback*.34:knockback*.13;
@@ -2870,7 +2893,7 @@ function explodeRocket(rocket,x,y,directTarget=null){
   const baseDamage=directHit?60:Math.round(8+20*falloff);
   const damage=self?0:Math.max(1,Math.round(baseDamage*(guarded?.58:1)));
   if(damage>0){
-   f.health=Math.max(0,f.health-damage);f.flash=8;f.stunTimer=Math.max(f.stunTimer,directHit?10:5+Math.round(falloff*4));f.muscleShock=Math.max(f.muscleShock,.82);f.impactMeter=Math.min(6,f.impactMeter+(directHit?3.5:2.65)*falloff);
+   f.health=Math.max(0,f.health-damage);if(owner)registerPlayerCombatDamage(owner,f);f.flash=8;f.stunTimer=Math.max(f.stunTimer,directHit?10:5+Math.round(falloff*4));f.muscleShock=Math.max(f.muscleShock,.82);f.impactMeter=Math.min(6,f.impactMeter+(directHit?3.5:2.65)*falloff);
    if(f.aiBrain&&owner&&owner.alive){f.aiBrain.retaliateId=owner.id;f.aiBrain.retaliateTimer=rand(75,130)}
    if(f.weapon&&falloff>.55&&Math.random()<.20*falloff)dropWeapon(f,horizontalDir*(1.5+falloff),-2.2);
   }
@@ -3011,7 +3034,7 @@ function updateLightsaberBurns(){
  for(const f of players){if(!f.burn)continue;if(!f.alive){f.burn=null;continue}
   const burn=f.burn;burn.timer--;burn.fxTimer--;
   if(burn.fxTimer<=0){const node=f.nodes[Math.random()<.5?'chest':'shoulder'+(Math.random()<.5?'L':'R')];addParticle({x:node.x+rand(-4,4),y:node.y+rand(-5,5),vx:rand(-.7,.7),vy:rand(-1.8,-.4),life:rand(8,14),max:14,color:Math.random()<.5?'#ff3c4f':'#ffad62',size:rand(1.5,2.8),kind:'streak',length:rand(2,5)});burn.fxTimer=5}
-  if(burn.timer>0)continue;f.health=Math.max(0,f.health-1);f.flash=Math.max(f.flash,2);spawnSaberSparks(f.nodes.chest.x,f.nodes.chest.y,3);burn.ticksLeft--;
+  if(burn.timer>0)continue;f.health=Math.max(0,f.health-1);registerPlayerCombatDamage(players.find(p=>p.id===burn.sourceId),f);f.flash=Math.max(f.flash,2);spawnSaberSparks(f.nodes.chest.x,f.nodes.chest.y,3);burn.ticksLeft--;
   if(f.health<=0){const source=players.find(p=>p.id===burn.sourceId);killFighter(f,true,Math.sign(f.x-(source?source.x:f.x-1))||-1);f.burn=null;continue}
   if(burn.ticksLeft<=0)f.burn=null;else burn.timer=15;
  }
@@ -3449,7 +3472,7 @@ function update(dt){
  if(mode==='menu'||mode==='finished')return;
  advanceMadBall(dt);updateSpikeyArena(dt);updateMiddleBall(dt);updateCratePillars(dt);
  updateOriginalBoxes();updateArenaCrate();carryFightersWithMovingSupports();resolveSpikeyCrushes();
- for(const f of players)updateFighter(f,getCombatTarget(f));applyCratePillarBodyHits();updateLightsaberBurns();updateSaberTrails();collideFighters();resolveSpikeyCrushes();resolveMadBallHits();updateArenaLaser(dt);updateBullets();resolveMiddleBallHits();updateRockets();updateSnakes();updatePoisonEffects();updatePickups();updateCasings();updateParticles();
+ for(const f of players)updateFighter(f,getCombatTarget(f));applyCratePillarBodyHits();updateLightsaberBurns();updateSaberTrails();collideFighters();resolveSpikeyCrushes();resolveMadBallHits();updateArenaLaser(dt);updateBullets();resolveMiddleBallHits();updateRockets();updateSnakes();updatePoisonEffects();updatePickups();updateCasings();updateParticles();updateCombatRegeneration(dt);
  // Count every weapon pickup on the map, whether it is falling or settled.
  // Pause the spawn clock while the map is full; resume when one is collected.
  if(weaponMapCount()<TUNE.maxMapWeapons){crateTimer-=dt;if(crateTimer<=0)spawnWeaponDrop();}
@@ -4153,6 +4176,15 @@ function drawEffects(){
 }
 function drawCrown(x,y){ctx.save();ctx.translate(x-cameraX,y);ctx.fillStyle='#ffe17e';ctx.strokeStyle='#fff0b0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(-9,-11);ctx.lineTo(-3,-5);ctx.lineTo(0,-13);ctx.lineTo(4,-5);ctx.lineTo(10,-11);ctx.lineTo(9,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
 function fighterWeaponLabel(f){return f.weapon==='RPG'?'RPG × '+(f.weaponAmmo||0):(f.weapon||'FISTS').toUpperCase()}
+function fighterRegenStatus(f){
+ if(!f||!f.alive||f.regenRecovered>=REGEN_BUDGET-.001||f.health>=regenerationCeiling(f)-.001)return '';
+ return f.regenDelay>0?'REGEN IN '+f.regenDelay.toFixed(1)+'s':'REGENERATING +4 HP/s';
+}
+function drawRegenStatus(f,x,y,align='left'){
+ const label=fighterRegenStatus(f);if(!label)return;
+ ctx.save();ctx.textAlign=align;ctx.font='900 7px system-ui';
+ ctx.fillStyle=f.regenDelay>0?'#f1d27a':'#a8ec65';ctx.fillText(label,x,y);ctx.restore();
+}
 function drawHUD(){
  const mapWeapons=weaponMapCount();
  function plate(x,y,w,h,color,alpha=.92){
@@ -4179,6 +4211,7 @@ function drawHUD(){
    bar(x+10,35,slotW-20,9,f.health/(f.maxHealth||MAX_HEALTH),color);
    ctx.font='900 8px system-ui';ctx.fillStyle=f.alive?'#f1e5d4':'#9d8d9d';
    ctx.fillText(fighterWeaponLabel(f)+(f.alive?'':'  ·  OUT'),x+10,59);
+   drawRegenStatus(f,x+slotW-10,29,'right');
    if(f.alive&&Math.max(...score)>0&&score[i]===Math.max(...score))drawCrown(f.x,f.nodes.head.y-20);
   }
   ctx.textAlign='center';ctx.font='1000 9px system-ui';ctx.fillStyle=mapWeapons>=TUNE.maxMapWeapons?'#ffe16b':'#d9cbd0';
@@ -4188,12 +4221,12 @@ function drawHUD(){
  const l=players[0],r=players[1];
  plate(14,10,342,69,'#ef596d',.95);
  plate(W-356,10,342,69,'#62e1ed',.95);
- ctx.textAlign='left';ctx.font='1000 12px system-ui';ctx.fillStyle='#ff6678';ctx.fillText('RED  /  '+score[0],27,25);
+ ctx.textAlign='left';ctx.font='1000 12px system-ui';ctx.fillStyle='#ff6678';ctx.fillText('RED  /  '+score[0],27,25);drawRegenStatus(l,342,25,'right');
  ctx.fillStyle='#fff0d7';ctx.font='900 9px system-ui';ctx.fillText(fighterWeaponLabel(l),27,69);
  bar(27,32,315,13,l.health/MAX_HEALTH,'#f14c66');
  ctx.fillStyle=l.dashCooldown<=0?'#a9ec65':'#c5b6c5';ctx.font='900 8px system-ui';
  ctx.fillText(l.dashCooldown<=0?'DASH READY':'DASH '+(l.dashCooldown/60).toFixed(1)+'s',27,57);
- ctx.textAlign='right';ctx.font='1000 12px system-ui';ctx.fillStyle='#65e5ee';ctx.fillText('BLUE  /  '+score[1],W-27,25);
+ ctx.textAlign='right';ctx.font='1000 12px system-ui';ctx.fillStyle='#65e5ee';ctx.fillText('BLUE  /  '+score[1],W-27,25);drawRegenStatus(r,W-357,25,'left');
  ctx.fillStyle='#fff0d7';ctx.font='900 9px system-ui';ctx.fillText(fighterWeaponLabel(r),W-27,69);
  bar(W-342,32,315,13,r.health/MAX_HEALTH,'#61dfe9');
  ctx.fillStyle=r.dashCooldown<=0?'#a9ec65':'#c5b6c5';ctx.font='900 8px system-ui';
