@@ -55,4 +55,14 @@ This is a manual gameplay checklist for the combat and movement overhaul. Run it
 
 For a repeatable comparison, record attack hit rate, average defender displacement after punch/kick, attacker displacement during the first 10 frames after a clean hit, time spent unable to control a fighter, and average FPS. Compare on the same arena, mode, browser and machine before and after tuning. Change one major value group at a time.
 
+## Version 29 forward-momentum tuning
+
+- [ ] Punch and kick startup lunges are clearly stronger than Version 28.
+- [ ] Active punches allow forward speeds up to the dedicated punch limit.
+- [ ] Active kicks allow forward speeds up to the dedicated kick limit.
+- [ ] Ground friction does not immediately erase a melee lunge when the movement key is released.
+- [ ] A confirmed clean hit carries the attacker forward for a short window.
+- [ ] Momentum settles back to the normal movement speed cap after the carry window ends.
+- [ ] Backward movement, weapon recoil and dash speed remain correctly limited.
+
 The checklist is not a claim that these gameplay tests have already been performed. Syntax and structural checks are separate from a real browser playthrough.

@@ -15,6 +15,7 @@ function applyAttackLunge(f,kind){
  }else if(kind==='kick'&&airborne){
   vertical=.14;
  }
+ f.meleeMomentumTimer=TUNE.meleeMomentumCarryFrames;
  impulseNode(f.nodes.pelvis,dir*forward,vertical*.32);
  impulseNode(f.nodes.chest,dir*forward*.52,vertical);
  const front=dir>0?'R':'L';
@@ -205,6 +206,7 @@ function updateFighter(f,other){
  f.block=f.guardTimer>0;
  if(f.grounded){f.airDashUsed=false;f.airPunchChainCount=0;}
  f.cool.punch=Math.max(0,f.cool.punch-1);f.cool.kick=Math.max(0,f.cool.kick-1);f.cool.weapon=Math.max(0,f.cool.weapon-1);f.pickupCooldown=Math.max(0,f.pickupCooldown-1);
+ if(f.meleeMomentumTimer>0)f.meleeMomentumTimer--;
  if(f.wallJumpCooldown>0)f.wallJumpCooldown--;
  f.attack.punch=Math.max(0,f.attack.punch-1);f.attack.kick=Math.max(0,f.attack.kick-1);f.attack.katana=Math.max(0,f.attack.katana-1);f.attack.lightsaber=Math.max(0,f.attack.lightsaber-1);
  f.moveInput=(c.right?1:0)-(c.left?1:0);
@@ -221,14 +223,22 @@ function updateFighter(f,other){
  // Ground dash is initiated before normal movement is applied.
  if(c.dash&&f.dashCooldown<=0)startDash(f);
  if(f.moveInput&&f.dashTimer<=0){impulseNode(pelvis,f.moveInput*(f.grounded?TUNE.groundedControl:TUNE.airControl),0);impulseNode(f.nodes.chest,f.moveInput*(f.grounded?.035:.018),0)}
- else if(!f.moveInput&&f.dashTimer<=0){const vx=pelvis.x-pelvis.px;pelvis.px=pelvis.x-vx*(f.grounded?.77:.985)}
+ else if(!f.moveInput&&f.dashTimer<=0){
+  const vx=pelvis.x-pelvis.px;
+  const meleeCarry=f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0;
+  const retention=meleeCarry?(f.grounded?TUNE.meleeGroundMomentumRetention:TUNE.meleeAirMomentumRetention):(f.grounded?.77:.985);
+  pelvis.px=pelvis.x-vx*retention;
+ }
  if(f.shotgunRecoilFrames>0)f.shotgunRecoilFrames--;
  if(f.weaponRecoilFrames>0)f.weaponRecoilFrames--;
  f.weaponRecoilAngle=(f.weaponRecoilAngle||0)*.84;
  const rootSpeed=pelvis.x-pelvis.px;
  // Preserve strong weapon kickback for a short window instead of flattening
  // it with the normal running speed cap.
- const speedLimit=f.shotgunRecoilFrames>0?52:f.weaponRecoilFrames>0?Math.max(18,f.weaponRecoilSpeed||22):13.2;
+ const meleeSpeedLimit=f.attack.kick>0?TUNE.kickMomentumSpeedLimit:
+  f.attack.punch>0?TUNE.punchMomentumSpeedLimit:
+  f.meleeMomentumTimer>0?TUNE.meleeMomentumCarrySpeedLimit:13.2;
+ const speedLimit=f.shotgunRecoilFrames>0?52:f.weaponRecoilFrames>0?Math.max(18,f.weaponRecoilSpeed||22):Math.max(13.2,meleeSpeedLimit);
  if(Math.abs(rootSpeed)>speedLimit&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*speedLimit;
  if(c.jump)f.jumpBuffer=8;else if(f.jumpBuffer>0)f.jumpBuffer--;
  if(!c.jump&&!f.jumpBuffer)f.jumpInputConsumed=false;

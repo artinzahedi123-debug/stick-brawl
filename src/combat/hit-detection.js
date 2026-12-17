@@ -104,6 +104,7 @@ function applyMeleeRotation(target,dir,kind,hitInfo=null,scale=1){
 }
 function applyMeleeFollowThrough(attacker,kind){
  const dir=attacker.dir||1,amount=kind==='kick'?TUNE.kickFollowThrough:TUNE.punchFollowThrough;
+ attacker.meleeMomentumTimer=TUNE.meleeMomentumCarryFrames;
  impulseNode(root(attacker),dir*amount,kind==='kick'?.04:-.015);
  impulseNode(attacker.nodes.chest,dir*amount*.62,kind==='kick'?.08:-.02);
  if(kind==='kick'){
