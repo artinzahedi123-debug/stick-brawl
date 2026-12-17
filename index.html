@@ -197,7 +197,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:1000/580;background:#0c
 </div>
 <div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY</button></div>
 <div class="home-hint">GRAB A WEAPON · KEEP YOUR BALANCE · OWN THE ARENA</div>
-<div class="version-label">VERSION 24</div>
+<div class="version-label">VERSION 25</div>
 </section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 6 ARENAS</div></div>
@@ -263,6 +263,32 @@ const TUNE={
   knockdownFrames:24,
   getUpFrames:18
 };
+
+// Weapon rarity and spawn weights live in one catalogue. When adding a weapon,
+// register its rarity and integer drop weight here after reviewing damage, range,
+// crowd control and any unique mechanics. All weights below total 100.
+const WEAPON_RARITY_TIERS=Object.freeze({
+ Common:{label:'COMMON',color:'#aab1bb',glow:2},
+ Uncommon:{label:'UNCOMMON',color:'#70d894',glow:6},
+ Rare:{label:'RARE',color:'#63d8ef',glow:9},
+ Epic:{label:'EPIC',color:'#c18bff',glow:13},
+ Exotic:{label:'EXOTIC',color:'#ffd45a',glow:19}
+});
+const WEAPON_CATALOG=Object.freeze({
+ 'Pistol':{rarity:'Common',weight:32},
+ 'Assault Rifle':{rarity:'Uncommon',weight:15},
+ 'Katana':{rarity:'Uncommon',weight:13},
+ 'Sawed-Off Shotgun':{rarity:'Rare',weight:10},
+ 'Snake Launcher':{rarity:'Rare',weight:11},
+ 'RPG':{rarity:'Epic',weight:9},
+ 'Sniper':{rarity:'Epic',weight:8},
+ 'Lightsaber':{rarity:'Exotic',weight:2}
+});
+function weaponRarityInfo(weapon){
+ const definition=WEAPON_CATALOG[weapon];
+ const tier=WEAPON_RARITY_TIERS[definition?.rarity||'Common'];
+ return{rarity:definition?.rarity||'Common',weight:definition?.weight||0,...tier};
+}
 
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const overlay=document.getElementById('overlay'),overlayTitle=document.getElementById('overlayTitle'),overlayText=document.getElementById('overlayText'),overlayActions=document.getElementById('overlayActions');
@@ -1147,7 +1173,7 @@ function resetRound(){
  boxes=(activeMap===MAP_ORIGINAL?ORIGINAL_BOXES:activeMap===MAP_LASER?LASER_BOXES:[]).map(b=>({...b,vx:0,vy:0,prevX:b.x,prevY:b.y}));
  arenaCrate={x:center-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
  arenaLaser.angle=Math.PI/2;
- bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];poisonEffects=[];particles=[];casings=[];slashes=[];saberTrails=[];weaponSpawnBag=[];crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
+ bullets=[];rockets=[];explosions=[];pickups=[];snakes=[];poisonEffects=[];particles=[];casings=[];slashes=[];saberTrails=[];weaponSpawnBag=[];lastSpawnWeapon=null;crateTimer=rand(TUNE.firstWeaponSpawnMin,TUNE.firstWeaponSpawnMax);callout='';calloutTimer=0;cameraX=0;
 
 }
 function setPaused(next){
@@ -2674,20 +2700,31 @@ function dropWeapon(f,vx=0,vy=-1.8){
  f.weapon=null;f.weaponAmmo=0;
 }
 
-// Cycle through a shuffled weapon set so pistols, rifles and katanas all
-// appear regularly instead of allowing long random streaks of one weapon.
-let weaponSpawnBag=[];
+// A shuffled 100-drop bag preserves the agreed long-run percentages while
+// avoiding streaks caused by independent random rolls. Refill after 100 drops.
+// Unregistered future weapons intentionally receive no spawn weight until added
+// to WEAPON_CATALOG with a rarity and balance-appropriate weight.
+let weaponSpawnBag=[],lastSpawnWeapon=null;
 function nextSpawnWeapon(){
  if(!weaponSpawnBag.length){
-  weaponSpawnBag=['Pistol','Assault Rifle','Katana','Snake Launcher','Sawed-Off Shotgun','RPG','Sniper'];
+  for(const [weapon,definition] of Object.entries(WEAPON_CATALOG)){
+   for(let i=0;i<definition.weight;i++)weaponSpawnBag.push(weapon);
+  }
   for(let i=weaponSpawnBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[weaponSpawnBag[i],weaponSpawnBag[j]]=[weaponSpawnBag[j],weaponSpawnBag[i]]}
  }
- return weaponSpawnBag.pop();
+ const lastIndex=weaponSpawnBag.length-1;
+ if(lastIndex>0&&weaponSpawnBag[lastIndex]===lastSpawnWeapon){
+  const swapIndex=weaponSpawnBag.findIndex((name,index)=>index!==lastIndex&&name!==lastSpawnWeapon);
+  if(swapIndex>=0)[weaponSpawnBag[swapIndex],weaponSpawnBag[lastIndex]]=[weaponSpawnBag[lastIndex],weaponSpawnBag[swapIndex]];
+ }
+ const weapon=weaponSpawnBag.pop()||'Pistol';
+ lastSpawnWeapon=weapon;
+ return weapon;
 }
 function spawnWeaponDrop(){
  if(weaponMapCount()>=TUNE.maxMapWeapons)return false;
  const x=activeMap===MAP_CRATEPILLARS?(()=>{const supports=cratePillars.filter(p=>!p.collapsed);const p=supports.length?supports[Math.floor(Math.random()*supports.length)]:cratePillars[Math.floor(Math.random()*cratePillars.length)];return p?p.center+rand(-8,8):WORLD/2})():activeMap===MAP_MIDDLEBALL?rand(Math.max(MIDDLEBALL_GROUND_START+35,cameraX+90),Math.min(MIDDLEBALL_GROUND_END-35,cameraX+W-90)):rand(cameraX+90,Math.min(WORLD-90,cameraX+W-90));
- const weapon=Math.random()<.02?'Lightsaber':nextSpawnWeapon();
+ const weapon=nextSpawnWeapon();
  pickups.push({type:'weapon',weapon,ammo:weapon==='RPG'?3:weapon==='Sniper'?5:0,x,y:-22,vx:rand(-.35,.35),vy:0,angle:rand(-.25,.25),spin:rand(-.045,.045),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
  crateTimer=rand(TUNE.weaponSpawnMin,TUNE.weaponSpawnMax);
  return true;
@@ -2699,7 +2736,7 @@ function pickupWeapon(f,q,index){
  f.weapon=picked;f.pickupCooldown=TUNE.weaponPickupCooldown;f.weaponAmmo=picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):picked==='Sniper'?(Number.isFinite(q.ammo)?q.ammo:5):0;
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ff334d':'#9ceeff',picked==='Lightsaber'?18:13);
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ffe1e5':'#fff0ba',5);
- callout=picked.toUpperCase()+'!';calloutTimer=.7;calloutAge=0;
+ callout=weaponRarityInfo(picked).label+' '+picked.toUpperCase()+'!';calloutTimer=.9;calloutAge=0;
  sfx(picked==='Lightsaber'?'lightsaberIgnite':'pickup');pickups.splice(index,1);
 }
 function pointSegmentDistanceSq(px,py,ax,ay,bx,by){
@@ -4171,16 +4208,29 @@ function drawFighter(f){
 }
 function drawWeaponShape(q){
  ctx.save();ctx.translate(q.x-cameraX,q.y);ctx.rotate(q.angle||0);
- ctx.shadowColor=q.weapon==='Lightsaber'?'#ff1a38':q.weapon==='Snake Launcher'?'#45ff79':q.weapon==='RPG'?'#c4d19a':q.weapon==='Sniper'?'#ff365c':'#96abc0';
- ctx.shadowBlur=q.weapon==='Lightsaber'?20:q.weapon==='Snake Launcher'?13:q.weapon==='Sniper'?15:8;
+ const rarity=weaponRarityInfo(q.weapon);ctx.shadowColor=rarity.color;
+ ctx.shadowBlur=rarity.glow;
  drawWeaponSprite(q.weapon);
  ctx.restore();
 }
 function drawPickups(){
  for(const q of pickups){
-  const saber=q.weapon==='Lightsaber',sniper=q.weapon==='Sniper',label=sniper?'SNIPER':q.weapon==='Assault Rifle'?'RIFLE':q.weapon==='Snake Launcher'?'SNAKE LAUNCHER':q.weapon.toUpperCase();
-  if(q.falling){ctx.save();ctx.strokeStyle=saber?'rgba(255,48,70,.72)':q.weapon==='Snake Launcher'?'rgba(112,255,134,.45)':q.weapon==='RPG'?'rgba(255,171,101,.55)':sniper?'rgba(255,70,103,.62)':'rgba(196,226,255,.35)';ctx.lineWidth=saber?3:2;ctx.shadowColor=saber?'#ff1a38':'transparent';ctx.shadowBlur=saber?12:0;ctx.beginPath();ctx.moveTo(q.x-cameraX,q.y-8);ctx.lineTo(q.x-cameraX-q.vx*2,q.y-23);ctx.stroke();ctx.restore()}
-  ctx.save();ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle=saber?'#ff7d8d':q.weapon==='Snake Launcher'?'#9bffa8':q.weapon==='RPG'?'#d6e0bd':sniper?'#ff7188':'#dceaff';ctx.shadowColor=saber?'#ff1a38':'#07111f';ctx.shadowBlur=saber?9:5;ctx.fillText(label,q.x-cameraX,q.y-16);ctx.restore();drawWeaponShape(q);
+  const rarity=weaponRarityInfo(q.weapon);
+  const label=q.weapon==='Assault Rifle'?'RIFLE':q.weapon==='Snake Launcher'?'SNAKE LAUNCHER':q.weapon.toUpperCase();
+  const x=q.x-cameraX,tag=rarity.label+' · '+label,y=q.y-18;
+  if(q.falling){
+   ctx.save();ctx.globalAlpha=rarity.rarity==='Common'?.42:.72;ctx.strokeStyle=rarity.color;
+   ctx.lineWidth=rarity.rarity==='Exotic'?3.5:rarity.rarity==='Epic'?2.8:2;
+   ctx.shadowColor=rarity.color;ctx.shadowBlur=rarity.glow;
+   ctx.beginPath();ctx.moveTo(x,q.y-8);ctx.lineTo(x-q.vx*2,q.y-25);ctx.stroke();ctx.restore();
+  }
+  ctx.save();ctx.font='1000 8px system-ui';ctx.textAlign='center';
+  const width=ctx.measureText(tag).width+12,left=x-width*.5,top=y-8;
+  ctx.beginPath();ctx.moveTo(left+4,top);ctx.lineTo(left+width-3,top+1);ctx.lineTo(left+width,top+5);ctx.lineTo(left+width-2,top+16);ctx.lineTo(left+2,top+15);ctx.closePath();
+  ctx.fillStyle='rgba(8,10,29,.91)';ctx.strokeStyle=rarity.color;ctx.lineWidth=1;
+  ctx.shadowColor=rarity.color;ctx.shadowBlur=rarity.glow*.55;ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle=rarity.color;ctx.fillText(tag,x,y+3);ctx.restore();
+  drawWeaponShape(q);
  }
 }
 function drawSniperSights(){
@@ -4258,6 +4308,13 @@ function drawEffects(){
 }
 function drawCrown(x,y){ctx.save();ctx.translate(x-cameraX,y);ctx.fillStyle='#ffe17e';ctx.strokeStyle='#fff0b0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(-9,-11);ctx.lineTo(-3,-5);ctx.lineTo(0,-13);ctx.lineTo(4,-5);ctx.lineTo(10,-11);ctx.lineTo(9,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
 function fighterWeaponLabel(f){return f.weapon==='RPG'?'RPG × '+(f.weaponAmmo||0):f.weapon==='Sniper'?'SNIPER × '+(f.weaponAmmo||0):(f.weapon||'FISTS').toUpperCase()}
+function drawFighterWeaponLabel(f,x,y,align='left'){
+ const label=fighterWeaponLabel(f);
+ ctx.save();ctx.font='900 8px system-ui';ctx.textAlign=align;
+ ctx.fillStyle=f.weapon?weaponRarityInfo(f.weapon).color:'#d6cbd1';
+ ctx.fillText(f.weapon?weaponRarityInfo(f.weapon).label+' · '+label:label,x,y);
+ ctx.restore();
+}
 function fighterRegenStatus(f){
  if(!f||!f.alive||f.regenRecovered>=REGEN_BUDGET-.001||f.health>=regenerationCeiling(f)-.001)return '';
  return f.regenDelay>0?'REGEN IN '+f.regenDelay.toFixed(1)+'s':'REGENERATING +4 HP/s';
@@ -4292,7 +4349,8 @@ function drawHUD(){
    ctx.textAlign='left';ctx.font='1000 11px system-ui';ctx.fillStyle=color;ctx.fillText(names[i]+'  /  '+(score[i]||0),x+10,29);
    bar(x+10,35,slotW-20,9,f.health/(f.maxHealth||MAX_HEALTH),color);
    ctx.font='900 8px system-ui';ctx.fillStyle=f.alive?'#f1e5d4':'#9d8d9d';
-   ctx.fillText(fighterWeaponLabel(f)+(f.alive?'':'  ·  OUT'),x+10,59);
+   if(f.alive)drawFighterWeaponLabel(f,x+10,59,'left');
+   else ctx.fillText('OUT',x+10,59);
    drawRegenStatus(f,x+slotW-10,29,'right');
    if(f.alive&&Math.max(...score)>0&&score[i]===Math.max(...score))drawCrown(f.x,f.nodes.head.y-20);
   }
@@ -4304,12 +4362,12 @@ function drawHUD(){
  plate(14,10,342,69,'#ef596d',.95);
  plate(W-356,10,342,69,'#62e1ed',.95);
  ctx.textAlign='left';ctx.font='1000 12px system-ui';ctx.fillStyle='#ff6678';ctx.fillText('RED  /  '+score[0],27,25);drawRegenStatus(l,342,25,'right');
- ctx.fillStyle='#fff0d7';ctx.font='900 9px system-ui';ctx.fillText(fighterWeaponLabel(l),27,69);
+ ctx.font='900 9px system-ui';drawFighterWeaponLabel(l,27,69,'left');
  bar(27,32,315,13,l.health/MAX_HEALTH,'#f14c66');
  ctx.fillStyle=l.dashCooldown<=0?'#a9ec65':'#c5b6c5';ctx.font='900 8px system-ui';
  ctx.fillText(l.dashCooldown<=0?'DASH READY':'DASH '+(l.dashCooldown/60).toFixed(1)+'s',27,57);
  ctx.textAlign='right';ctx.font='1000 12px system-ui';ctx.fillStyle='#65e5ee';ctx.fillText('BLUE  /  '+score[1],W-27,25);drawRegenStatus(r,W-357,25,'left');
- ctx.fillStyle='#fff0d7';ctx.font='900 9px system-ui';ctx.fillText(fighterWeaponLabel(r),W-27,69);
+ ctx.font='900 9px system-ui';drawFighterWeaponLabel(r,W-27,69,'right');
  bar(W-342,32,315,13,r.health/MAX_HEALTH,'#61dfe9');
  ctx.fillStyle=r.dashCooldown<=0?'#a9ec65':'#c5b6c5';ctx.font='900 8px system-ui';
  ctx.fillText(r.dashCooldown<=0?'DASH READY':'DASH '+(r.dashCooldown/60).toFixed(1)+'s',W-27,57);
@@ -4321,7 +4379,7 @@ function drawHUD(){
  if(score[0]>score[1]&&l.alive)drawCrown(l.x,l.nodes.head.y-20);else if(score[1]>score[0]&&r.alive)drawCrown(r.x,r.nodes.head.y-20);
  ctx.textAlign='left';ctx.restore();
 }
-function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,punchIn=1+Math.sin(Math.min(1,t*5)*Math.PI)*.16;ctx.save();ctx.globalAlpha=clamp(calloutTimer*2,0,1);ctx.translate(W/2,H*.34);ctx.scale(punchIn,punchIn);ctx.textAlign='center';ctx.font='1000 40px system-ui';ctx.fillStyle='#fff0d2';ctx.strokeStyle='#6c1839';ctx.lineWidth=6;ctx.shadowColor='#f04a64';ctx.shadowBlur=18;ctx.strokeText(callout,0,0);ctx.fillText(callout,0,0);ctx.restore()}
+function drawCallout(){if(calloutTimer<=0)return;const t=1-calloutTimer/1.65,punchIn=1+Math.sin(Math.min(1,t*5)*Math.PI)*.16;const rarityKey=Object.keys(WEAPON_RARITY_TIERS).find(key=>callout.startsWith(key.toUpperCase()+' '));const color=rarityKey?WEAPON_RARITY_TIERS[rarityKey].color:'#fff0d2';ctx.save();ctx.globalAlpha=clamp(calloutTimer*2,0,1);ctx.translate(W/2,H*.34);ctx.scale(punchIn,punchIn);ctx.textAlign='center';ctx.font='1000 40px system-ui';ctx.fillStyle=color;ctx.strokeStyle=rarityKey?'#171329':'#6c1839';ctx.lineWidth=6;ctx.shadowColor=color;ctx.shadowBlur=rarityKey?20:18;ctx.strokeText(callout,0,0);ctx.fillText(callout,0,0);ctx.restore()}
 function drawFPSCounter(){
  const label=frameRateValue>0?'FPS '+frameRateValue:'FPS --';
  ctx.save();ctx.font='900 10px system-ui';const width=ctx.measureText(label).width+18,x=W-width-13,y=H-29;
