@@ -860,7 +860,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
 }
 
 let paused=false;
-let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],poisonEffects=[],particles=[],casings=[],slashes=[],saberTrails=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,cameraZoom=W/VIEW_WORLD,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
+let mode='menu',gameMode='two',players=[],bullets=[],rockets=[],explosions=[],pickups=[],snakes=[],poisonEffects=[],particles=[],casings=[],slashes=[],saberTrails=[],score=[0,0],round=1,callout='',calloutTimer=0,calloutAge=0,crateTimer=0,cameraX=0,cameraZoom=W/VIEW_WORLD,matchWinner=-1,roundEnding=false,roundTimer=0,hitStop=0,screenShake=0,screenShakePhase=0,slowTimer=0,accumulator=0,lastTime=0,aiFrame=0;
 const MAX_PARTICLES=240;
 let particleReplaceCursor=0;
 function addParticle(p){
@@ -2462,7 +2462,9 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
   }else if(!lightRifleBullet)spawnBurst(target.x-source.dir*14,target.y-26,'#ffe7a1',9);
   if(!lightRifleBullet)sfx('block');
   screenShake=Math.max(screenShake,lightRifleBullet?.12:guardBreak?4.0:1.8);
-  if(!lightRifleBullet)hitStop=Math.max(hitStop,guardBreak?3/60:2/60);
+  // A blocked jab should not freeze the whole simulation; keep a tiny impact pause for kicks.
+  const blockFreezeFrames=guardBreak?3:kind==='punch'?0:kind==='kick'?1:2;
+  if(!lightRifleBullet&&blockFreezeFrames>0)hitStop=Math.max(hitStop,blockFreezeFrames/60);
   if(target.health<=0)killFighter(target,true,dir);
   return;
  }
@@ -2480,7 +2482,10 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  if(!lightRifleBullet)spawnBurst(target.x,target.y-22,'#fff0da',4);
  if(!lightRifleBullet)sfx(kind==='lightsaber'?'lightsaberHit':kind==='kick'||kind==='katana'?'hit':'punch');
  screenShake=Math.max(screenShake,lightRifleBullet?.16:heavy?5:3.1);
- if(!lightRifleBullet)hitStop=Math.max(hitStop,(heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames)/60);
+ // Repeated fist hits were adding 3-4 frames of full-world freeze per contact.
+ // Keep punch motion continuous, give kicks one impact frame, and preserve heavier weapon hit-stop.
+ const impactFreezeFrames=kind==='punch'?0:kind==='kick'?1:heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames;
+ if(!lightRifleBullet&&impactFreezeFrames>0)hitStop=Math.max(hitStop,impactFreezeFrames/60);
  if(!lightRifleBullet&&target.impactMeter>=TUNE.knockdownImpactThreshold)triggerKnockdown(target,dir,clamp(knockback,1.4,3.5));
  if(target.health<=0)killFighter(target,true,dir);
 }
@@ -3479,7 +3484,6 @@ function update(dt){
  }
  if(calloutTimer>0){calloutTimer-=dt;calloutAge+=dt}
  updateCamera(dt);
- screenShake=Math.max(0,screenShake-dt*20);
 }
 
 // ================================================================
@@ -4211,9 +4215,16 @@ function drawFPSCounter(){
  ctx.fillStyle='#f6e6c9';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(label,x+8,y+9);ctx.restore();
 }
 function draw(){
- ctx.clearRect(0,0,W,H);ctx.save();
- if(screenShake>0)ctx.translate(rand(-screenShake,screenShake),rand(-screenShake,screenShake));
+ ctx.clearRect(0,0,W,H);
+ // Keep the atmospheric backdrop and HUD anchored. Only the arena layer receives impact shake.
  drawBackground();
+ ctx.save();
+ if(screenShake>.001){
+  const amount=screenShake,phase=screenShakePhase;
+  const shakeX=(Math.sin(phase)+.22*Math.sin(phase*1.83))*amount*.62;
+  const shakeY=(Math.cos(phase*1.27)+.18*Math.sin(phase*2.17))*amount*.48;
+  ctx.translate(shakeX,shakeY);
+ }
  const zoom=cameraZoom,top=88+(H-88-H*zoom)*.5;
  ctx.save();ctx.translate(0,top);ctx.scale(zoom,zoom);
  drawTerrain();
@@ -4223,14 +4234,14 @@ function draw(){
  drawPickups();drawBullets();drawRockets();drawSnakes();drawCasings();
  for(const f of players)drawFighter(f);
  drawEffects();drawMadBall();drawMiddleBall();
- ctx.restore();
+ ctx.restore();ctx.restore();
+ // Impact callouts, health bars and FPS stay steady instead of shaking with the arena.
  if(mode!=='menu'){drawHUD();drawCallout();drawMadBallStatus();drawMiddleBallStatus();if(mode==='one'||mode==='two'||mode==='classic')drawFPSCounter()}
  else{
   ctx.fillStyle='#eaf5ff';ctx.textAlign='center';ctx.font='900 36px system-ui';
   ctx.fillText('STICK BRAWL',W/2,H/2-85);ctx.font='15px system-ui';
   ctx.fillStyle='#aebfd7';ctx.fillText('Choose a mode to start',W/2,H/2-56);
  }
- ctx.restore();
 }
 
 let frameRateValue=0,frameRateFrames=0,frameRateWindowStart=null;
@@ -4252,6 +4263,9 @@ function frame(now){sampleFrameRate(now);const elapsed=lastTime?Math.min(.05,(no
    accumulator+=elapsed*timeScale;let steps=0;while(accumulator>=STEP&&steps<4){update(STEP);accumulator-=STEP;steps++;if(hitStop>0)break}
   }
  }else{accumulator=0;hitStop=0}
+ // Decay shake on wall-clock frame time, not simulation time, so hit-stop cannot pin the camera.
+ if(screenShake>.001){screenShake=Math.max(0,screenShake-elapsed*30);screenShakePhase+=elapsed*(48+screenShake*2.5)}
+ else{screenShake=0;screenShakePhase=0}
  draw();pressed.clear();pressedCodes.clear();requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
