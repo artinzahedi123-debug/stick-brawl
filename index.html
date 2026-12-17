@@ -197,7 +197,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:1000/580;background:#0c
 </div>
 <div class="home-actions" id="overlayActions"><button id="homePlay" type="button">PLAY</button></div>
 <div class="home-hint">GRAB A WEAPON · KEEP YOUR BALANCE · OWN THE ARENA</div>
-<div class="version-label">VERSION 23</div>
+<div class="version-label">VERSION 24</div>
 </section>
 <section class="menu-browser hidden" id="menuBrowser" aria-label="Match setup"><div class="browser-top"><div class="browser-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="7.5" r="5" fill="#eaf5ff"/><path d="M24 14 L22 28 L12 39 M22 28 L32 39 M23 19 L11 25 M23 19 L35 14" fill="none" stroke="#eaf5ff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>STICK BRAWL</div><nav class="browser-tabs"><button class="active" data-scroll="browserTop">ALL</button><button data-scroll="modeSection">GAME MODES</button><button data-scroll="arenaSection">ARENAS</button></nav><button class="browser-back" id="browserBack">← HOME</button></div>
 <div class="browser-scroll" id="browserScroll"><div class="browser-heading" id="browserTop"><div><p class="browser-eyebrow">MATCH SETUP / LOCAL PLAY</p><h2>Choose your fight</h2></div><div class="browser-count">3 MODES · 6 ARENAS</div></div>
@@ -231,6 +231,10 @@ const TUNE={
   rpgSpeed:10.8,
   rpgGravity:.035,
   rpgBlastRadius:148,
+  sniperBulletSpeed:48,
+  sniperMaxRange:1120,
+  sniperFireCooldown:90,
+  sniperLaserLength:1020,
   guardDuration:28,                // timed guard window in 60 Hz frames
   parryWindow:8,                   // early frames of a guard can perfectly parry
   guardCooldown:84,                // cooldown between guard attempts
@@ -792,6 +796,7 @@ function sfx(name){
   case'snake':tone(145,.16,'sawtooth',.08,310);noise(.08,.04,850);break;
   case'snakeHit':tone(190,.07,'triangle',.035,120);break;
   case'shot':tone(420,.07,'square',.075,125);noise(.065,.075,2500);break;
+  case'sniper':noise(.22,.19,2300);tone(118,.19,'sawtooth',.11,38);tone(680,.055,'triangle',.045,260);break;
   case'rpgLaunch':tone(205,.16,'sawtooth',.11,78);noise(.14,.075,720);tone(520,.07,'triangle',.045,180);break;
   case'rpgBoom':tone(92,.34,'sawtooth',.18,28);noise(.30,.18,560);tone(330,.16,'triangle',.065,74);break;
   case'katana':tone(720,.13,'sawtooth',.055,260);noise(.09,.045,3200);break;
@@ -857,6 +862,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
   impactMeter:0,stunTimer:0,lightsaberStunCooldown:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   wallJumpCooldown:0,shotgunRecoilFrames:0,weaponRecoilFrames:0,weaponRecoilAngle:0,weaponRecoilSpeed:22,
+   sniperAimSlope:0,
    regenDelay:0,regenRecovered:0,
   aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
@@ -969,7 +975,7 @@ function poseTargets(f){
   if(f.attack.lightsaber>0){p['shoulder'+front]=[13,-30];p['elbow'+front]=[20,-34];p['hand'+front]=[27,-28]}
  }
  const recoil=clamp(f.weaponRecoilFrames/12,0,1);
- if(recoil>.015&&(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher')){
+ if(recoil>.015&&(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='Sniper')){
   const gunSide=f.dir>0?'R':'L',supportSide=gunSide==='R'?'L':'R';
   p.chest[0]-=5.5*recoil;p.chest[1]-=2.0*recoil;
   p.neck[0]-=7*recoil;p.head[0]-=4*recoil;
@@ -1266,6 +1272,7 @@ function aiWeaponQuality(name,range){
  if(name==='RPG')return range>175&&range<590?1.58:range>105&&range<650?1.12:.42;
  if(name==='Pistol')return range>85&&range<380?1.27:.88;
  if(name==='Snake Launcher')return range>145&&range<470?1.38:.82;
+ if(name==='Sniper')return range>230&&range<1080?1.82:range>140&&range<1120?1.12:.38;
  return 0;
 }
 function aiPickupLandingY(q){
@@ -1760,7 +1767,7 @@ function cratePillarAIPlan(f,o){
  const targetP=cratePillars.find(p=>p.ownerId===o.id&&!p.collapsed)||cratePillars
   .filter(p=>p.ownerId!==f.id&&!p.collapsed)
   .sort((a,b)=>Math.abs(a.center-f.x)-Math.abs(b.center-f.x))[0]||null;
- const firearm=['Pistol','Assault Rifle','Snake Launcher','RPG','Sawed-Off Shotgun'].includes(f.weapon);
+ const firearm=['Pistol','Assault Rifle','Snake Launcher','RPG','Sawed-Off Shotgun','Sniper'].includes(f.weapon);
  const threat=aiProjectileThreat(f),threatened=!!threat&&threat.frames<10;
  if(b.pillarRaidCooldown==null)b.pillarRaidCooldown=rand(25,75);
  b.pillarRaidCooldown=Math.max(0,b.pillarRaidCooldown-1);
@@ -1827,9 +1834,10 @@ function cratePillarAIPlan(f,o){
   const aimBlock=targets.reduce((best,block)=>!best||block.integrity<best.integrity?block:best,null);
   if(aimBlock){
    b.pillarAimId=targetP.id;b.pillarAimX=aimBlock.x+aimBlock.w*.5;b.pillarAimY=aimBlock.y+aimBlock.h*.52;
+   if(f.weapon==='Sniper')setSniperAimAtPoint(f,b.pillarAimX,b.pillarAimY);
    b.mode='sabotaging enemy crates';
    const range=Math.abs(b.pillarAimX-f.x);
-   const maxRange=f.weapon==='RPG'?720:f.weapon==='Assault Rifle'?720:f.weapon==='Snake Launcher'?650:f.weapon==='Sawed-Off Shotgun'?265:760;
+   const maxRange=f.weapon==='Sniper'?TUNE.sniperMaxRange:f.weapon==='RPG'?720:f.weapon==='Assault Rifle'?720:f.weapon==='Snake Launcher'?650:f.weapon==='Sawed-Off Shotgun'?265:760;
    const edgeMove=range>maxRange-35?Math.sign(b.pillarAimX-f.x):0;
    return{left:edgeMove<0,right:edgeMove>0,jump:false,dash:false,block:threatened&&threat.frames<7,
     punch:false,kick:false,use:range<maxRange&&f.cool.weapon<=1&&Math.random()<.92};
@@ -1888,10 +1896,10 @@ function aiThink(f,o){
  const pillarPlan=cratePillarAIPlan(f,o);if(pillarPlan)return pillarPlan;
 
  const dx=o.x-f.x,dist=Math.abs(dx),toward=Math.sign(dx)||f.dir||1,dy=o.y-f.y;
- const isRanged=f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='Sawed-Off Shotgun'||f.weapon==='RPG';
+ const isRanged=f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='Sawed-Off Shotgun'||f.weapon==='RPG'||f.weapon==='Sniper';
  const katana=f.weapon==='Katana',lightsaber=f.weapon==='Lightsaber',aggressive=b.personality==='aggressive',calm=b.personality==='conservative',chaotic=b.personality==='chaotic';
- const minRange=!f.weapon?42:f.weapon==='Sawed-Off Shotgun'?38:f.weapon==='Assault Rifle'?100:f.weapon==='Snake Launcher'?125:f.weapon==='RPG'?145:f.weapon==='Pistol'?90:lightsaber?34:38;
- const maxRange=!f.weapon?100:f.weapon==='Sawed-Off Shotgun'?205:f.weapon==='Assault Rifle'?520:f.weapon==='Snake Launcher'?455:f.weapon==='RPG'?640:f.weapon==='Pistol'?390:lightsaber?132:112;
+ const minRange=!f.weapon?42:f.weapon==='Sniper'?190:f.weapon==='Sawed-Off Shotgun'?38:f.weapon==='Assault Rifle'?100:f.weapon==='Snake Launcher'?125:f.weapon==='RPG'?145:f.weapon==='Pistol'?90:lightsaber?34:38;
+ const maxRange=!f.weapon?100:f.weapon==='Sniper'?TUNE.sniperMaxRange:f.weapon==='Sawed-Off Shotgun'?205:f.weapon==='Assault Rifle'?520:f.weapon==='Snake Launcher'?455:f.weapon==='RPG'?640:f.weapon==='Pistol'?390:lightsaber?132:112;
  const enemyAttacking=o.attack.punch>0||o.attack.kick>0||o.attack.katana>0||o.attack.lightsaber>0;
  const projectile=aiProjectileThreat(f);
  const incomingMelee=enemyAttacking&&dist<125&&Math.abs(dy)<82;
@@ -1924,7 +1932,8 @@ function aiThink(f,o){
   if(Math.abs(gap)>130&&Math.abs(gap)<430&&f.grounded&&f.dashCooldown<=0&&Math.abs(pickup.dy)<190)dash=true;
  }else{
   b.targetPickup=null;b.mode='combat';f.dir=toward;
-  const idealRange=f.weapon==='RPG'?(aggressive?285:calm?355:chaotic?260:315):f.weapon==='Assault Rifle'?(aggressive?190:calm?285:chaotic?225:245):
+  if(f.weapon==='Sniper')setSniperAimAtTarget(f,o);
+  const idealRange=f.weapon==='Sniper'?(aggressive?390:calm?610:chaotic?360:490):f.weapon==='RPG'?(aggressive?285:calm?355:chaotic?260:315):f.weapon==='Assault Rifle'?(aggressive?190:calm?285:chaotic?225:245):
    f.weapon==='Pistol'?(aggressive?145:calm?245:190):
    f.weapon==='Snake Launcher'?(aggressive?180:calm?255:205):f.weapon==='Sawed-Off Shotgun'?105:lightsaber?76:katana?62:57;
   if(aggressive){
@@ -1966,8 +1975,8 @@ function aiThink(f,o){
    const bladeRange=lightsaber?132:115;
    if(dist>=30&&dist<=bladeRange&&f.cool.weapon<=1&&(!o.block||Math.random()<.18))use=true;
   }else if(isRanged){
-   const maxShot=f.weapon==='Sawed-Off Shotgun'?220:f.weapon==='Assault Rifle'?570:f.weapon==='Snake Launcher'?510:f.weapon==='RPG'?640:440;
-   const minShot=f.weapon==='Sawed-Off Shotgun'?24:f.weapon==='RPG'?125:42,sameLevel=Math.abs(dy)<(f.weapon==='RPG'?220:155);
+   const maxShot=f.weapon==='Sniper'?TUNE.sniperMaxRange:f.weapon==='Sawed-Off Shotgun'?220:f.weapon==='Assault Rifle'?570:f.weapon==='Snake Launcher'?510:f.weapon==='RPG'?640:440;
+   const minShot=f.weapon==='Sniper'?180:f.weapon==='Sawed-Off Shotgun'?24:f.weapon==='RPG'?125:42,sameLevel=Math.abs(dy)<(f.weapon==='Sniper'?250:f.weapon==='RPG'?220:155);
    if(dist>minShot&&dist<maxShot&&sameLevel&&lineOfSight){
     if(f.weapon==='Assault Rifle')use=true;
     else if(f.cool.weapon<=1)use=true;
@@ -2503,7 +2512,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  }
  spawnBurst(target.x-dir*5,target.y-25,lightRifleBullet?'#ffe7a8':'#b94b62',lightRifleBullet?2:7);
  if(!lightRifleBullet)spawnBurst(target.x,target.y-22,'#fff0da',4);
- if(!lightRifleBullet)sfx(kind==='lightsaber'?'lightsaberHit':kind==='kick'||kind==='katana'?'hit':'punch');
+ if(!lightRifleBullet)sfx(kind==='sniper'?'sniper':kind==='lightsaber'?'lightsaberHit':kind==='kick'||kind==='katana'?'hit':'punch');
  screenShake=Math.max(screenShake,lightRifleBullet?.16:heavy?5:3.1);
  // Repeated fist hits were adding 3-4 frames of full-world freeze per contact.
  // Keep punch motion continuous, give kicks one impact frame, and preserve heavier weapon hit-stop.
@@ -2538,7 +2547,8 @@ function applyGunRecoil(f,kind,hand){
   pistol:{body:3.1,chest:1.55,arm:3.8,lift:1.05,angle:.19,frames:11,speed:26,shake:1.7,color:'#fff1a1',sparks:11},
   rifle:{body:1.85,chest:1.05,arm:2.5,lift:.62,angle:.105,frames:9,speed:22,shake:1.25,color:'#fff1a1',sparks:8},
   snake:{body:7.2,chest:4.0,arm:5.6,lift:2.15,angle:.34,frames:20,speed:36,shake:3.6,color:'#8dff9f',sparks:20},
-  rpg:{body:10.5,chest:5.0,arm:7.2,lift:2.35,angle:.29,frames:25,speed:40,shake:4.4,color:'#ffad63',sparks:18}
+  rpg:{body:10.5,chest:5.0,arm:7.2,lift:2.35,angle:.29,frames:25,speed:40,shake:4.4,color:'#ffad63',sparks:18},
+  sniper:{body:13.5,chest:6.8,arm:10.5,lift:3.2,angle:.52,frames:30,speed:38,shake:4.8,color:'#ff526e',sparks:22}
  };
  const profile=profiles[kind];if(!profile)return;
  const dir=f.dir||1,side=dir>0?'R':'L',back=side==='R'?'L':'R',scale=rand(.84,1.2);
@@ -2560,7 +2570,45 @@ function applyGunRecoil(f,kind,hand){
  spawnActionSparks(muzzleX,muzzleY,kind==='snake'?'#9dffad':'#fff8c2',kind==='snake'?12:6);
  screenShake=Math.max(screenShake,profile.shake*rand(.82,1.18));
 }
+function sniperMuzzle(f){
+ const hand=f.nodes[f.dir>0?'handR':'handL'];
+ return{x:hand.x+f.dir*76,y:hand.y-22};
+}
+function setSniperAimAtPoint(f,targetX,targetY){
+ const muzzle=sniperMuzzle(f),dx=Math.max(1,Math.abs(targetX-muzzle.x));
+ f.sniperAimSlope=clamp((targetY-muzzle.y)/dx,-.42,.42);
+}
+function setSniperAimAtTarget(f,target){
+ if(!target||!target.alive){f.sniperAimSlope=0;return}
+ const muzzle=sniperMuzzle(f),head=target.nodes.head;
+ const headVx=head.x-head.px,headVy=head.y-head.py;
+ let travel=clamp(Math.abs(head.x-muzzle.x)/TUNE.sniperBulletSpeed,1,38),predictedX=head.x,predictedY=head.y;
+ for(let i=0;i<2;i++){
+  predictedX=head.x+headVx*travel;
+  predictedY=head.y+headVy*travel*.68;
+  travel=clamp(Math.abs(predictedX-muzzle.x)/TUNE.sniperBulletSpeed,1,38);
+ }
+ let error=0;
+ if(f.aiBrain){
+  if((f.aiBrain.sniperAimTimer||0)<=0){f.aiBrain.sniperAimError=rand(-6.5,6.5);f.aiBrain.sniperAimTimer=rand(8,15)}
+  else f.aiBrain.sniperAimTimer--;
+  error=f.aiBrain.sniperAimError||0;
+ }
+ const dx=Math.max(1,Math.abs(predictedX-muzzle.x));
+ f.sniperAimSlope=clamp((predictedY+error-muzzle.y)/dx,-.42,.42);
+}
 function useWeapon(f,other){
+ if(f.weapon==='Sniper'){
+  if((f.weaponAmmo||0)<=0){callout='SNIPER EMPTY!';calloutTimer=.65;calloutAge=0;return}
+  const muzzle=sniperMuzzle(f),slope=f.ai&&other&&other.alive?(f.sniperAimSlope||0):0;
+  f.sniperAimSlope=slope;
+  bullets.push({x:muzzle.x,y:muzzle.y,vx:f.dir*TUNE.sniperBulletSpeed,vy:slope*TUNE.sniperBulletSpeed,owner:f.id,damage:110,headDamage:220,knockback:8.5,weapon:'Sniper',life:34,color:'#ff365d',size:3.2});
+  applyGunRecoil(f,'sniper',f.nodes[f.dir>0?'handR':'handL']);
+  spawnBurst(muzzle.x,muzzle.y,'#ff526e',17);spawnActionSparks(muzzle.x,muzzle.y,'#fff0e8',11);
+  f.weaponAmmo=Math.max(0,(f.weaponAmmo||0)-1);f.cool.weapon=TUNE.sniperFireCooldown;
+  if(f.weaponAmmo===0){callout='SNIPER EMPTY!';calloutTimer=.9;calloutAge=0}
+  sfx('sniper');screenShake=Math.max(screenShake,2.7);return;
+ }
  if(f.weapon==='RPG'){
   const hand=f.nodes[f.dir>0?'handR':'handL'];
   spawnRocket(f,other,hand.x+f.dir*17,hand.y-4);
@@ -2620,7 +2668,7 @@ function dropWeapon(f,vx=0,vy=-1.8){
  if(f.weapon==='Lightsaber')sfx('lightsaberOff');
  // Keep the map-wide cap strict. A held weapon is not a map pickup until dropped.
  if(weaponMapCount()>=TUNE.maxMapWeapons){f.weapon=null;f.weaponAmmo=0;return}
- pickups.push({type:'weapon',weapon:f.weapon,ammo:f.weapon==='RPG'?f.weaponAmmo:0,x:f.x,y:f.y-28,vx:vx+(f.dir*.8),vy,angle:rand(-.3,.3),spin:rand(-.22,.22),life:2100,falling:true,grace:5,ownerLock:f.id,ownerLockTimer:38});
+ pickups.push({type:'weapon',weapon:f.weapon,ammo:f.weapon==='RPG'||f.weapon==='Sniper'?f.weaponAmmo:0,x:f.x,y:f.y-28,vx:vx+(f.dir*.8),vy,angle:rand(-.3,.3),spin:rand(-.22,.22),life:2100,falling:true,grace:5,ownerLock:f.id,ownerLockTimer:38});
  f.weapon=null;f.weaponAmmo=0;
 }
 
@@ -2629,7 +2677,7 @@ function dropWeapon(f,vx=0,vy=-1.8){
 let weaponSpawnBag=[];
 function nextSpawnWeapon(){
  if(!weaponSpawnBag.length){
-  weaponSpawnBag=['Pistol','Assault Rifle','Katana','Snake Launcher','Sawed-Off Shotgun','RPG'];
+  weaponSpawnBag=['Pistol','Assault Rifle','Katana','Snake Launcher','Sawed-Off Shotgun','RPG','Sniper'];
   for(let i=weaponSpawnBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[weaponSpawnBag[i],weaponSpawnBag[j]]=[weaponSpawnBag[j],weaponSpawnBag[i]]}
  }
  return weaponSpawnBag.pop();
@@ -2638,7 +2686,7 @@ function spawnWeaponDrop(){
  if(weaponMapCount()>=TUNE.maxMapWeapons)return false;
  const x=activeMap===MAP_CRATEPILLARS?(()=>{const supports=cratePillars.filter(p=>!p.collapsed);const p=supports.length?supports[Math.floor(Math.random()*supports.length)]:cratePillars[Math.floor(Math.random()*cratePillars.length)];return p?p.center+rand(-8,8):WORLD/2})():activeMap===MAP_MIDDLEBALL?rand(Math.max(MIDDLEBALL_GROUND_START+35,cameraX+90),Math.min(MIDDLEBALL_GROUND_END-35,cameraX+W-90)):rand(cameraX+90,Math.min(WORLD-90,cameraX+W-90));
  const weapon=Math.random()<.02?'Lightsaber':nextSpawnWeapon();
- pickups.push({type:'weapon',weapon,ammo:weapon==='RPG'?3:0,x,y:-22,vx:rand(-.35,.35),vy:0,angle:rand(-.25,.25),spin:rand(-.045,.045),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
+ pickups.push({type:'weapon',weapon,ammo:weapon==='RPG'?3:weapon==='Sniper'?5:0,x,y:-22,vx:rand(-.35,.35),vy:0,angle:rand(-.25,.25),spin:rand(-.045,.045),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
  crateTimer=rand(TUNE.weaponSpawnMin,TUNE.weaponSpawnMax);
  return true;
 }
@@ -2646,7 +2694,7 @@ function pickupWeapon(f,q,index){
  if(f.pickupCooldown>0)return;
  const picked=q.weapon;
  if(f.weapon)dropWeapon(f,f.dir*.8,-1.4);
- f.weapon=picked;f.pickupCooldown=TUNE.weaponPickupCooldown;f.weaponAmmo=picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):0;
+ f.weapon=picked;f.pickupCooldown=TUNE.weaponPickupCooldown;f.weaponAmmo=picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):picked==='Sniper'?(Number.isFinite(q.ammo)?q.ammo:5):0;
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ff334d':'#9ceeff',picked==='Lightsaber'?18:13);
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ffe1e5':'#fff0ba',5);
  callout=picked.toUpperCase()+'!';calloutTimer=.7;calloutAge=0;
@@ -2782,7 +2830,7 @@ function updateBullets(){
  });
  for(let i=bullets.length-1;i>=0;i--){
   const b=bullets[i],x1=b.x,y1=b.y,x2=x1+b.vx,y2=y1+b.vy;
-  b.x=x2;b.y=y2;b.vy+=.012;b.life--;
+  b.x=x2;b.y=y2;if(b.weapon!=='Sniper')b.vy+=.012;b.life--;
   const blockerT=bulletWorldBlockTime(x1,y1,x2,y2,Math.max(1,b.size*.5));
   const middleBallHitT=activeMap===MAP_MIDDLEBALL?segmentPointHit(x1,y1,x2,y2,middleBallPose(),MIDDLEBALL_OUTER+Math.max(1,b.size*.5)):Infinity;
   let pillarHit=null,pillarHitT=Infinity;
@@ -2829,11 +2877,17 @@ function updateBullets(){
   }else if(target&&targetT<blockerT){
    const source=players[b.owner],hitX=targetContact.x,hitY=targetContact.y;
    const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t},automaticRifle:b.automaticRifle===true};
-   const result=applyHit(target,source,b.damage,b.knockback??(b.damage>10?2.2:1.35),false,'bullet',hitInfo);
+   const sniperHit=b.weapon==='Sniper';
+   const hitDamage=sniperHit?(targetBox.part==='head'?(b.headDamage||220):(b.damage||110))*(target.maxHealth/MAX_HEALTH):b.damage;
+   const result=applyHit(target,source,hitDamage,sniperHit?(b.knockback||8.5):(b.knockback??(b.damage>10?2.2:1.35)),sniperHit,sniperHit?'sniper':'bullet',hitInfo);
    if(result==='parry'){
     b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x=hitX+Math.sign(b.vx)*13;b.y=hitY;
     b.color='#9ef6ff';b.life=Math.min(b.life,48);spawnBurst(hitX,hitY,'#9ef6ff',7);
-   }else{spawnBurst(hitX,hitY,'#fff4bd',9);didHit=true}
+   }else{
+    if(sniperHit){if(targetBox.part==='head'){callout='HEADSHOT!';calloutTimer=.78;calloutAge=0}spawnBurst(hitX,hitY,'#ff3d62',16);spawnActionSparks(hitX,hitY,'#fff0e8',13)}
+    else spawnBurst(hitX,hitY,'#fff4bd',9);
+    didHit=true;
+   }
   }else if(blockerT<Infinity){
    const hitX=x1+(x2-x1)*blockerT,hitY=y1+(y2-y1)*blockerT;
    spawnBurst(hitX,hitY,activeMap===MAP_MADBALL?'#be3150':'#ffd88a',5);didHit=true;
@@ -4035,6 +4089,15 @@ function drawWeaponSprite(weapon){
   path('#15251e','#5cff82',1.1);ctx.beginPath();ctx.moveTo(-3,7);ctx.lineTo(5,7);ctx.lineTo(3,17);ctx.lineTo(-2,17);ctx.closePath();ctx.fill();ctx.stroke();
   path('#122019','#5cff82',1);ctx.fillRect(-13,-15,12,3);ctx.fillRect(-16,11,15,2);
   ctx.shadowColor='#38ff75';ctx.shadowBlur=8;line(-10,0,11,0,'#83ff9d',1.2);ctx.shadowBlur=0;
+ }else if(weapon==='Sniper'){
+  // Long-barrel precision rifle with a raised optic, heavy receiver and front laser module.
+  path('#10151e','#9aa6b3',1.3);ctx.beginPath();ctx.moveTo(-40,-5);ctx.lineTo(-31,-8);ctx.lineTo(-20,-7);ctx.lineTo(-16,-5);ctx.lineTo(28,-5);ctx.lineTo(35,-3);ctx.lineTo(35,3);ctx.lineTo(25,5);ctx.lineTo(-18,4);ctx.lineTo(-25,8);ctx.lineTo(-38,6);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#26313d','#7f8d9c',1);ctx.fillRect(-10,-8,47,8);path('#111820','#a1adba',.8);ctx.fillRect(32,-5,42,3);ctx.fillRect(72,-6,5,5);
+  path('#080d15','#8393a3',1);ctx.fillRect(-4,-18,25,9);ctx.fillRect(1,-21,14,4);ctx.fillStyle='#d5e1e9';ctx.fillRect(4,-17,8,2);
+  path('#202a35','#778797',.9);ctx.beginPath();ctx.moveTo(-5,3);ctx.lineTo(8,3);ctx.lineTo(4,19);ctx.lineTo(-2,19);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#141b25','#8998a7',1);ctx.beginPath();ctx.moveTo(42,-5);ctx.lineTo(52,-5);ctx.lineTo(49,-13);ctx.lineTo(44,-13);ctx.closePath();ctx.fill();ctx.stroke();
+  line(-34,-2,-20,-2,'#b0bdc7',1);line(38,-3,68,-3,'#9aa9b7',.8);line(64,2,64,9,'#8d9aa9',1.2);
+  path('#252d37','#ff536d',1);ctx.fillRect(62,-10,10,4);ctx.fillStyle='#ff536d';ctx.beginPath();ctx.arc(72,-8,2,0,Math.PI*2);ctx.fill();
  }else if(weapon==='RPG'){
   // Classic shoulder-fired rocket tube silhouette with separate warhead nose and fins.
   path('#303b35','#a9b99b',1.3);ctx.beginPath();ctx.moveTo(-26,-6);ctx.lineTo(-20,-9);ctx.lineTo(17,-9);ctx.lineTo(24,-6);ctx.lineTo(29,-3);ctx.lineTo(29,3);ctx.lineTo(24,6);ctx.lineTo(-20,6);ctx.lineTo(-26,3);ctx.closePath();ctx.fill();ctx.stroke();
@@ -4100,30 +4163,47 @@ function drawFighter(f){
  // Flat, clean circular head, sized to read clearly at normal gameplay scale.
  ctx.beginPath();ctx.arc(headX,headY,headR,0,Math.PI*2);ctx.fill();
 
- if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y);ctx.scale(f.dir,1);if(f.weapon==='Lightsaber')ctx.rotate(lightsaberAngle(f));else if(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='RPG')ctx.rotate(f.weaponRecoilAngle||0);ctx.shadowBlur=f.weapon==='Lightsaber'?22:12;drawWeaponSprite(f.weapon);ctx.restore()}
+ if(f.weapon){const h=n[f.dir>0?'handR':'handL'];ctx.save();ctx.translate(h.x,h.y-(f.weapon==='Sniper'?22:0));ctx.scale(f.dir,1);if(f.weapon==='Lightsaber')ctx.rotate(lightsaberAngle(f));else if(f.weapon==='Pistol'||f.weapon==='Assault Rifle'||f.weapon==='Snake Launcher'||f.weapon==='RPG'||f.weapon==='Sniper')ctx.rotate(f.weaponRecoilAngle||0);ctx.shadowBlur=f.weapon==='Lightsaber'?22:12;drawWeaponSprite(f.weapon);ctx.restore()}
  if(f.block){ctx.globalAlpha=.32;ctx.strokeStyle=f.parryTimer>0?'#9ef6ff':'#dff5ff';ctx.lineWidth=f.parryTimer>0?3:2;ctx.beginPath();ctx.arc(f.x,f.y-24,34,-1.15,1.15);ctx.stroke()}
  ctx.restore();
 }
 function drawWeaponShape(q){
  ctx.save();ctx.translate(q.x-cameraX,q.y);ctx.rotate(q.angle||0);
- ctx.shadowColor=q.weapon==='Lightsaber'?'#ff1a38':q.weapon==='Snake Launcher'?'#45ff79':q.weapon==='RPG'?'#c4d19a':'#96abc0';
- ctx.shadowBlur=q.weapon==='Lightsaber'?20:q.weapon==='Snake Launcher'?13:8;
+ ctx.shadowColor=q.weapon==='Lightsaber'?'#ff1a38':q.weapon==='Snake Launcher'?'#45ff79':q.weapon==='RPG'?'#c4d19a':q.weapon==='Sniper'?'#ff365c':'#96abc0';
+ ctx.shadowBlur=q.weapon==='Lightsaber'?20:q.weapon==='Snake Launcher'?13:q.weapon==='Sniper'?15:8;
  drawWeaponSprite(q.weapon);
  ctx.restore();
 }
 function drawPickups(){
  for(const q of pickups){
-  const saber=q.weapon==='Lightsaber',label=q.weapon==='Assault Rifle'?'RIFLE':q.weapon==='Snake Launcher'?'SNAKE LAUNCHER':q.weapon.toUpperCase();
-  if(q.falling){ctx.save();ctx.strokeStyle=saber?'rgba(255,48,70,.72)':q.weapon==='Snake Launcher'?'rgba(112,255,134,.45)':q.weapon==='RPG'?'rgba(255,171,101,.55)':'rgba(196,226,255,.35)';ctx.lineWidth=saber?3:2;ctx.shadowColor=saber?'#ff1a38':'transparent';ctx.shadowBlur=saber?12:0;ctx.beginPath();ctx.moveTo(q.x-cameraX,q.y-8);ctx.lineTo(q.x-cameraX-q.vx*2,q.y-23);ctx.stroke();ctx.restore()}
-  ctx.save();ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle=saber?'#ff7d8d':q.weapon==='Snake Launcher'?'#9bffa8':q.weapon==='RPG'?'#d6e0bd':'#dceaff';ctx.shadowColor=saber?'#ff1a38':'#07111f';ctx.shadowBlur=saber?9:5;ctx.fillText(label,q.x-cameraX,q.y-16);ctx.restore();drawWeaponShape(q);
+  const saber=q.weapon==='Lightsaber',sniper=q.weapon==='Sniper',label=sniper?'SNIPER':q.weapon==='Assault Rifle'?'RIFLE':q.weapon==='Snake Launcher'?'SNAKE LAUNCHER':q.weapon.toUpperCase();
+  if(q.falling){ctx.save();ctx.strokeStyle=saber?'rgba(255,48,70,.72)':q.weapon==='Snake Launcher'?'rgba(112,255,134,.45)':q.weapon==='RPG'?'rgba(255,171,101,.55)':sniper?'rgba(255,70,103,.62)':'rgba(196,226,255,.35)';ctx.lineWidth=saber?3:2;ctx.shadowColor=saber?'#ff1a38':'transparent';ctx.shadowBlur=saber?12:0;ctx.beginPath();ctx.moveTo(q.x-cameraX,q.y-8);ctx.lineTo(q.x-cameraX-q.vx*2,q.y-23);ctx.stroke();ctx.restore()}
+  ctx.save();ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle=saber?'#ff7d8d':q.weapon==='Snake Launcher'?'#9bffa8':q.weapon==='RPG'?'#d6e0bd':sniper?'#ff7188':'#dceaff';ctx.shadowColor=saber?'#ff1a38':'#07111f';ctx.shadowBlur=saber?9:5;ctx.fillText(label,q.x-cameraX,q.y-16);ctx.restore();drawWeaponShape(q);
  }
 }
+function drawSniperSights(){
+ ctx.save();ctx.translate(-cameraX,0);ctx.lineCap='round';ctx.shadowBlur=0;
+ for(const f of players){
+  if(!f.alive||f.weapon!=='Sniper')continue;
+  const muzzle=sniperMuzzle(f),slope=clamp(f.sniperAimSlope||0,-.42,.42);
+  const endX=muzzle.x+f.dir*TUNE.sniperLaserLength,endY=muzzle.y+slope*TUNE.sniperLaserLength;
+  ctx.globalAlpha=.28;ctx.strokeStyle='#ff234f';ctx.lineWidth=4.5;ctx.beginPath();ctx.moveTo(muzzle.x,muzzle.y);ctx.lineTo(endX,endY);ctx.stroke();
+  ctx.globalAlpha=.82;ctx.strokeStyle='#ff536d';ctx.lineWidth=1.25;ctx.beginPath();ctx.moveTo(muzzle.x,muzzle.y);ctx.lineTo(endX,endY);ctx.stroke();
+  ctx.globalAlpha=.92;ctx.fillStyle='#ff465f';ctx.beginPath();ctx.arc(muzzle.x,muzzle.y,2.5,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;ctx.restore();
+}
 function drawBullets(){
- ctx.save();ctx.translate(-cameraX,0);ctx.lineCap='round';
- ctx.shadowBlur=0;
- for(const b of bullets){const tx=b.x-b.vx*1.45,ty=b.y-b.vy*1.45;
-  ctx.globalAlpha=.34;ctx.strokeStyle='#ffe600';ctx.lineWidth=b.size*2.8;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
-  ctx.globalAlpha=.96;ctx.strokeStyle='#fffbd0';ctx.lineWidth=Math.max(1,b.size*.62);ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
+ ctx.save();ctx.translate(-cameraX,0);ctx.lineCap='round';ctx.shadowBlur=0;
+ for(const b of bullets){
+  const tx=b.x-b.vx*(b.weapon==='Sniper'?1.65:1.45),ty=b.y-b.vy*(b.weapon==='Sniper'?1.65:1.45);
+  if(b.weapon==='Sniper'){
+   ctx.globalAlpha=.42;ctx.strokeStyle='#ff3158';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
+   ctx.globalAlpha=.98;ctx.strokeStyle='#fff0e8';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }else{
+   ctx.globalAlpha=.34;ctx.strokeStyle='#ffe600';ctx.lineWidth=b.size*2.8;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
+   ctx.globalAlpha=.96;ctx.strokeStyle='#fffbd0';ctx.lineWidth=Math.max(1,b.size*.62);ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
  }
  ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore();
 }
@@ -4175,7 +4255,7 @@ function drawEffects(){
  ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore();
 }
 function drawCrown(x,y){ctx.save();ctx.translate(x-cameraX,y);ctx.fillStyle='#ffe17e';ctx.strokeStyle='#fff0b0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(-9,-11);ctx.lineTo(-3,-5);ctx.lineTo(0,-13);ctx.lineTo(4,-5);ctx.lineTo(10,-11);ctx.lineTo(9,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
-function fighterWeaponLabel(f){return f.weapon==='RPG'?'RPG × '+(f.weaponAmmo||0):(f.weapon||'FISTS').toUpperCase()}
+function fighterWeaponLabel(f){return f.weapon==='RPG'?'RPG × '+(f.weaponAmmo||0):f.weapon==='Sniper'?'SNIPER × '+(f.weaponAmmo||0):(f.weapon||'FISTS').toUpperCase()}
 function fighterRegenStatus(f){
  if(!f||!f.alive||f.regenRecovered>=REGEN_BUDGET-.001||f.health>=regenerationCeiling(f)-.001)return '';
  return f.regenDelay>0?'REGEN IN '+f.regenDelay.toFixed(1)+'s':'REGENERATING +4 HP/s';
@@ -4265,6 +4345,7 @@ function draw(){
  if(activeMap===MAP_SPIKEY)drawSpikeyPlatforms();
  if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();for(const crate of boxes)drawArenaCrate(crate);}
  drawPickups();drawBullets();drawRockets();drawSnakes();drawCasings();
+ drawSniperSights();
  for(const f of players)drawFighter(f);
  drawEffects();drawMadBall();drawMiddleBall();
  ctx.restore();ctx.restore();
