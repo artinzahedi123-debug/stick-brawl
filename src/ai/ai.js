@@ -747,7 +747,7 @@ function aiThink(f,o){
  // Movement chains: aggressive and chaotic fighters sometimes launch into a punch-jump,
  // then use a mid-air jab to preserve forward travel. This is a deliberate approach
  // choice with a cooldown, not a random punch every frame.
- if(!f.weapon&&!lootCommit&&f.grounded&&f.jumpCount===0&&b.combatChainCooldown<=0&&moveDir===toward&&dist>108&&dist<245&&b.jumpLock<=0){
+ if(!f.weapon&&!lootCommit&&f.grounded&&f.jumpCount===0&&f.cool.punch<=1&&b.combatChainCooldown<=0&&moveDir===toward&&dist>108&&dist<245&&b.jumpLock<=0){
   const chainChance=aggressive?.085:chaotic?.12:calm?.018:.05;
   if(Math.random()<chainChance){
    jump=true;punch=true;moveDir=toward;b.jumpLock=17;b.doubleJumpWanted=true;b.framesSinceJump=0;
