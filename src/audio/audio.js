@@ -5,7 +5,8 @@
 // Web Audio: synthesized hits, weapons, ambience and round stings.
 // ================================================================
 let audioCtx=null,masterGain=null,soundOn=true,bgMusic=null,saberHumOsc=null,saberHumGain=null,saberHumEnabled=false;
-const BG_MUSIC_URL='https://incompetech.com/music/royalty-free/mp3-royaltyfree/Run%20Amok.mp3';
+const BG_MUSIC_URL='https://wsos.app/media/music/gravel-groove-engine.m4a';
+// Gravel Groove Engine by WSOS, dedicated to the public domain under CC0 1.0.
 function syncBackgroundMusic(){
  try{
   if(!bgMusic){bgMusic=new Audio(BG_MUSIC_URL);bgMusic.loop=true;bgMusic.preload='auto';}

@@ -41,3 +41,10 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/PROJECT-STRUCTURE.md](d
 ## Live game
 
 https://artinzahedi123-debug.github.io/stick-brawl/
+
+
+## Background music
+
+The game uses **Gravel Groove Engine** by WSOS as its low-volume background music.
+The track is dedicated to the public domain under **CC0 1.0 Universal**:
+https://wsos.app/music/gravel-groove-engine

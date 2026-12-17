@@ -80,3 +80,12 @@ The checklist is not a claim that these gameplay tests have already been perform
 - [ ] Dash, wall-jump, weapon recoil, knockdown, and recovery retain their existing behaviour.
 
 The Version 30 lunge values are intentionally a substantial step up from Version 29. Verify the subjective feel in a browser before making further balance adjustments.
+
+
+## Version 31 background music
+
+- [ ] Gravel Groove Engine loads as the only background music track.
+- [ ] Background music remains at the existing low volume setting (16%).
+- [ ] Music loops during gameplay and remains muted when SOUND is OFF.
+- [ ] Punches, kicks, weapons and other sound effects remain independently audible.
+- [ ] Music playback starts after the player's first interaction if browser autoplay restrictions apply.
