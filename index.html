@@ -797,6 +797,7 @@ function sfx(name){
   case'snakeHit':tone(190,.07,'triangle',.035,120);break;
   case'shot':tone(420,.07,'square',.075,125);noise(.065,.075,2500);break;
   case'sniper':noise(.22,.19,2300);tone(118,.19,'sawtooth',.11,38);tone(680,.055,'triangle',.045,260);break;
+  case'sniperHit':tone(78,.20,'triangle',.15,30);noise(.10,.09,1200);break;
   case'rpgLaunch':tone(205,.16,'sawtooth',.11,78);noise(.14,.075,720);tone(520,.07,'triangle',.045,180);break;
   case'rpgBoom':tone(92,.34,'sawtooth',.18,28);noise(.30,.18,560);tone(330,.16,'triangle',.065,74);break;
   case'katana':tone(720,.13,'sawtooth',.055,260);noise(.09,.045,3200);break;
@@ -2199,6 +2200,7 @@ function updateFighter(f,other){
   const pillarAimX=activeMap===MAP_CRATEPILLARS&&Number.isFinite(f.aiBrain?.pillarAimX)?f.aiBrain.pillarAimX:null;
   const facingX=pickupTarget?pickupTarget.x:spikeyPushTarget?spikeyPushTarget.x:pillarAimX!==null?pillarAimX:(other?other.x:f.x+f.dir);
   f.dir=Math.sign(facingX-f.x)||f.dir;
+  if(f.weapon==='Sniper'&&f.aiBrain?.mode==='sabotaging enemy crates'&&Number.isFinite(f.aiBrain.pillarAimX))setSniperAimAtPoint(f,f.aiBrain.pillarAimX,f.aiBrain.pillarAimY);
  }else if(f.moveInput)f.dir=f.moveInput;
  // Ground dash is initiated before normal movement is applied.
  if(c.dash&&f.dashCooldown<=0)startDash(f);
@@ -2512,7 +2514,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  }
  spawnBurst(target.x-dir*5,target.y-25,lightRifleBullet?'#ffe7a8':'#b94b62',lightRifleBullet?2:7);
  if(!lightRifleBullet)spawnBurst(target.x,target.y-22,'#fff0da',4);
- if(!lightRifleBullet)sfx(kind==='sniper'?'sniper':kind==='lightsaber'?'lightsaberHit':kind==='kick'||kind==='katana'?'hit':'punch');
+ if(!lightRifleBullet)sfx(kind==='sniper'?'sniperHit':kind==='lightsaber'?'lightsaberHit':kind==='kick'||kind==='katana'?'hit':'punch');
  screenShake=Math.max(screenShake,lightRifleBullet?.16:heavy?5:3.1);
  // Repeated fist hits were adding 3-4 frames of full-world freeze per contact.
  // Keep punch motion continuous, give kicks one impact frame, and preserve heavier weapon hit-stop.
@@ -2565,9 +2567,10 @@ function applyGunRecoil(f,kind,hand){
  f.weaponRecoilFrames=Math.max(f.weaponRecoilFrames||0,profile.frames);
  f.weaponRecoilSpeed=Math.max(f.weaponRecoilSpeed||0,profile.speed);
  f.weaponRecoilAngle=clamp((f.weaponRecoilAngle||0)-profile.angle*rand(.82,1.18),-.9,.12);
- const muzzleX=hand.x+dir*17,muzzleY=hand.y-3;
+ const sniperMuzzlePoint=kind==='sniper'?sniperMuzzle(f):null;
+ const muzzleX=sniperMuzzlePoint?sniperMuzzlePoint.x:hand.x+dir*17,muzzleY=sniperMuzzlePoint?sniperMuzzlePoint.y:hand.y-3;
  spawnBurst(muzzleX,muzzleY,profile.color,profile.sparks);
- spawnActionSparks(muzzleX,muzzleY,kind==='snake'?'#9dffad':'#fff8c2',kind==='snake'?12:6);
+ spawnActionSparks(muzzleX,muzzleY,kind==='snake'?'#9dffad':kind==='sniper'?'#fff0e8':'#fff8c2',kind==='snake'?12:kind==='sniper'?14:6);
  screenShake=Math.max(screenShake,profile.shake*rand(.82,1.18));
 }
 function sniperMuzzle(f){
@@ -2604,9 +2607,8 @@ function useWeapon(f,other){
   f.sniperAimSlope=slope;
   bullets.push({x:muzzle.x,y:muzzle.y,vx:f.dir*TUNE.sniperBulletSpeed,vy:slope*TUNE.sniperBulletSpeed,owner:f.id,damage:110,headDamage:220,knockback:8.5,weapon:'Sniper',life:34,color:'#ff365d',size:3.2});
   applyGunRecoil(f,'sniper',f.nodes[f.dir>0?'handR':'handL']);
-  spawnBurst(muzzle.x,muzzle.y,'#ff526e',17);spawnActionSparks(muzzle.x,muzzle.y,'#fff0e8',11);
   f.weaponAmmo=Math.max(0,(f.weaponAmmo||0)-1);f.cool.weapon=TUNE.sniperFireCooldown;
-  if(f.weaponAmmo===0){callout='SNIPER EMPTY!';calloutTimer=.9;calloutAge=0}
+  if(f.weaponAmmo===0){callout='SNIPER EMPTY!';calloutTimer=.9;calloutAge=0;f.weapon=null;f.weaponAmmo=0}
   sfx('sniper');screenShake=Math.max(screenShake,2.7);return;
  }
  if(f.weapon==='RPG'){
