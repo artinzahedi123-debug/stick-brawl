@@ -2,18 +2,47 @@
 
 ```text
 Stick-Brawl/
-├── index.html              # Current complete game
-├── README.md               # Setup and clone instructions
+├── index.html
+├── styles.css
+├── README.md
 ├── .gitignore
 ├── src/
-│   └── README.md            # Notes for a future module split
+│   ├── core/
+│   │   ├── config.js
+│   │   ├── match-setup.js
+│   │   ├── game-loop.js
+│   │   └── main.js
+│   ├── physics/
+│   │   ├── ragdoll.js
+│   │   ├── fighter-controller.js
+│   │   └── fighter-collisions.js
+│   ├── ai/
+│   │   └── ai.js
+│   ├── combat/
+│   │   ├── hit-detection.js
+│   │   └── damage.js
+│   ├── weapons/
+│   │   ├── weapons.js
+│   │   └── projectiles.js
+│   ├── arenas/
+│   │   ├── mechanics.js
+│   │   └── dynamics.js
+│   ├── audio/
+│   │   └── audio.js
+│   ├── rendering/
+│   │   └── render.js
+│   └── README.md
 ├── assets/
-│   └── README.md            # Future local media assets
 ├── docs/
-│   ├── DEVELOPMENT.md
-│   └── PROJECT-STRUCTURE.md
 └── tests/
-    └── README.md            # Current manual smoke-test list
 ```
 
-The folders are prepared, but the game has intentionally not been split into modules yet. Keep `index.html` as the working entry point until a separate migration is implemented and tested.
+## Runtime architecture
+
+- `index.html` remains the GitHub Pages entry point and contains the page markup.
+- `styles.css` owns the extracted page styling.
+- JavaScript is separated by responsibility. The script tags at the bottom of `index.html` load each file with `defer` in a deliberate order.
+- The scripts are classic browser scripts, not ES modules. This preserves the original shared lexical scope and avoids introducing a bundler or changing hundreds of existing function interfaces during a behaviour-preserving migration.
+- The game remains a static HTML5 Canvas project with no engine, build step or package installation.
+
+Do not reorder script tags casually. Functions may refer to shared state declared in earlier files, and the small amount of top-level setup must run after its dependencies have been defined.

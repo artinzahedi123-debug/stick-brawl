@@ -1,5 +1,16 @@
 # Source code
 
-The game logic has not been split into separate JavaScript modules yet. The complete source remains in the root `index.html`, which keeps the live GitHub Pages site working.
+The game source is now organised into focused browser JavaScript files:
 
-This folder is reserved for a future, deliberate refactor into files such as physics, combat, weapons, maps and rendering. Do not copy parts of `index.html` here until the page is updated to load those modules and the full game has been tested.
+- `core/` — configuration, match setup, round logic and frame driver.
+- `physics/` — active ragdoll, fighter movement and collision solving.
+- `ai/` — tactical AI and specialised arena planners.
+- `combat/` — hit detection, damage and knockdowns.
+- `weapons/` — weapons, pickups, projectiles and status effects.
+- `arenas/` — map geometry and environmental mechanics.
+- `audio/` — music and sound effects.
+- `rendering/` — Canvas drawing, HUD and visual effects.
+
+The game still runs directly in the browser. The files are loaded in order by deferred classic script tags in the root `index.html`. This deliberately preserves the original shared state and function interfaces while making each subsystem easier to locate and maintain.
+
+Keep the load order in `index.html` in sync with the dependency order. See [../docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) before changing the runtime structure.

@@ -1,34 +1,42 @@
 # Stick Brawl
 
-A browser-based ragdoll fighting game built with HTML5 Canvas and JavaScript.
+A browser-based ragdoll fighting game built with HTML5 Canvas, CSS and JavaScript.
 
-## Run the game
+## Run locally
 
-Open `index.html` in a modern desktop browser. There is currently no build step or package installation.
+From the repository root, start a static web server:
 
-## Get the project onto Windows
+```bash
+python -m http.server 8000
+```
 
-The recommended way is to clone this GitHub repository so your local folder stays connected to the project history.
+Then open [http://localhost:8000](http://localhost:8000).
 
-1. Install [GitHub Desktop](https://desktop.github.com/).
-2. Open GitHub Desktop and sign in to the GitHub account that can access this repository.
-3. Select **File → Clone repository…**
-4. Select **artinzahedi123-debug/stick-brawl**.
-5. Choose a local path, for example `Documents/Stick-Brawl`, and click **Clone**.
-6. In GitHub Desktop, choose **Open in Visual Studio Code** (or open the folder in your preferred editor).
-7. Open `index.html` in a browser to play the local copy.
+There is no build step, package installation or game-engine dependency. GitHub Pages serves the same static files directly.
 
-When you make local changes, use GitHub Desktop to review, commit and push them. Pull the latest changes before starting a new editing session.
+## Project layout
 
-## Current project layout
+- `index.html` — browser page, menus and Canvas element; loads the game scripts in their required order.
+- `styles.css` — page layout, menus, HUD shell and responsive styling.
+- `src/core/` — configuration, match setup, game loop and animation-frame driver.
+- `src/physics/` — active ragdoll, fighter controls and collision solvers.
+- `src/ai/` — tactical AI and arena-specific planning.
+- `src/combat/` — melee hit detection, damage, blocking, parrying and knockdowns.
+- `src/weapons/` — weapon behaviour, rarity, pickups and projectiles.
+- `src/arenas/` — arena geometry, hazards and moving environment mechanics.
+- `src/audio/` — music and sound effects.
+- `src/rendering/` — Canvas rendering, fighter visuals, HUD and effects.
+- `assets/` — reserved for project-owned media.
+- `docs/` — architecture and development notes.
+- `tests/` — manual gameplay smoke-test checklist.
 
-- `index.html` — the complete playable game and current source of truth.
-- `src/README.md` — notes about the planned source-code split.
-- `assets/README.md` — notes for future images, sounds and other assets.
-- `docs/` — project and development notes.
-- `tests/README.md` — manual gameplay smoke-test checklist.
+## Script loading
 
-The game currently remains self-contained in `index.html`. Keeping it intact avoids breaking the live GitHub Pages site while the project is being organised. A modular JavaScript refactor can happen later as a separate, tested update.
+The JavaScript is split into focused files and loaded as ordered, deferred browser scripts. They deliberately share the existing game-wide lexical scope, so the refactor does not require a bundler or change the original system interfaces. **Keep the script order in `index.html` intact** unless you also update and test the dependencies.
+
+## Development
+
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/PROJECT-STRUCTURE.md](docs/PROJECT-STRUCTURE.md).
 
 ## Live game
 
