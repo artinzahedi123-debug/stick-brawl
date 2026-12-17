@@ -7,6 +7,39 @@
 let audioCtx=null,masterGain=null,soundOn=true,bgMusic=null,saberHumOsc=null,saberHumGain=null,saberHumEnabled=false;
 const BG_MUSIC_URL='https://wsos.app/media/music/gravel-groove-engine.m4a';
 // Gravel Groove Engine by WSOS, dedicated to the public domain under CC0 1.0.
+
+const WEAPON_AUDIO_CONFIG={
+ rifle:{url:'./assets/audio/sovetsky-rastov72-assault-rifle.mp3',volume:1},
+ pistol:{url:'./assets/audio/mrfriends-pistol.mp3',volume:.82},
+ rpg:{url:'./assets/audio/1218-rpg-launch.mp3',volume:.9}
+};
+const weaponAudioPlayers={};
+function preloadWeaponAudio(){
+ if(typeof Audio==='undefined')return;
+ for(const [name,config] of Object.entries(WEAPON_AUDIO_CONFIG)){
+  if(weaponAudioPlayers[name])continue;
+  try{const player=new Audio(config.url);player.preload='auto';player.volume=soundOn?config.volume:0;player.load();weaponAudioPlayers[name]=player}catch(e){}
+ }
+}
+function playWeaponAudio(name){
+ if(!soundOn)return;
+ const config=WEAPON_AUDIO_CONFIG[name];if(!config)return;
+ try{
+  preloadWeaponAudio();
+  const player=weaponAudioPlayers[name];if(!player)return;
+  player.pause();
+  try{player.currentTime=0}catch(e){}
+  player.volume=config.volume;
+  const attempt=player.play();if(attempt&&typeof attempt.catch==='function')attempt.catch(()=>{});
+ }catch(e){}
+}
+function syncWeaponAudio(){
+ for(const [name,config] of Object.entries(WEAPON_AUDIO_CONFIG)){
+  const player=weaponAudioPlayers[name];if(!player)continue;
+  player.volume=soundOn?config.volume:0;
+  if(!soundOn){player.pause();try{player.currentTime=0}catch(e){}}
+ }
+}
 function syncBackgroundMusic(){
  try{
   if(!bgMusic){bgMusic=new Audio(BG_MUSIC_URL);bgMusic.loop=true;bgMusic.preload='auto';}
@@ -15,7 +48,7 @@ function syncBackgroundMusic(){
  }catch(e){/* Music is optional if the browser or remote host cannot play it. */}
 }
 function initAudio(){
- syncBackgroundMusic();
+ syncBackgroundMusic();preloadWeaponAudio();
  try{
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   if(!audioCtx){
@@ -60,9 +93,11 @@ function sfx(name){
   case'snake':tone(145,.16,'sawtooth',.08,310);noise(.08,.04,850);break;
   case'snakeHit':tone(190,.07,'triangle',.035,120);break;
   case'shot':tone(420,.07,'square',.075,125);noise(.065,.075,2500);break;
+  case'rifleShot':playWeaponAudio('rifle');break;
+  case'pistolShot':playWeaponAudio('pistol');break;
   case'sniper':noise(.22,.19,2300);tone(118,.19,'sawtooth',.11,38);tone(680,.055,'triangle',.045,260);break;
   case'sniperHit':tone(78,.20,'triangle',.15,30);noise(.10,.09,1200);break;
-  case'rpgLaunch':tone(205,.16,'sawtooth',.11,78);noise(.14,.075,720);tone(520,.07,'triangle',.045,180);break;
+  case'rpgLaunch':playWeaponAudio('rpg');break;
   case'rpgBoom':tone(92,.34,'sawtooth',.18,28);noise(.30,.18,560);tone(330,.16,'triangle',.065,74);break;
   case'katana':tone(720,.13,'sawtooth',.055,260);noise(.09,.045,3200);break;
   case'lightsaberSwing':tone(410,.14,'sawtooth',.045,145);noise(.12,.025,2300);break;
@@ -75,5 +110,5 @@ function sfx(name){
   case'win':tone(440,.16,'triangle',.11,660);setTimeout(()=>tone(660,.23,'triangle',.095,880),120);break;
  }
 }
-function toggleSound(){soundOn=!soundOn;soundBtn.textContent='SOUND: '+(soundOn?'ON':'OFF')+' (M)';soundBtn.setAttribute('aria-pressed',String(soundOn));initAudio();if(paused&&bgMusic)bgMusic.pause()}
+function toggleSound(){soundOn=!soundOn;syncWeaponAudio();soundBtn.textContent='SOUND: '+(soundOn?'ON':'OFF')+' (M)';soundBtn.setAttribute('aria-pressed',String(soundOn));initAudio();if(paused&&bgMusic)bgMusic.pause()}
 soundBtn.addEventListener('click',toggleSound);

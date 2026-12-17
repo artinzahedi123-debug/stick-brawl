@@ -89,3 +89,15 @@ The Version 30 lunge values are intentionally a substantial step up from Version
 - [ ] Music loops during gameplay and remains muted when SOUND is OFF.
 - [ ] Punches, kicks, weapons and other sound effects remain independently audible.
 - [ ] Music playback starts after the player's first interaction if browser autoplay restrictions apply.
+
+
+## Version 32 weapon audio
+
+- [ ] Assault rifle uses the Sovetsky Rastov72 sample and restarts on every bullet while automatic fire is held.
+- [ ] Rifle playback restarts cleanly without stacking a new full-length audio layer for every round.
+- [ ] Pistol uses the MrFriends sample and restarts once per bullet.
+- [ ] RPG plays the supplied `1218.MP3` sample once per launch.
+- [ ] RPG impact/explosion remains separate from the launch sample.
+- [ ] SOUND OFF immediately pauses/mutes weapon samples; SOUND ON restores them.
+- [ ] Shotgun, sniper, katana, lightsaber, pickup and other existing sounds remain unchanged.
+- [ ] Gravel Groove Engine background music remains at 16% volume and continues to loop.

@@ -48,3 +48,11 @@ https://artinzahedi123-debug.github.io/stick-brawl/
 The game uses **Gravel Groove Engine** by WSOS as its low-volume background music.
 The track is dedicated to the public domain under **CC0 1.0 Universal**:
 https://wsos.app/music/gravel-groove-engine
+
+
+## Version 32 weapon audio
+
+- **Assault rifle:** uses the supplied Sovetsky Rastov72 clip, restarted for each bullet so holding fire produces repeated automatic-fire audio.
+- **Pistol:** uses the supplied MrFriends clip, restarted for each bullet.
+- **RPG:** uses the supplied `1218.MP3` clip once for each rocket launch.
+- The weapon clips are stored in `assets/audio/` and follow the existing SOUND toggle. The RPG impact/explosion sound remains separate.

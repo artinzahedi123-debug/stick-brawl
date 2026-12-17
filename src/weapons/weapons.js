@@ -116,7 +116,7 @@ function useWeapon(f,other){
  spawnBurst(hand.x+f.dir*13,hand.y,'#fff000',rifle?10:13);spawnActionSparks(hand.x+f.dir*13,hand.y,'#fff9bd',rifle?6:9);
  applyGunRecoil(f,rifle?'rifle':'pistol',hand);
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
- f.cool.weapon=rifle?5:(f.weapon==='Pistol'?8:(mode==='classic'?38:27));sfx('shot');screenShake=Math.max(screenShake,.9);
+ f.cool.weapon=rifle?5:(f.weapon==='Pistol'?8:(mode==='classic'?38:27));sfx(rifle?'rifleShot':'pistolShot');screenShake=Math.max(screenShake,.9);
 }
 function weaponMapCount(){
  let count=0;for(const q of pickups)if(q.type==='weapon')count++;
