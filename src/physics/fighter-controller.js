@@ -16,14 +16,18 @@ function applyAttackLunge(f,kind){
   vertical=.14;
  }
  f.meleeMomentumTimer=TUNE.meleeMomentumCarryFrames;
+ // Release the planted feet so the ground-contact solver cannot pin the body in place.
+ if(f.footPlant?.L)f.footPlant.L.active=false;
+ if(f.footPlant?.R)f.footPlant.R.active=false;
  impulseNode(f.nodes.pelvis,dir*forward,vertical*.32);
- impulseNode(f.nodes.chest,dir*forward*.52,vertical);
+ impulseNode(f.nodes.chest,dir*forward*.78,vertical);
  const front=dir>0?'R':'L';
  if(kind==='punch'){
-  impulseNode(f.nodes['shoulder'+front],dir*forward*.22,vertical*.25);
+  impulseNode(f.nodes['shoulder'+front],dir*forward*.34,vertical*.25);
+  impulseNode(f.nodes['hip'+front],dir*forward*.30,vertical*.14);
  }else{
-  impulseNode(f.nodes['hip'+front],dir*forward*.34,vertical*.15);
-  impulseNode(f.nodes['knee'+front],dir*forward*.16,vertical*.12);
+  impulseNode(f.nodes['hip'+front],dir*forward*.48,vertical*.15);
+  impulseNode(f.nodes['knee'+front],dir*forward*.28,vertical*.12);
  }
 }
 function startAttack(f,kind){

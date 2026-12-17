@@ -1,4 +1,4 @@
-# Version 28 Combat Overhaul - Acceptance Tests
+# Version 30 Melee Drive - Acceptance Tests
 
 This is a manual gameplay checklist for the combat and movement overhaul. Run it in a browser build served over HTTP, not by opening `index.html` as a local file.
 
@@ -66,3 +66,17 @@ For a repeatable comparison, record attack hit rate, average defender displaceme
 - [ ] Backward movement, weapon recoil and dash speed remain correctly limited.
 
 The checklist is not a claim that these gameplay tests have already been performed. Syntax and structural checks are separate from a real browser playthrough.
+
+
+## Version 30 significant melee-drive changes
+
+- [ ] A grounded punch visibly carries the pelvis, chest and stepping legs forward, even with no movement key held.
+- [ ] A grounded kick produces a clearly stronger forward step and follow-through than a punch.
+- [ ] The feet are not held in place by stance planting during the melee-drive window.
+- [ ] Ground contact friction does not cancel the lunge across repeated skeleton collision passes.
+- [ ] The attacker continues moving forward after a clean hit, then settles back to ordinary movement.
+- [ ] Normal standing and running regain their usual planted-foot grip as soon as the melee carry window ends.
+- [ ] Air punches and kicks remain controlled and do not become uncontrolled launches.
+- [ ] Dash, wall-jump, weapon recoil, knockdown, and recovery retain their existing behaviour.
+
+The Version 30 lunge values are intentionally a substantial step up from Version 29. Verify the subjective feel in a browser before making further balance adjustments.

@@ -85,6 +85,7 @@ function poseTargets(f){
  const speed=nodeVelocity(root(f)).x*f.dir;
  const insideMadBallDip=madBallInsideDip(f);
  const run=f.grounded&&!insideMadBallDip&&Math.abs(f.moveInput)>.05&&f.dashTimer<=0;
+ const meleeDrive=f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0;
  if(run)f.gaitPhase+=.155+Math.min(.09,Math.abs(speed)*.008);
  const phase=f.gaitPhase,lean=clamp(nodeVelocity(root(f)).x*1.5*f.dir,-10,10);
  const p={};for(const name of NODE_NAMES)p[name]=REST[name].slice();
@@ -105,7 +106,7 @@ function poseTargets(f){
    plant.x+=sx-plant.supportX;plant.y+=sy-plant.supportY;
    plant.supportX=sx;plant.supportY=sy;
   }
-  if(insideMadBallDip||!f.grounded||f.muscleShock>.42)plant.active=false;
+  if(insideMadBallDip||!f.grounded||f.muscleShock>.42||meleeDrive)plant.active=false;
   else if(swing)plant.active=false;
   else if(foot.contact){
    if(!plant.active){plant.active=true;plant.x=foot.x;plant.y=foot.surfaceY-foot.r;plant.support=foot.support||null;
@@ -298,7 +299,11 @@ function collideJoint(j,f=null){
  if(j.contact){
   const impact=j.y-prevY;
   if(j.name==='footL'||j.name==='footR'){
-   const vx=j.x-prevX;j.px=j.x-vx*TUNE.groundFriction;
+   const vx=j.x-prevX;
+   // Normal stance grips the floor; melee drive deliberately lets the feet slide
+   // through the repeated contact passes so the attack can carry the whole body.
+   const meleeDrive=!!f&&(f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0);
+   j.px=j.x-vx*(meleeDrive?.94:TUNE.groundFriction);
    // Preserve a small impact response so landings still feel springy.
    j.py=impact>5?j.y+Math.min(impact*.08,1.1):j.y;
   }else j.py=j.y;
