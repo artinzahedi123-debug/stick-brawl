@@ -2711,9 +2711,16 @@ function refillWeaponSpawnBag(){
  let total=Object.values(remaining).reduce((sum,count)=>sum+count,0),previous=lastSpawnWeapon;
  const order=[];
  while(total>0){
-  const viableLimit=Math.ceil((total-1)/2);
-  let candidates=Object.entries(remaining).filter(([weapon,count])=>count>0&&weapon!==previous&&count-1<=viableLimit);
-  if(!candidates.length)candidates=Object.entries(remaining).filter(([weapon,count])=>count>0&&count-1<=viableLimit);
+  const nextTotal=total-1;
+  // Only pick a weapon when the remaining counts can still be arranged without
+  // adjacent duplicates, including the weapon chosen on this step.
+  const leavesAValidRemainder=chosen=>Object.entries(remaining).every(([name,count])=>{
+   const left=count-(name===chosen?1:0);
+   const limit=name===chosen?Math.floor(nextTotal/2):Math.ceil(nextTotal/2);
+   return left<=limit;
+  });
+  let candidates=Object.entries(remaining).filter(([weapon,count])=>count>0&&weapon!==previous&&leavesAValidRemainder(weapon));
+  if(!candidates.length)candidates=Object.entries(remaining).filter(([weapon,count])=>count>0&&leavesAValidRemainder(weapon));
   if(!candidates.length)candidates=Object.entries(remaining).filter(([,count])=>count>0);
   const candidateWeight=candidates.reduce((sum,[,count])=>sum+count,0);
   let roll=Math.random()*candidateWeight,chosen=candidates[0]?.[0]||'Pistol';
