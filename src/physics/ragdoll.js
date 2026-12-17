@@ -303,7 +303,7 @@ function collideJoint(j,f=null){
    // Normal stance grips the floor; melee drive deliberately lets the feet slide
    // through the repeated contact passes so the attack can carry the whole body.
    const meleeDrive=!!f&&(f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0);
-   j.px=j.x-vx*(meleeDrive?.94:TUNE.groundFriction);
+   j.px=j.x-vx*(meleeDrive ? .985 : TUNE.groundFriction);
    // Preserve a small impact response so landings still feel springy.
    j.py=impact>5?j.y+Math.min(impact*.08,1.1):j.y;
   }else j.py=j.y;
