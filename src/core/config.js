@@ -42,6 +42,22 @@ const TUNE={
   groundFriction:.10,              // planted feet retain very little sideways drift
   groundedControl:.55,             // horizontal impulse when grounded
   airControl:.28,                  // horizontal impulse while airborne
+  // Fast combat movement: attacks drive the body, not only the striking limb.
+  punchCooldown:23,
+  kickCooldown:34,
+  punchGroundLunge:.86,
+  kickGroundLunge:1.12,
+  punchAirLunge:1.10,
+  kickAirLunge:.94,
+  punchJumpLift:.66,
+  punchFollowThrough:.52,
+  kickFollowThrough:.74,
+  punchBodyPush:1.22,
+  kickBodyPush:1.94,
+  punchImpactSpin:.36,
+  kickImpactSpin:.58,
+  fastFallAcceleration:.62,
+  fastFallBoostCeiling:56,
   knockback:2.15,                  // standard melee impulse scale
   heavyKnockback:3.0,              // kick/katana impulse scale
   hitStopFrames:3,                 // default hit-stop; strong hits may use 4

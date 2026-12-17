@@ -1,0 +1,58 @@
+# Version 28 Combat Overhaul - Acceptance Tests
+
+This is a manual gameplay checklist for the combat and movement overhaul. Run it in a browser build served over HTTP, not by opening `index.html` as a local file.
+
+## Core combat momentum
+
+- [ ] On a flat arena, a grounded punch visibly drives the attacking fighter forward.
+- [ ] A clean punch hit carries the attacker through the contact rather than recoiling them backwards.
+- [ ] A blocked punch produces a much smaller attacker recoil and does not launch the defender like a clean hit.
+- [ ] A parried punch clearly recoils the attacker and interrupts the attack.
+- [ ] A grounded kick has a stronger forward commitment than a punch.
+- [ ] A clean kick moves the defender farther than a punch and produces a more visible body rotation.
+- [ ] Head, torso and leg contacts produce distinguishable reactions without stretching or destabilising the ragdoll.
+- [ ] Punch and kick attacks can be held to repeat at their tuned cooldowns, without restarting every rendered frame.
+
+## Movement chains
+
+- [ ] Jumping and punching on the same input sequence produces a forward/upward punch-jump boost.
+- [ ] Mid-air punches preserve horizontal travel; repeated aerial jabs have diminishing added acceleration.
+- [ ] Air kicks carry forward and add a small downward commitment rather than acting as another jump.
+- [ ] Holding S (Player 1) or Down Arrow (Player 2) while airborne fast-falls.
+- [ ] Fast-fall produces a distinct compact diving pose and short trail, then returns to the normal pose after release.
+- [ ] Jumping while pressing into a wall produces a stronger wall-bounce away from that wall.
+- [ ] Existing ground dash and one-air-dash-per-airtime rules still work.
+- [ ] Movement inputs remain disabled during knockdown and get-up recovery.
+
+## Combat presentation
+
+- [ ] Punch startup has a short cyan/white fist trail.
+- [ ] Kick startup has a longer warm-coloured leg arc.
+- [ ] Confirmed punch and kick contacts show a compact flash at the actual contact point.
+- [ ] Punch and kick hit-stop remain short enough that repeated exchanges still feel fast.
+- [ ] Screen shake is stronger for a kick than a punch, but does not obscure the fighters.
+- [ ] Block, parry, lightsaber and katana effects remain distinct.
+
+## AI adaptation
+
+- [ ] Aggressive and chaotic unarmed AI sometimes uses a punch-jump when closing distance.
+- [ ] Unarmed AI can use a mid-air jab to maintain pressure while airborne.
+- [ ] AI fast-falls when an opponent is significantly below and within close pursuit range.
+- [ ] AI attempts wall-bounces when already airborne and moving into a wall, where the map permits it.
+- [ ] AI still respects its existing personality, spacing, defensive reaction and arena-hazard planners.
+- [ ] AI does not repeatedly spam movement chains or become trapped in wall-jump loops.
+
+## Regression sweep
+
+- [ ] 1 Player, 2 Players local and Classic modes start and finish rounds.
+- [ ] All six existing arenas remain playable.
+- [ ] All eight existing weapons still fire, swing, collide, drop and pick up correctly.
+- [ ] Weapon spawn limit, health regeneration, parry, guarding, knockdown and get-up still work.
+- [ ] No JavaScript errors appear in the browser console.
+- [ ] FPS remains stable during a four-fighter match with several active effects.
+
+## Measurements to record
+
+For a repeatable comparison, record attack hit rate, average defender displacement after punch/kick, attacker displacement during the first 10 frames after a clean hit, time spent unable to control a fighter, and average FPS. Compare on the same arena, mode, browser and machine before and after tuning. Change one major value group at a time.
+
+The checklist is not a claim that these gameplay tests have already been performed. Syntax and structural checks are separate from a real browser playthrough.

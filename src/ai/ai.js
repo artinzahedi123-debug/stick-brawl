@@ -601,7 +601,7 @@ function cratePillarAIPlan(f,o){
   jump:false,dash:false,block:threatened&&threat.frames<7,punch:false,kick:false,use:false};
 }
 function aiThink(f,o){
- const b=f.aiBrain, idle={left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:false,use:false};
+ const b=f.aiBrain, idle={left:false,right:false,jump:false,dash:false,block:false,punch:false,kick:false,use:false,fastFall:false};
  if(!b||!o||!o.alive)return idle;
  b.age++;
  if(b.strafeTimer>0)b.strafeTimer--;
@@ -610,6 +610,9 @@ function aiThink(f,o){
  if(b.guardCooldown>0)b.guardCooldown--;
  if(b.jumpLock>0)b.jumpLock--;
  if(b.attackPause>0)b.attackPause--;
+ if(b.combatChainCooldown>0)b.combatChainCooldown--;
+ if(b.airPunchCooldown>0)b.airPunchCooldown--;
+ if(b.wallChainCooldown>0)b.wallChainCooldown--;
  if(b.hopTimer>0)b.hopTimer--;
  if(b.retaliateTimer>0)b.retaliateTimer--;else b.retaliateId=null;
  if(!f.grounded)b.framesSinceJump++;else{b.framesSinceJump=0;b.doubleJumpWanted=false}
@@ -652,7 +655,7 @@ function aiThink(f,o){
  const danger=dist<110&&(o.weapon==='Katana'||o.weapon==='Lightsaber'||enemyAttacking||o.health>f.health+35);
  const lootLimit=aggressive?250:calm?150:chaotic?275:205;
  const lootCommit=!!pickup&&(!f.weapon||pickup.distance<lootLimit||(chaotic&&b.mood==='scavenge'))&&!danger;
- let moveDir=0,jump=false,dash=false,block=b.blockTimer>0,punch=false,kick=false,use=false,desiredJumpY=null;
+ let moveDir=0,jump=false,dash=false,block=b.blockTimer>0,punch=false,kick=false,use=false,fastFall=false,desiredJumpY=null;
  if(projectile&&projectile.frames<11&&!incomingMelee){
   b.blockTimer=0;block=false;moveDir=-(projectile.from||toward);
   if(f.grounded&&f.dashCooldown<=0&&projectile.frames<6)dash=true;
@@ -741,6 +744,28 @@ function aiThink(f,o){
    if(Math.random()<chance){jump=true;b.jumpLock=14;b.doubleJumpWanted=true;b.framesSinceJump=0}
   }
  }
+ // Movement chains: aggressive and chaotic fighters sometimes launch into a punch-jump,
+ // then use a mid-air jab to preserve forward travel. This is a deliberate approach
+ // choice with a cooldown, not a random punch every frame.
+ if(!f.weapon&&!lootCommit&&f.grounded&&f.jumpCount===0&&b.combatChainCooldown<=0&&moveDir===toward&&dist>108&&dist<245&&b.jumpLock<=0){
+  const chainChance=aggressive?.085:chaotic?.12:calm?.018:.05;
+  if(Math.random()<chainChance){
+   jump=true;punch=true;moveDir=toward;b.jumpLock=17;b.doubleJumpWanted=true;b.framesSinceJump=0;
+   b.combatChainCooldown=rand(85,130);b.attackPause=rand(10,18);b.mode='punch-jump approach';
+  }
+ }
+ if(!f.weapon&&!lootCommit&&!f.grounded&&dist<166&&f.cool.punch<=1&&b.airPunchCooldown<=0&&(aggressive||chaotic)&&Math.random()<(chaotic?.16:.10)){
+  punch=true;b.airPunchCooldown=rand(26,40);
+ }
+ // Chase an opponent below with a controlled fast-fall rather than drifting past.
+ if(!f.grounded&&dy>58&&dist<210)fastFall=true;
+ // The existing wall-jump input is now used as a deliberate wall-bounce route.
+ if(!f.grounded&&typeof fighterWallSide==='function'&&b.wallChainCooldown<=0&&f.wallJumpCooldown<=0){
+  const wallSide=fighterWallSide(f);
+  if(wallSide&&moveDir===wallSide&&dist>80&&(aggressive||chaotic||Math.random()<.22)){
+   jump=true;moveDir=wallSide;b.jumpLock=17;b.wallChainCooldown=rand(55,85);b.mode='wall-bounce';
+  }
+ }
  if(!jump&&f.grounded&&b.hopTimer<=0&&dist>65){
   const hopChance=aggressive?.48:calm?.18:chaotic?.82:.42;
   if(Math.random()<hopChance&&b.jumpLock<=0){jump=true;b.jumpLock=14;b.doubleJumpWanted=false}
@@ -767,5 +792,5 @@ function aiThink(f,o){
   b.repositionDir=chaotic?(Math.random()<.5?-toward:b.strafeSign):-toward;b.repositionTimer=rand(10,24);
  }
  if(activeMap===MAP_SPIKEY){b.doubleJumpWanted=false;if(!f.grounded)jump=false}
- return spikeyKeepAIInGreenZone(f,{left:moveDir<0,right:moveDir>0,jump,dash,block,punch,kick,use});
+ return spikeyKeepAIInGreenZone(f,{left:moveDir<0,right:moveDir>0,jump,dash,block,punch,kick,use,fastFall});
 }

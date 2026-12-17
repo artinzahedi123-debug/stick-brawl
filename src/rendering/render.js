@@ -686,7 +686,31 @@ function drawRpgExplosionEffect(e){
 function drawEffects(){
  ctx.save();ctx.translate(-cameraX,0);
  for(const t of saberTrails){const alpha=clamp(t.life/t.maxLife,0,1);ctx.lineCap='round';ctx.globalAlpha=alpha*.22;ctx.strokeStyle='#ff1537';ctx.shadowColor='#ff1738';ctx.shadowBlur=22;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.62;ctx.shadowBlur=12;ctx.lineWidth=8;ctx.strokeStyle='#ff4059';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.88;ctx.shadowBlur=7;ctx.lineWidth=2.4;ctx.strokeStyle='#ffe7ea';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke()}
- for(const s of slashes){const alpha=clamp(s.life/(s.kind==='lightsaber-impact'?11:18),0,1);ctx.globalAlpha=alpha;if(s.kind==='lightsaber-impact'){const glow=ctx.createRadialGradient(s.x,s.y,1,s.x,s.y,19);glow.addColorStop(0,'rgba(255,247,248,.95)');glow.addColorStop(.22,'rgba(255,95,114,.86)');glow.addColorStop(1,'rgba(255,28,55,0)');ctx.fillStyle=glow;ctx.shadowColor='#ff203e';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(s.x,s.y,19*(1.12-alpha*.12),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;continue}if(s.kind==='lightsaber'){ctx.strokeStyle='#ff2545';ctx.shadowColor='#ff1b3d';ctx.shadowBlur=22;ctx.lineWidth=13;ctx.beginPath();const start=s.dir>0?-1.02:Math.PI-1.02,end=s.dir>0?1.02:Math.PI+1.02;ctx.arc(s.x,s.y,55,start,end);ctx.stroke();ctx.globalAlpha=alpha*.8;ctx.strokeStyle='#ffe5e8';ctx.shadowBlur=10;ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,55,start,end);ctx.stroke()}else{ctx.strokeStyle='#eaf8ff';ctx.shadowColor='#9ee9ff';ctx.shadowBlur=18;ctx.lineWidth=5;ctx.beginPath();const start=s.dir>0?-.9:Math.PI-.9,end=s.dir>0?.9:Math.PI+.9;ctx.arc(s.x,s.y,43,start,end);ctx.stroke()}ctx.globalAlpha=1}
+ for(const s of slashes){
+  const alpha=clamp(s.life/(s.maxLife||(s.kind==='lightsaber-impact'?11:18)),0,1);
+  ctx.globalAlpha=alpha;
+  if(s.kind==='punch'||s.kind==='kick'){
+   const kick=s.kind==='kick',dir=s.dir||1,radius=kick?38:23;
+   ctx.strokeStyle=kick?'#ffc95f':'#a9eaff';ctx.shadowColor=kick?'#ffad35':'#72d8ff';
+   ctx.shadowBlur=kick?17:13;ctx.lineWidth=kick?8:6;ctx.lineCap='round';
+   ctx.beginPath();ctx.arc(s.x,s.y,radius,dir>0?-.78:Math.PI-.78,dir>0?.78:Math.PI+.78);ctx.stroke();
+   ctx.globalAlpha=alpha*.82;ctx.strokeStyle='#ffffff';ctx.shadowBlur=kick?9:7;ctx.lineWidth=kick?2.4:2;
+   ctx.beginPath();ctx.arc(s.x,s.y,radius,dir>0?-.68:Math.PI-.68,dir>0?.68:Math.PI+.68);ctx.stroke();
+   ctx.globalAlpha=1;continue;
+  }
+  if(s.kind==='punch-impact'||s.kind==='kick-impact'){
+   const kick=s.kind==='kick-impact',radius=kick?19:13;
+   const glow=ctx.createRadialGradient(s.x,s.y,1,s.x,s.y,radius);
+   glow.addColorStop(0,'rgba(255,255,255,.98)');
+   glow.addColorStop(.3,kick?'rgba(255,190,78,.82)':'rgba(126,220,255,.82)');
+   glow.addColorStop(1,kick?'rgba(255,164,50,0)':'rgba(90,204,255,0)');
+   ctx.fillStyle=glow;ctx.shadowColor=kick?'#ffae3e':'#8ce2ff';ctx.shadowBlur=kick?18:13;
+   ctx.beginPath();ctx.arc(s.x,s.y,radius*(1.2-alpha*.2),0,Math.PI*2);ctx.fill();
+   ctx.globalAlpha=alpha*.9;ctx.strokeStyle='#fff';ctx.lineWidth=kick?2.4:1.8;
+   ctx.beginPath();ctx.arc(s.x,s.y,radius*(.65+(.35-alpha*.2)),0,Math.PI*2);ctx.stroke();
+   ctx.globalAlpha=1;continue;
+  }
+  if(s.kind==='lightsaber-impact'){const glow=ctx.createRadialGradient(s.x,s.y,1,s.x,s.y,19);glow.addColorStop(0,'rgba(255,247,248,.95)');glow.addColorStop(.22,'rgba(255,95,114,.86)');glow.addColorStop(1,'rgba(255,28,55,0)');ctx.fillStyle=glow;ctx.shadowColor='#ff203e';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(s.x,s.y,19*(1.12-alpha*.12),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;continue}if(s.kind==='lightsaber'){ctx.strokeStyle='#ff2545';ctx.shadowColor='#ff1b3d';ctx.shadowBlur=22;ctx.lineWidth=13;ctx.beginPath();const start=s.dir>0?-1.02:Math.PI-1.02,end=s.dir>0?1.02:Math.PI+1.02;ctx.arc(s.x,s.y,55,start,end);ctx.stroke();ctx.globalAlpha=alpha*.8;ctx.strokeStyle='#ffe5e8';ctx.shadowBlur=10;ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,55,start,end);ctx.stroke()}else{ctx.strokeStyle='#eaf8ff';ctx.shadowColor='#9ee9ff';ctx.shadowBlur=18;ctx.lineWidth=5;ctx.beginPath();const start=s.dir>0?-.9:Math.PI-.9,end=s.dir>0?.9:Math.PI+.9;ctx.arc(s.x,s.y,43,start,end);ctx.stroke()}ctx.globalAlpha=1}
  // Avoid a shadow filter and a fresh radial gradient for every particle.
  ctx.shadowBlur=0;
  for(const p of particles){

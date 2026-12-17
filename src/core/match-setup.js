@@ -140,9 +140,9 @@ function getCombatTarget(f){
 }
 function getControls(f,other){
  if(f.ai)return aiThink(f,other);
- if((mode==='one'||mode==='classic')&&f.id===0)return{left:down('a','arrowleft'),right:down('d','arrowright'),jump:tapped('w','arrowup'),dash:tappedCode('ShiftLeft','ShiftRight'),block:tapped('s','arrowdown'),punch:tapped('f',','),kick:tapped('g','.'),use:down(' ','/'),useTap:tapped(' ','/')};
- if(f.id===0)return{left:down('a'),right:down('d'),jump:tapped('w'),dash:tappedCode('ShiftLeft'),block:tapped('s'),punch:tapped('f'),kick:tapped('g'),use:down(' '),useTap:tapped(' ')};
- return{left:down('arrowleft'),right:down('arrowright'),jump:tapped('arrowup'),dash:tappedCode('ShiftRight'),block:tapped('arrowdown'),punch:tapped(','),kick:tapped('.'),use:down('/'),useTap:tapped('/')};
+ if((mode==='one'||mode==='classic')&&f.id===0)return{left:down('a','arrowleft'),right:down('d','arrowright'),jump:tapped('w','arrowup'),dash:tappedCode('ShiftLeft','ShiftRight'),block:tapped('s','arrowdown'),fastFall:down('s','arrowdown'),punch:down('f',','),kick:down('g','.'),use:down(' ','/'),useTap:tapped(' ','/')};
+ if(f.id===0)return{left:down('a'),right:down('d'),jump:tapped('w'),dash:tappedCode('ShiftLeft'),block:tapped('s'),fastFall:down('s'),punch:down('f'),kick:down('g'),use:down(' '),useTap:tapped(' ')};
+ return{left:down('arrowleft'),right:down('arrowright'),jump:tapped('arrowup'),dash:tappedCode('ShiftRight'),block:tapped('arrowdown'),fastFall:down('arrowdown'),punch:down(','),kick:down('.'),use:down('/'),useTap:tapped('/')};
 }
 // ================================================================
 // Tactical single-player opponent.

@@ -83,11 +83,33 @@ function applyLocalizedImpact(target,dir,knockback,hitInfo,heavy){
 }
 function applyMeleePush(target,dir,kind,scale=1){
  if(kind!=='punch'&&kind!=='kick')return;
- // Spread the shove across the whole ragdoll so a hit moves the fighter,
- // rather than only flinging the arm or leg that made contact.
- const strength=(kind==='kick'?2.35:1.55)*scale;
- const lift=(kind==='kick'?.20:.06)*scale;
+ // Preserve a readable centre-of-mass shove, while a separate contact response
+ // adds rotation instead of translating every node by the same amount.
+ const strength=(kind==='kick'?TUNE.kickBodyPush:TUNE.punchBodyPush)*scale;
+ const lift=(kind==='kick'?.24:.08)*scale;
  impulseMany(target,NODE_NAMES,dir*strength,-lift);
+}
+function applyMeleeRotation(target,dir,kind,hitInfo=null,scale=1){
+ if(kind!=='punch'&&kind!=='kick')return;
+ const pointY=hitInfo?.point?.y??target.nodes.chest.y;
+ const height=clamp((target.nodes.pelvis.y-pointY)/66,-1,1);
+ const partScale=hitInfo?.part==='head'?1.22:hitInfo?.part==='leg'?.82:1;
+ const spin=(kind==='kick'?TUNE.kickImpactSpin:TUNE.punchImpactSpin)*partScale*scale;
+ const upper=spin*(.32+Math.max(0,height)*.68);
+ const lower=spin*(.18+Math.max(0,-height)*.42);
+ // Differential impulses approximate the torque of a strike away from the
+ // body's centre: the torso and legs do not all travel as one rigid plank.
+ impulseMany(target,['head','neck','chest'],dir*upper,-spin*.10*Math.max(0,height));
+ impulseMany(target,['hipL','kneeL','footL','hipR','kneeR','footR'],-dir*lower,spin*.025*Math.max(0,-height));
+}
+function applyMeleeFollowThrough(attacker,kind){
+ const dir=attacker.dir||1,amount=kind==='kick'?TUNE.kickFollowThrough:TUNE.punchFollowThrough;
+ impulseNode(root(attacker),dir*amount,kind==='kick'?.04:-.015);
+ impulseNode(attacker.nodes.chest,dir*amount*.62,kind==='kick'?.08:-.02);
+ if(kind==='kick'){
+  const front=dir>0?'R':'L';
+  impulseNode(attacker.nodes['hip'+front],dir*amount*.24,.05);
+ }
 }
 function triggerKnockdown(f,dir,force=2){
  if(!f.alive||f.knockdownTimer>0||f.recoverPending||f.getUpTimer>0)return false;
@@ -133,7 +155,7 @@ function tryMelee(attacker,target,kind){
  for(const victim of candidates){
   const contact=meleeContact(attacker,victim,kind);
   if(!contact)continue;
-  const isKatana=kind==='katana',isLightsaber=kind==='lightsaber',isKick=kind==='kick',heavy=isKick||isKatana||isLightsaber;
+  const isKatana=kind==='katana',isLightsaber=kind==='lightsaber',isKick=kind==='kick',isPunch=kind==='punch',heavy=isKick||isKatana||isLightsaber;
   const damage=isLightsaber?40:isKatana?20:isKick?15:10;
   const scale=isLightsaber?2.7:isKatana?TUNE.heavyKnockback:isKick?TUNE.heavyKnockback:TUNE.knockback;
   const facingBlock=victim.block&&victim.dir===-attacker.dir,wasParried=facingBlock&&victim.parryTimer>0;
@@ -150,11 +172,29 @@ function tryMelee(attacker,target,kind){
    spawnActionSparks(victim.x,victim.y-48,'#ffdce2',10);
   }
   if(isLightsaber&&!facingBlock&&victim.alive)applyLightsaberBurn(victim,attacker);
-  impulseNode(root(attacker),-attacker.dir*(isKick?.48:isLightsaber?.34:.24),isKick?-.10:0);
-  impulseNode(attacker.nodes.chest,-attacker.dir*((isKatana||isLightsaber)?.52:.25),-.10);
-  if(isKick){impulseNode(attacker.nodes.footL,-attacker.dir*.22,-.12);impulseNode(attacker.nodes.footR,-attacker.dir*.22,-.12)}
+  if(isPunch||isKick){
+   const guardBreak=facingBlock&&heavy&&damage>=13&&kind!=='lightsaber';
+   if(!wasParried){
+    if(facingBlock&&!guardBreak){
+     impulseNode(root(attacker),-attacker.dir*.34,-.035);
+     impulseNode(attacker.nodes.chest,-attacker.dir*.16,-.02);
+    }else if(!attacker.attackFollowThroughUsed){
+     applyMeleeFollowThrough(attacker,kind);
+     attacker.attackFollowThroughUsed=true;
+    }
+   }
+  }else{
+   impulseNode(root(attacker),-attacker.dir*(isLightsaber?.34:.24),0);
+   impulseNode(attacker.nodes.chest,-attacker.dir*((isKatana||isLightsaber)?.52:.25),-.10);
+  }
   if(isLightsaber&&!wasParried){spawnSaberSparks(contact.point.x,contact.point.y,facingBlock?8:17);slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:11,kind:'lightsaber-impact'})}
-  else{spawnBurst(contact.point.x,contact.point.y,isKatana?'#e7f4ff':'#ffd7bd',isKatana?14:9);spawnActionSparks(contact.point.x,contact.point.y,isKick?'#fff0ad':'#dff3ff',isKick?9:6)}
+  else{
+   const color=isKick?'#fff0ad':isPunch?'#bdeeff':isKatana?'#e7f4ff':'#ffd7bd';
+   spawnBurst(contact.point.x,contact.point.y,color,isKick?12:isPunch?7:isKatana?14:9);
+   spawnActionSparks(contact.point.x,contact.point.y,color,isKick?11:isPunch?6:6);
+   if(isPunch||isKick)slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:9,maxLife:9,kind:isKick?'kick-impact':'punch-impact'});
+  }
+  if(isPunch||isKick)slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:8,maxLife:8,kind:isKick?'kick':'punch'});
   if(isKatana)slashes.push({x:contact.point.x,y:contact.point.y,dir:attacker.dir,life:15,kind:'katana'});
   connected=true;
  }

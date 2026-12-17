@@ -1,9 +1,50 @@
 // Fighter actions, jumping, guarding, dashing and per-fighter updates.
 'use strict';
 
+function applyAttackLunge(f,kind){
+ const dir=f.dir||1,airborne=!f.grounded,justJumped=!!f.jumpStartedThisFrame;
+ let forward=kind==='kick'
+  ?(airborne?TUNE.kickAirLunge:TUNE.kickGroundLunge)
+  :(airborne?TUNE.punchAirLunge:TUNE.punchGroundLunge);
+ let vertical=0;
+ if(kind==='punch'&&airborne){
+  f.airPunchChainCount=Math.min(4,(f.airPunchChainCount||0)+1);
+  // Later jabs retain glide momentum but add progressively less speed.
+  forward*=Math.max(.62,1-(f.airPunchChainCount-1)*.13);
+  if(justJumped)vertical=-TUNE.punchJumpLift;
+ }else if(kind==='kick'&&airborne){
+  vertical=.14;
+ }
+ impulseNode(f.nodes.pelvis,dir*forward,vertical*.32);
+ impulseNode(f.nodes.chest,dir*forward*.52,vertical);
+ const front=dir>0?'R':'L';
+ if(kind==='punch'){
+  impulseNode(f.nodes['shoulder'+front],dir*forward*.22,vertical*.25);
+ }else{
+  impulseNode(f.nodes['hip'+front],dir*forward*.34,vertical*.15);
+  impulseNode(f.nodes['knee'+front],dir*forward*.16,vertical*.12);
+ }
+}
 function startAttack(f,kind){
- if(kind==='punch'){f.attack.punch=22;f.attackDone.punch=false;f.cool.punch=29;impulseMany(f,['pelvis','chest'],f.dir*.30,0);const hand=f.nodes[f.dir>0?'handR':'handL'];spawnStreak(hand.x,hand.y,'#e5f6ff',f.dir,13,3);sfx('punch')}
- if(kind==='kick'){f.attack.kick=25;f.attackDone.kick=false;f.cool.kick=39;impulseMany(f,['pelvis','chest','hip'+(f.dir>0?'R':'L')],f.dir*.42,-.12);const foot=f.nodes[f.dir>0?'footR':'footL'];spawnStreak(foot.x,foot.y,'#fff0b0',f.dir,18,4);spawnActionSparks(foot.x,foot.y,'#dff4ff',4);sfx('kick')}
+ f.attackFollowThroughUsed=false;
+ if(kind==='punch'){
+  f.attack.punch=22;f.attackDone.punch=false;f.cool.punch=TUNE.punchCooldown;
+  applyAttackLunge(f,'punch');
+  const hand=f.nodes[f.dir>0?'handR':'handL'];
+  slashes.push({x:hand.x,y:hand.y,dir:f.dir,life:10,maxLife:10,kind:'punch'});
+  spawnStreak(hand.x,hand.y,'#e5f6ff',f.dir,17,4.2);
+  spawnStreak(hand.x-f.dir*7,hand.y+4,'#a8eaff',f.dir,13,3.4);
+  sfx('punch');
+ }
+ if(kind==='kick'){
+  f.attack.kick=25;f.attackDone.kick=false;f.cool.kick=TUNE.kickCooldown;
+  applyAttackLunge(f,'kick');
+  const foot=f.nodes[f.dir>0?'footR':'footL'];
+  slashes.push({x:foot.x,y:foot.y,dir:f.dir,life:12,maxLife:12,kind:'kick'});
+  spawnStreak(foot.x,foot.y,'#fff0b0',f.dir,22,5.2);
+  spawnActionSparks(foot.x,foot.y,'#fff0b0',6);
+  sfx('kick');
+ }
 }
 function spawnStreak(x,y,color,dir,length=14,speed=3){
  addParticle({x,y,vx:-dir*rand(speed*.65,speed),vy:rand(-.8,.8),life:rand(8,15),max:15,color,size:rand(1.5,2.7),kind:'streak',length});
@@ -15,7 +56,7 @@ function doJump(f,isDouble=false){
  const launchVelocity=isDouble?clamp(rootVelocity-TUNE.doubleJumpVelocity,-13.6,-7.8):-TUNE.jumpVelocity;
  for(const name of NODE_NAMES){const j=f.nodes[name];j.py=j.y-launchVelocity;if(isDouble){const side=name.endsWith('L')?-1:name.endsWith('R')?1:0;if(name.startsWith('hand'))j.px=j.x-side*1.8}}
  const takeoffFeet=[f.nodes.footL,f.nodes.footR].filter(foot=>foot.contact);if(!isDouble)for(const foot of takeoffFeet)spawnDustPuff(foot.x,foot.surfaceY||foot.y,5);
- f.grounded=false;f.jumpCount=isDouble?2:1;f.nodes.footL.contact=false;f.nodes.footR.contact=false;
+ f.grounded=false;f.jumpCount=isDouble?2:1;f.jumpStartedThisFrame=true;f.nodes.footL.contact=false;f.nodes.footR.contact=false;
  f.squash=isDouble?.38:.28;f.doubleJumpFlash=isDouble?16:0;
  if(isDouble){sfx('doublejump');spawnBurst(f.x,f.y+8,'#a8eaff',13);for(let i=0;i<18;i++){const a=i*Math.PI*2/18;spawnStreak(f.x+Math.cos(a)*12,f.y+Math.sin(a)*12,'#c5f4ff',Math.sign(Math.cos(a))||1,10,2.6)}spawnActionSparks(f.x,f.y+8,'#e6f8ff',9)}
  else{sfx('jump');spawnBurst(f.x,f.y+48,'#c8eaff',7);spawnActionSparks(f.x,f.y+42,'#e7f5ff',4)}
@@ -39,12 +80,16 @@ function doWallJump(f,side){
  // A repeated jump input while pressing into a wall launches upward and
  // slightly away from it. The next press can wall-jump again after contact.
  for(const name of NODE_NAMES){const j=f.nodes[name];j.py=j.y+10.8}
- impulseNode(f.nodes.pelvis,-side*1.25,-.25);
- impulseNode(f.nodes.chest,-side*.55,-.12);
+ // Rebound away from the wall with enough horizontal carry to chain into a dash or punch.
+ impulseNode(f.nodes.pelvis,-side*2.55,-.30);
+ impulseNode(f.nodes.chest,-side*1.18,-.18);
+ impulseNode(f.nodes.head,-side*.34,-.06);
  f.grounded=false;f.jumpCount=2;f.wallJumpCooldown=7;
  f.nodes.footL.contact=false;f.nodes.footR.contact=false;
  f.footPlant.L.active=false;f.footPlant.R.active=false;
- f.squash=.34;f.doubleJumpFlash=9;
+ f.squash=.34;f.doubleJumpFlash=9;f.wallBounceFlash=12;
+ for(let i=0;i<8;i++)spawnStreak(f.x+side*rand(6,20),f.y+rand(-30,32),'#c8f0ff',-side,rand(10,18),rand(2.4,4.2));
+ screenShake=Math.max(screenShake,1.1);
  const enclosed=activeMap===MAP_LASER||activeMap===MAP_SPIKEY;
  const wallX=side<0?(enclosed?ARENA_WALL:5):(enclosed?WORLD-ARENA_WALL:WORLD-5);
  spawnBurst(wallX,f.y-25,'#a8eaff',8);sfx('doublejump');
@@ -130,6 +175,9 @@ function recoverMiddleBallFighter(f){
  
 }
 function updateFighter(f,other){
+ f.jumpStartedThisFrame=false;
+ if(f.wallBounceFlash>0)f.wallBounceFlash--;
+ if(f.fastFallDustTimer>0)f.fastFallDustTimer--;
  if(!f.alive){integrateDeadFighter(f);return}
  if(f.knockdownTimer>0){
   f.knockdownTimer--;
@@ -149,13 +197,13 @@ function updateFighter(f,other){
  if(f.ai&&activeMap===MAP_CRATEPILLARS)cratePillarHazardAwareness(f,c);
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
  if(downed||recovering||f.stunTimer>0){
-  c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;
+  c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;c.fastFall=false;
  }
  if(downed||recovering){c.left=false;c.right=false}
  f.guardTimer=Math.max(0,f.guardTimer-1);f.guardCooldown=Math.max(0,f.guardCooldown-1);f.parryTimer=Math.max(0,f.parryTimer-1);
  if(c.block&&f.guardCooldown<=0)startGuard(f);
  f.block=f.guardTimer>0;
- if(f.grounded)f.airDashUsed=false;
+ if(f.grounded){f.airDashUsed=false;f.airPunchChainCount=0;}
  f.cool.punch=Math.max(0,f.cool.punch-1);f.cool.kick=Math.max(0,f.cool.kick-1);f.cool.weapon=Math.max(0,f.cool.weapon-1);f.pickupCooldown=Math.max(0,f.pickupCooldown-1);
  if(f.wallJumpCooldown>0)f.wallJumpCooldown--;
  f.attack.punch=Math.max(0,f.attack.punch-1);f.attack.kick=Math.max(0,f.attack.kick-1);f.attack.katana=Math.max(0,f.attack.katana-1);f.attack.lightsaber=Math.max(0,f.attack.lightsaber-1);
@@ -192,7 +240,20 @@ function updateFighter(f,other){
   if(jumped){f.jumpInputConsumed=true;f.jumpBuffer=0}
  }
  updateDash(f);
- if(c.punch&&f.cool.punch<=0)startAttack(f,'punch');
+ if(c.fastFall&&!f.grounded&&!downed&&!recovering&&f.stunTimer<=0&&f.dashTimer<=0){
+  const fallSpeed=pelvis.y-pelvis.py;
+  if(fallSpeed<TUNE.fastFallBoostCeiling){
+   const boost=Math.min(TUNE.fastFallAcceleration,TUNE.fastFallBoostCeiling-fallSpeed);
+   impulseNode(pelvis,0,boost);
+   impulseNode(f.nodes.chest,0,boost*.24);
+  }
+  f.fastFallTimer=6;
+  if(f.fastFallDustTimer<=0){
+   spawnStreak(pelvis.x+rand(-7,7),pelvis.y-16,'#d7f3ff',f.dir,11,2.3);
+   f.fastFallDustTimer=3;
+  }
+ }else if(f.fastFallTimer>0)f.fastFallTimer--;
+ if(f.cool.punch<=0&&c.punch)startAttack(f,'punch');
  if(c.kick&&f.cool.kick<=0)startAttack(f,'kick');
  const weaponTrigger=f.ai?c.use:((f.weapon==='Assault Rifle'||f.weapon==='Pistol')?c.use:c.useTap);
  let weaponTarget=other;

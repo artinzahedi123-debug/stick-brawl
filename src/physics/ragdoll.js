@@ -49,10 +49,10 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
   attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,pickupCooldown:0,burn:null,flash:0,respawn:0,jumpBuffer:0,runDustTimer:0,
   impactMeter:0,stunTimer:0,lightsaberStunCooldown:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
   jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
-  wallJumpCooldown:0,shotgunRecoilFrames:0,weaponRecoilFrames:0,weaponRecoilAngle:0,weaponRecoilSpeed:22,
+  wallJumpCooldown:0,fastFallTimer:0,fastFallDustTimer:0,jumpStartedThisFrame:false,airPunchChainCount:0,wallBounceFlash:0,shotgunRecoilFrames:0,weaponRecoilFrames:0,weaponRecoilAngle:0,weaponRecoilSpeed:22,
    sniperAimSlope:0,
    regenDelay:0,regenRecovered:0,
-  aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
+  aiBrain:ai?{mode:'assess',personality,targetId:null,targetSwapTimer:0,age:0,strafeSign:Math.random()<.5?-1:1,strafeTimer:rand(55,100),repositionTimer:0,repositionDir:0,blockTimer:0,guardCooldown:0,jumpLock:0,framesSinceJump:0,doubleJumpWanted:false,attackPause:0,combatChainCooldown:rand(35,70),airPunchCooldown:0,wallChainCooldown:0,lastX:x,stuckFrames:0,targetPickup:null,modeTimer:0,mood:'scramble',moodTimer:0,hopTimer:rand(65,135),laserEscapeTimer:0,laserEscapeX:null,laserEscapeY:null,retaliateId:null,retaliateTimer:0}:null};
 }
 
 let paused=false;
@@ -122,14 +122,17 @@ function poseTargets(f){
  if(f.block){p.chest[1]+=5;p.neck[1]+=3;p.head[1]+=2;p['elbow'+front]=[15,-30];p['hand'+front]=[25,-38];p['elbow'+back]=[7,-26];p['hand'+back]=[16,-34];p.kneeL[1]+=3;p.kneeR[1]+=3}
  const punchT=f.attack.punch>0?1-f.attack.punch/22:-1;
  if(punchT>=0){const t=punchT,wind=t<.28?1-t/.28:0,extend=t>=.28&&t<.62?(t-.28)/.34:t>=.62?1-(t-.62)/.38:0;
-  p.chest[0]+=-5*wind+8*extend;p.neck[0]+=-2*wind+5*extend;p.head[0]+=-1+3*extend;
-  p['shoulder'+front]=[15+5*extend,-31];p['elbow'+front]=[25+17*extend,-25-4*extend];p['hand'+front]=[31+30*extend,-20-7*extend];
+  // Drive the trunk and pelvis into the strike so the arm is not acting alone.
+  p.chest[0]+=-5*wind+12*extend;p.neck[0]+=-2*wind+6*extend;p.head[0]+=-1+4*extend;
+  p.pelvis[0]+=3*extend;
+  p['shoulder'+front]=[15+8*extend,-31];p['elbow'+front]=[25+19*extend,-25-4*extend];p['hand'+front]=[31+32*extend,-20-7*extend];
   p['shoulder'+back]=[-14,-29];p['elbow'+back]=[-28,-12];p['hand'+back]=[-34,-4];
-  p.hipL[0]+=2*extend;p.hipR[0]+=2*extend;p['foot'+back][0]-=4*extend;
+  p.hipL[0]+=2*extend;p.hipR[0]+=2*extend;p['foot'+back][0]-=7*extend;
  }
  const kickT=f.attack.kick>0?1-f.attack.kick/25:-1;
  if(kickT>=0){const t=kickT,wind=t<.34?1-t/.34:0,whip=t>=.34&&t<.68?(t-.34)/.34:t>=.68?1-(t-.68)/.32:0;
-  p.chest[0]-=7*wind;p.chest[1]-=3*whip;p.neck[0]-=4*whip;p.shoulderL=[-20,-33-5*whip];p.handL=[-34,-12-9*whip];p.shoulderR=[20,-33-5*whip];p.handR=[34,-12-9*whip];
+  p.chest[0]+=-7*wind+5*whip;p.chest[1]-=3*whip;p.pelvis[0]+=4*whip;p.neck[0]-=4*whip;
+  p.shoulderL=[-20,-33-5*whip];p.handL=[-34,-12-9*whip];p.shoulderR=[20,-33-5*whip];p.handR=[34,-12-9*whip];
   p['knee'+front]=[17+14*whip,20-7*whip];p['foot'+front]=[24+36*whip,39-26*whip];p['knee'+back]=[-13,25];p['foot'+back]=[-15,52];
  }
  const katT=f.attack.katana>0?1-f.attack.katana/24:-1;
@@ -138,6 +141,13 @@ function poseTargets(f){
  if(saberT>=0){const sweep=Math.sin(saberT*Math.PI);p.chest[0]+=7*sweep;p.neck[0]+=3*sweep;p['shoulder'+front]=[19,-31];p['elbow'+front]=[35+13*sweep,-17-5*sweep];p['hand'+front]=[45+15*sweep,2+5*sweep];p['shoulder'+back]=[-17,-29];p['hand'+back]=[-37,-3]}
  // Dash posture: chest and head pitch into the burst, legs trail and arms counterbalance.
  if(f.dashTimer>0){p.chest[0]+=9;p.chest[1]+=2;p.neck[0]+=12;p.head[0]+=16;p.shoulderL=[-20,-30];p.handL=[-35,-16];p.shoulderR=[-16,-27];p.handR=[-33,-10];p.kneeL[0]-=5;p.kneeR[0]-=5;p.footL[0]-=8;p.footR[0]-=8}
+ if(f.fastFallTimer>0){
+  p.chest[1]+=5;p.head[1]+=3;
+  p.handL[0]-=5;p.handR[0]+=5;
+  p.handL[1]+=5;p.handR[1]+=5;
+  p.kneeL[1]-=3;p.kneeR[1]-=3;
+ }
+ if(f.wallBounceFlash>0){p.chest[0]-=3;p.head[0]-=4;p.handL[0]-=4;p.handR[0]+=4}
  if(f.doubleJumpFlash>0){p.chest[0]+=Math.sin(f.doubleJumpFlash*.7)*5;p.handL[0]-=9;p.handR[0]+=9;p.kneeL[1]-=5;p.kneeR[1]-=5}
  if(insideMadBallDip){
   // Keep every limb inside the shelter, but retain compact combat poses so
@@ -208,7 +218,7 @@ function integrateSkeleton(f){
  const grounded=n.footL.contact||n.footR.contact;const was=f.grounded;f.grounded=grounded;
  if(grounded){const rootN=n.pelvis;const vy=rootN.y-rootN.py;if(vy>0){rootN.py=rootN.y-Math.min(vy,.4)} }
  if(!grounded){f.footPlant.L.active=false;f.footPlant.R.active=false}
- if(!was&&grounded){f.landing=1;f.squash=1;f.jumpCount=0;f.airDashUsed=false;f.dashTimer=0;sfx('land');const landingFeet=[n.footL,n.footR].filter(foot=>foot.contact);for(const foot of landingFeet){spawnDustPuff(foot.x,foot.surfaceY||foot.y,5);spawnActionSparks(foot.x,foot.surfaceY||foot.y,'#d9efff',2)}}
+ if(!was&&grounded){f.landing=1;f.squash=1;f.jumpCount=0;f.airDashUsed=false;f.airPunchChainCount=0;f.fastFallTimer=0;f.dashTimer=0;sfx('land');const landingFeet=[n.footL,n.footR].filter(foot=>foot.contact);for(const foot of landingFeet){spawnDustPuff(foot.x,foot.surfaceY||foot.y,5);spawnActionSparks(foot.x,foot.surfaceY||foot.y,'#d9efff',2)}}
  f.x=n.pelvis.x;f.y=n.pelvis.y;
 }
 function solveSkeleton(f){

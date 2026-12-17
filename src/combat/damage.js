@@ -29,6 +29,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
   const guardImpulse=lightRifleBullet?knockback*.08:guardBreak?knockback*.34:knockback*.13;
   applyLocalizedImpact(target,dir,guardImpulse,hitInfo,guardBreak);
   applyMeleePush(target,dir,kind,guardBreak?.42:.16);
+  applyMeleeRotation(target,dir,kind,hitInfo,guardBreak?.42:.14);
   target.muscleShock=Math.max(target.muscleShock,lightRifleBullet?.08:guardBreak?.52:.28);
   if(!lightRifleBullet)target.stunTimer=Math.max(target.stunTimer,guardBreak?8:3);
   if(guardBreak){
@@ -46,6 +47,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  }
  applyLocalizedImpact(target,dir,lightRifleBullet?Math.min(knockback,.18):knockback,hitInfo,heavy);
  applyMeleePush(target,dir,kind);
+ applyMeleeRotation(target,dir,kind,hitInfo);
  target.muscleShock=Math.max(target.muscleShock,lightRifleBullet?.16:heavy?.78:.58);
  if(!lightRifleBullet){
   target.stunTimer=Math.max(target.stunTimer,heavy?10:5);
@@ -57,10 +59,10 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  spawnBurst(target.x-dir*5,target.y-25,lightRifleBullet?'#ffe7a8':'#b94b62',lightRifleBullet?2:7);
  if(!lightRifleBullet)spawnBurst(target.x,target.y-22,'#fff0da',4);
  if(!lightRifleBullet)sfx(kind==='sniper'?'sniperHit':kind==='lightsaber'?'lightsaberHit':kind==='kick'||kind==='katana'?'hit':'punch');
- screenShake=Math.max(screenShake,lightRifleBullet?.16:heavy?5:3.1);
+ screenShake=Math.max(screenShake,lightRifleBullet?.16:kind==='punch'?2.45:kind==='kick'?4.35:heavy?5:3.1);
  // Repeated fist hits were adding 3-4 frames of full-world freeze per contact.
  // Keep punch motion continuous, give kicks one impact frame, and preserve heavier weapon hit-stop.
- const impactFreezeFrames=kind==='punch'?0:kind==='kick'?1:heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames;
+ const impactFreezeFrames=kind==='punch'?1:kind==='kick'?2:heavy?TUNE.hitStopFrames+1:TUNE.hitStopFrames;
  if(!lightRifleBullet&&impactFreezeFrames>0)hitStop=Math.max(hitStop,impactFreezeFrames/60);
  if(!lightRifleBullet&&target.impactMeter>=TUNE.knockdownImpactThreshold)triggerKnockdown(target,dir,clamp(knockback,1.4,3.5));
  if(target.health<=0)killFighter(target,true,dir);
