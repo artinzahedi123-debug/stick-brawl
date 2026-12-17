@@ -1,7 +1,6 @@
 // Core tuning, shared state, constants and arena definitions.
 'use strict';
 
-(()=>{
 'use strict';
 
 // ================================================================
