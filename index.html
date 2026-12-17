@@ -2700,23 +2700,30 @@ function dropWeapon(f,vx=0,vy=-1.8){
  f.weapon=null;f.weaponAmmo=0;
 }
 
-// A shuffled 100-drop bag preserves the agreed long-run percentages while
-// avoiding streaks caused by independent random rolls. Refill after 100 drops.
-// Unregistered future weapons intentionally receive no spawn weight until added
-// to WEAPON_CATALOG with a rarity and balance-appropriate weight.
+// A weighted 100-drop bag preserves exact percentages. Build the order by
+// weighted choice while keeping enough alternatives to avoid identical drops
+// next to each other, including across bag refills.
+// Unregistered future weapons receive no spawn weight until added to WEAPON_CATALOG.
 let weaponSpawnBag=[],lastSpawnWeapon=null;
+function refillWeaponSpawnBag(){
+ const remaining={};
+ for(const [weapon,definition] of Object.entries(WEAPON_CATALOG))remaining[weapon]=definition.weight;
+ let total=Object.values(remaining).reduce((sum,count)=>sum+count,0),previous=lastSpawnWeapon;
+ const order=[];
+ while(total>0){
+  const viableLimit=Math.ceil((total-1)/2);
+  let candidates=Object.entries(remaining).filter(([weapon,count])=>count>0&&weapon!==previous&&count-1<=viableLimit);
+  if(!candidates.length)candidates=Object.entries(remaining).filter(([weapon,count])=>count>0&&count-1<=viableLimit);
+  if(!candidates.length)candidates=Object.entries(remaining).filter(([,count])=>count>0);
+  const candidateWeight=candidates.reduce((sum,[,count])=>sum+count,0);
+  let roll=Math.random()*candidateWeight,chosen=candidates[0]?.[0]||'Pistol';
+  for(const [weapon,count] of candidates){roll-=count;if(roll<0){chosen=weapon;break}}
+  order.push(chosen);remaining[chosen]--;total--;previous=chosen;
+ }
+ weaponSpawnBag=order.reverse();
+}
 function nextSpawnWeapon(){
- if(!weaponSpawnBag.length){
-  for(const [weapon,definition] of Object.entries(WEAPON_CATALOG)){
-   for(let i=0;i<definition.weight;i++)weaponSpawnBag.push(weapon);
-  }
-  for(let i=weaponSpawnBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[weaponSpawnBag[i],weaponSpawnBag[j]]=[weaponSpawnBag[j],weaponSpawnBag[i]]}
- }
- const lastIndex=weaponSpawnBag.length-1;
- if(lastIndex>0&&weaponSpawnBag[lastIndex]===lastSpawnWeapon){
-  const swapIndex=weaponSpawnBag.findIndex((name,index)=>index!==lastIndex&&name!==lastSpawnWeapon);
-  if(swapIndex>=0)[weaponSpawnBag[swapIndex],weaponSpawnBag[lastIndex]]=[weaponSpawnBag[lastIndex],weaponSpawnBag[swapIndex]];
- }
+ if(!weaponSpawnBag.length)refillWeaponSpawnBag();
  const weapon=weaponSpawnBag.pop()||'Pistol';
  lastSpawnWeapon=weapon;
  return weapon;
