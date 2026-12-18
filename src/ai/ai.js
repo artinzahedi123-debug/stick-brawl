@@ -419,6 +419,33 @@ function cratePillarNearestLanding(f,direction=0){
 }
 
 
+function greeneryGapHazardAwareness(f,controls){
+ if(!f.ai||!f.aiBrain||activeMap!==MAP_GREENERY)return;
+ const brain=f.aiBrain,direction=(controls.right?1:0)-(controls.left?1:0);
+ const support=platforms.find(p=>f.x>=p.x-12&&f.x<=p.x+p.w+12&&Math.abs((f.y+56)-p.y)<30);
+ if(support&&direction){
+  const edge=direction>0?support.x+support.w-f.x:f.x-support.x;brain.voidEdgeDistance=Math.max(0,edge);
+  if(edge<38){
+   if(!controls.jump&&f.jumpCount===0&&brain.jumpLock<=0){controls.jump=true;brain.jumpLock=16;brain.doubleJumpWanted=true;brain.framesSinceJump=0}
+   if(edge<21&&f.dashCooldown<=0&&!f.airDashUsed)controls.dash=true;
+   brain.voidAwareness='jumping across gap';
+  }
+ }
+ if(f.grounded)return;
+ const fallSpeed=f.y-(f.nodes.pelvis.py||f.y);let target=null,targetScore=Infinity;
+ for(const p of platforms){
+  const dx=direction>0?Math.max(0,p.x-f.x):direction<0?Math.max(0,f.x-(p.x+p.w)):Math.max(0,Math.abs((p.x+p.w/2)-f.x)-p.w/2);
+  const above=Math.max(0,f.y-p.y);if(above>245)continue;const score=dx+above*.8;if(score<targetScore){target=p;targetScore=score}
+ }
+ if(target&&(!support||fallSpeed>0.4||f.y>target.y-35)){
+  const landingX=clamp(f.x,target.x+38,target.x+target.w-38);
+  if(Math.abs(landingX-f.x)>12){controls.left=landingX<f.x;controls.right=landingX>f.x}
+  brain.voidAwareness='steering to island';
+ }
+ const wallSide=typeof fighterWallSide==='function'?fighterWallSide(f):0;
+ if(wallSide&&fallSpeed>-.5&&f.wallJumpCooldown<=0){controls.left=wallSide<0;controls.right=wallSide>0;controls.jump=true;brain.jumpLock=16;brain.voidAwareness='wall-jumping to safety'}
+ else if(f.y>H-4&&target&&f.jumpCount===1&&!controls.jump&&brain.jumpLock<=0){controls.jump=true;brain.jumpLock=16;brain.voidAwareness='midair recovery'}
+}
 function cratePillarHazardAwareness(f,controls){
  if(!f.ai||!f.aiBrain||activeMap!==MAP_CRATEPILLARS)return;
  const brain=f.aiBrain,personality=brain.personality||'balanced';

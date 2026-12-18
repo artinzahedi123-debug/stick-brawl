@@ -43,7 +43,8 @@ const MUSCLE_K={head:.105,neck:.145,chest:.17,shoulderL:.12,elbowL:.105,handL:.0
 function makeNode(x,y,name){return{x,y,px:x,py:y,name,r:RADII[name]||3,contact:false,surfaceY:Infinity,support:null}}
 function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  const maxHealth=mode==='classic'?280:MAX_HEALTH;
- const y=groundY(x)-57,nodes={},dir=id===0?1:-1;
+ const spawnSurface=activeMap===MAP_GREENERY?GREENERY_PLATFORMS.find(p=>x>=p.x&&x<=p.x+p.w)?.y:groundY(x);
+ const y=spawnSurface-57,nodes={},dir=id===0?1:-1;
  for(const name of NODE_NAMES){const [ox,oy]=REST[name];nodes[name]=makeNode(x+ox*dir,y+oy,name)}
  return{id,color,x,y,dir,nodes,ai,lastSafeX:x,lastSafeY:y,middleBallLostTimer:0,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
   attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,pickupCooldown:0,burn:null,flash:0,respawn:0,jumpBuffer:0,runDustTimer:0,
