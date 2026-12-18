@@ -11,7 +11,10 @@ const BG_MUSIC_URL='https://wsos.app/media/music/gravel-groove-engine.m4a';
 const WEAPON_AUDIO_CONFIG={
  rifle:{url:'./assets/audio/sovetsky-rastov72-assault-rifle.mp3',volume:1},
  pistol:{url:'./assets/audio/mrfriends-pistol.mp3',volume:.82},
- rpg:{url:'./assets/audio/1218-rpg-launch.mp3',volume:.9}
+ rpg:{url:'./assets/audio/1218-rpg-launch.mp3',volume:.9},
+ lightsaberEquip:{url:'./assets/audio/lightsaber-equip.mp3',volume:1},
+ lightsaberHit1:{url:'./assets/audio/lightsaber-hit-1.mp3',volume:1},
+ lightsaberHit2:{url:'./assets/audio/lightsaber-hit-2.mp3',volume:1}
 };
 const weaponAudioTemplates={};
 const weaponAudioPlayers={};
@@ -144,8 +147,8 @@ function sfx(name){
   case'rpgBoom':tone(92,.34,'sawtooth',.18,28);noise(.30,.18,560);tone(330,.16,'triangle',.065,74);break;
   case'katana':tone(720,.13,'sawtooth',.055,260);noise(.09,.045,3200);break;
   case'lightsaberSwing':tone(410,.14,'sawtooth',.045,145);noise(.12,.025,2300);break;
-  case'lightsaberHit':tone(165,.16,'sawtooth',.12,58);tone(760,.075,'sine',.055,390);noise(.11,.075,3200);break;
-  case'lightsaberIgnite':tone(115,.18,'sawtooth',.08,560);tone(690,.24,'sine',.045,245);break;
+  case'lightsaberHit':playWeaponAudio(Math.random()<.5?'lightsaberHit1':'lightsaberHit2');break;
+  case'lightsaberIgnite':playWeaponAudio('lightsaberEquip');break;
   case'lightsaberOff':tone(520,.16,'sine',.045,95);break;
   case'lightsaberBurn':tone(330,.08,'triangle',.025,165);break;
   case'pickup':tone(520,.10,'sine',.08,820);tone(760,.14,'sine',.055,1080);break;
