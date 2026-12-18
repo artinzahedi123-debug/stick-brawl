@@ -14,6 +14,7 @@ const WEAPON_AUDIO_CONFIG={
  rpg:{url:'./assets/audio/1218-rpg-launch.mp3',volume:.9},
  shotgun:{url:'./assets/audio/universfield-shotgun-blast-352038.mp3',volume:1},
  snakeLauncherShot:{url:'./assets/audio/universfield-shotgun-blast-352038.mp3',volume:1},
+ sniperFire:{url:'./assets/audio/freesound_community-sniper-rifle-firing-2-39885.mp3',volume:1},
  lightsaberEquip:{url:'./assets/audio/lightsaber-equip.mp3',volume:1},
  lightsaberHit1:{url:'./assets/audio/lightsaber-hit-1.mp3',volume:1},
  lightsaberHit2:{url:'./assets/audio/lightsaber-hit-2.mp3',volume:1}
@@ -144,7 +145,7 @@ function sfx(name){
   case'shotgun':playWeaponAudio('shotgun');break;
   case'rifleShot':playWeaponAudio('rifle');break;
   case'pistolShot':playWeaponAudio('pistol');break;
-  case'sniper':noise(.22,.19,2300);tone(118,.19,'sawtooth',.11,38);tone(680,.055,'triangle',.045,260);break;
+  case'sniper':playWeaponAudio('sniperFire');break;
   case'sniperHit':tone(78,.20,'triangle',.15,30);noise(.10,.09,1200);break;
   case'rpgLaunch':playWeaponAudio('rpg');break;
   case'rpgBoom':tone(92,.34,'sawtooth',.18,28);noise(.30,.18,560);tone(330,.16,'triangle',.065,74);break;
