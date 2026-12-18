@@ -412,30 +412,30 @@ function drawCratePillars(){
 function drawGreeneryTerrain(){
  ctx.save();ctx.translate(-cameraX,0);
  const tower=(p,bottom)=>{
-  ctx.fillStyle='#111b1d';ctx.fillRect(p.x+8,p.y+p.h,p.w-16,bottom-(p.y+p.h));
-  ctx.fillStyle='#1b2726';ctx.fillRect(p.x+14,p.y+p.h,p.w-28,bottom-(p.y+p.h));
+  ctx.fillStyle='#050708';ctx.fillRect(p.x+8,p.y+p.h,p.w-16,bottom-(p.y+p.h));
+  ctx.fillStyle='#090c0d';ctx.fillRect(p.x+14,p.y+p.h,p.w-28,bottom-(p.y+p.h));
   ctx.fillStyle='rgba(114,139,96,.12)';ctx.fillRect(p.x+18,p.y+p.h,4,bottom-(p.y+p.h));
  };
  for(let i=0;i<platforms.length;i++){const p=platforms[i];if(i===2||i===3)tower(p,platforms[6].y+6)}
  const soil=p=>{
-  ctx.fillStyle='#10191b';ctx.fillRect(p.x,p.y+7,p.w,p.h+12);
-  ctx.fillStyle='#25302b';ctx.fillRect(p.x,p.y+4,p.w,p.h);
-  ctx.fillStyle='#73825a';ctx.fillRect(p.x,p.y,p.w,5);
-  ctx.fillStyle='#a1a879';ctx.fillRect(p.x+5,p.y+1,p.w-10,2);
+  ctx.fillStyle='#050607';ctx.fillRect(p.x,p.y+7,p.w,p.h+12);
+  ctx.fillStyle='#090b0b';ctx.fillRect(p.x,p.y+4,p.w,p.h);
+  ctx.fillStyle='#f2e7c2';ctx.fillRect(p.x,p.y,p.w,5);
+  ctx.fillStyle='#fff6dd';ctx.fillRect(p.x+5,p.y+1,p.w-10,2);
   ctx.fillStyle='rgba(7,15,17,.58)';ctx.fillRect(p.x,p.y+p.h-3,p.w,5);
  };
  for(const p of platforms)soil(p);
  const bush=(x,y,s=1)=>{
-  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#20352c';ctx.beginPath();
-  ctx.ellipse(0,-7,29,11,0,0,Math.PI*2);ctx.ellipse(-19,-5,18,9,-.15,0,Math.PI*2);ctx.ellipse(19,-5,19,10,.16,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#506947';ctx.beginPath();ctx.ellipse(-15,-12,14,8,-.2,0,Math.PI*2);ctx.ellipse(3,-15,18,11,.05,0,Math.PI*2);ctx.ellipse(21,-11,12,8,.2,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='rgba(180,194,125,.42)';ctx.fillRect(-8,-19,7,2);ctx.fillRect(11,-14,6,2);ctx.restore();
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#e9dfbd';ctx.beginPath();
+  ctx.ellipse(0,-10,33,15,0,0,Math.PI*2);ctx.ellipse(-21,-8,21,13,-.15,0,Math.PI*2);ctx.ellipse(21,-8,23,13,.16,0,Math.PI*2);ctx.ellipse(-5,-18,20,13,-.08,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff4d6';ctx.beginPath();ctx.ellipse(-18,-13,13,9,-.2,0,Math.PI*2);ctx.ellipse(4,-22,16,11,.05,0,Math.PI*2);ctx.ellipse(23,-15,13,9,.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(255,255,239,.75)';ctx.fillRect(-12,-23,9,3);ctx.fillRect(12,-19,8,3);ctx.restore();
  };
  const tree=(x,y,s=1)=>{
   ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#182320';ctx.beginPath();
   ctx.moveTo(-6,0);ctx.lineTo(-4,-47);ctx.lineTo(-13,-74);ctx.lineTo(-9,-101);ctx.lineTo(0,-77);ctx.lineTo(5,-47);ctx.lineTo(9,0);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='#29382d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-4,-49);ctx.lineTo(-22,-70);ctx.moveTo(2,-64);ctx.lineTo(22,-87);ctx.moveTo(-8,-79);ctx.lineTo(-18,-98);ctx.stroke();
-  for(const [cx,cy,r] of [[-7,-112,20],[10,-103,22],[-23,-91,14],[25,-91,15],[1,-130,14]]){ctx.fillStyle=cy%2?'#304632':'#3c5237';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill()}
+  ctx.strokeStyle='#393326';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-4,-49);ctx.lineTo(-22,-70);ctx.moveTo(2,-64);ctx.lineTo(22,-87);ctx.moveTo(-8,-79);ctx.lineTo(-18,-98);ctx.stroke();
+  for(const [cx,cy,r] of [[-7,-112,20],[10,-103,22],[-23,-91,14],[25,-91,15],[1,-130,14]]){ctx.fillStyle=cy%2?'#e5d9b5':'#f5eacb';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill()}
   ctx.restore();
  };
  const lamp=(x,y)=>{
@@ -445,11 +445,11 @@ function drawGreeneryTerrain(){
  };
  const at=rawX=>rawX*MAP_LAYOUT_SCALE;
  tower(platforms[0],H+120);tower(platforms[5],H+120);tower(platforms[6],H+80);lamp(at(74),300);lamp(at(1824),300);bush(at(46),300,.36);bush(at(1865),300,.36);
- bush(at(338),220,.52);bush(at(493),220,.54);
- bush(at(656),142,.50);bush(at(1064),142,.50);
- bush(at(1408),220,.52);bush(at(1532),220,.54);
- for(const [x,y,scale] of [[500,420,.48],[575,420,.42],[650,420,.5],[760,420,.42],[905,420,.48],[1040,420,.42],[1160,420,.5],[1275,420,.42],[1385,420,.48]])bush(at(x),y,scale);
- tree(at(820),420,.55);tree(at(1110),420,.50);
+ bush(at(338),280,.68);bush(at(493),280,.70);
+ bush(at(656),255,.64);bush(at(1064),255,.64);
+ bush(at(1408),280,.68);bush(at(1532),280,.70);
+ for(const [x,y,scale] of [[500,420,.58],[575,420,.52],[650,420,.62],[760,420,.42],[905,420,.48],[1040,420,.42],[1160,420,.5],[1275,420,.42],[1385,420,.48]])bush(at(x),y,scale);
+ tree(at(820),420,.82);tree(at(1110),420,.78);
  ctx.restore();
 }
 function drawTerrain(){
