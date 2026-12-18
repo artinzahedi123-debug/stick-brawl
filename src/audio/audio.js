@@ -14,30 +14,87 @@ const WEAPON_AUDIO_CONFIG={
  rpg:{url:'./assets/audio/1218-rpg-launch.mp3',volume:.9}
 };
 const weaponAudioPlayers={};
+const weaponAudioBuffers={};
+const weaponAudioLoads={};
+const weaponAudioStartTimes={};
+const weaponAudioSources={};
+const weaponAudioGains={};
+function findWeaponAudioStart(buffer){
+ const sampleRate=buffer.sampleRate,windowSize=Math.max(1,Math.floor(sampleRate*.005)),threshold=.001;
+ for(let start=0;start<buffer.length;start+=windowSize){
+  const end=Math.min(buffer.length,start+windowSize);let sum=0,count=0;
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+   const samples=buffer.getChannelData(channel);
+   for(let i=start;i<end;i++){sum+=samples[i]*samples[i];count++}
+  }
+  if(count&&Math.sqrt(sum/count)>=threshold)return Math.max(0,start/sampleRate-.01);
+ }
+ return 0;
+}
 function preloadWeaponAudio(){
  if(typeof Audio==='undefined')return;
  for(const [name,config] of Object.entries(WEAPON_AUDIO_CONFIG)){
-  if(weaponAudioPlayers[name])continue;
-  try{const player=new Audio(config.url);player.preload='auto';player.volume=soundOn?config.volume:0;player.load();weaponAudioPlayers[name]=player}catch(e){}
+  if(!weaponAudioPlayers[name])weaponAudioPlayers[name]=[];
+  if(weaponAudioPlayers[name].length===0){
+   try{const player=new Audio(config.url);player.preload='auto';player.volume=soundOn?config.volume:0;player.load();player._weaponAudioBusy=false;weaponAudioPlayers[name].push(player)}catch(e){}
+  }
+  if(!audioCtx||weaponAudioBuffers[name]||weaponAudioLoads[name])continue;
+  const context=audioCtx;
+  weaponAudioLoads[name]=fetch(config.url).then(response=>{
+   if(!response.ok)throw new Error('Weapon audio could not be loaded');
+   return response.arrayBuffer();
+  }).then(data=>context.decodeAudioData(data)).then(buffer=>{
+   if(audioCtx!==context)return;
+   weaponAudioStartTimes[name]=findWeaponAudioStart(buffer);
+   weaponAudioBuffers[name]=buffer;
+  }).catch(()=>{}).finally(()=>{delete weaponAudioLoads[name]});
  }
+}
+function playWeaponBuffer(name,config){
+ const context=audioCtx,buffer=weaponAudioBuffers[name];
+ if(!context||!buffer)return false;
+ try{
+  if(context.state==='suspended'){const resumed=context.resume();if(resumed&&typeof resumed.catch==='function')resumed.catch(()=>{})}
+  let gain=weaponAudioGains[name];
+  if(!gain){gain=context.createGain();gain.connect(context.destination);weaponAudioGains[name]=gain}
+  gain.gain.setValueAtTime(soundOn?config.volume:0,context.currentTime);
+  const source=context.createBufferSource();source.buffer=buffer;source.connect(gain);
+  const sources=weaponAudioSources[name]||(weaponAudioSources[name]=new Set());sources.add(source);
+  source.onended=()=>{sources.delete(source);try{source.disconnect()}catch(e){}};
+  source.start(0,weaponAudioStartTimes[name]||0);
+  return true;
+ }catch(e){return false}
 }
 function playWeaponAudio(name){
  if(!soundOn)return;
  const config=WEAPON_AUDIO_CONFIG[name];if(!config)return;
  try{
   preloadWeaponAudio();
-  const player=weaponAudioPlayers[name];if(!player)return;
+  if(playWeaponBuffer(name,config))return;
+  const voices=weaponAudioPlayers[name]||[];
+  let player=voices.find(voice=>!voice._weaponAudioBusy||voice.ended);
+  if(!player){
+   player=new Audio(config.url);player.preload='auto';player.volume=config.volume;player._weaponAudioBusy=false;player.load();
+   voices.push(player);weaponAudioPlayers[name]=voices;
+  }
   player.pause();
-  try{player.currentTime=0}catch(e){}
-  player.volume=config.volume;
-  const attempt=player.play();if(attempt&&typeof attempt.catch==='function')attempt.catch(()=>{});
+  try{player.currentTime=weaponAudioStartTimes[name]||0}catch(e){}
+  player.volume=config.volume;player._weaponAudioBusy=true;
+  player.onended=()=>{player._weaponAudioBusy=false};
+  const attempt=player.play();if(attempt&&typeof attempt.catch==='function')attempt.catch(()=>{player._weaponAudioBusy=false});
  }catch(e){}
 }
 function syncWeaponAudio(){
  for(const [name,config] of Object.entries(WEAPON_AUDIO_CONFIG)){
-  const player=weaponAudioPlayers[name];if(!player)continue;
-  player.volume=soundOn?config.volume:0;
-  if(!soundOn){player.pause();try{player.currentTime=0}catch(e){}}
+  const gain=weaponAudioGains[name];
+  if(gain&&audioCtx)gain.gain.setValueAtTime(soundOn?config.volume:0,audioCtx.currentTime);
+  const sources=weaponAudioSources[name];
+  if(!soundOn&&sources){for(const source of sources){try{source.stop()}catch(e){}try{source.disconnect()}catch(e){}}sources.clear()}
+  const voices=weaponAudioPlayers[name]||[];
+  for(const player of voices){
+   player.volume=soundOn?config.volume:0;
+   if(!soundOn){player._weaponAudioBusy=false;player.pause();try{player.currentTime=0}catch(e){}}
+  }
  }
 }
 function syncBackgroundMusic(){
@@ -48,7 +105,7 @@ function syncBackgroundMusic(){
  }catch(e){/* Music is optional if the browser or remote host cannot play it. */}
 }
 function initAudio(){
- syncBackgroundMusic();preloadWeaponAudio();
+ syncBackgroundMusic();
  try{
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   if(!audioCtx){
@@ -61,6 +118,7 @@ function initAudio(){
   if(audioCtx.state==='suspended')audioCtx.resume();
   masterGain.gain.setTargetAtTime(soundOn ? .43 : 0,audioCtx.currentTime,.04);
  }catch(e){/* Audio is optional; the game remains playable if browser audio is unavailable. */}
+ preloadWeaponAudio();
 }
 function syncLightsaberHum(){
  const active=soundOn&&!paused&&mode!=='menu'&&mode!=='finished'&&players.some(f=>f.alive&&f.weapon==='Lightsaber');
