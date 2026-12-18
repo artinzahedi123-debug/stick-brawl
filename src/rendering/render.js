@@ -445,9 +445,9 @@ function drawGreeneryTerrain(){
  };
  const at=rawX=>rawX*MAP_LAYOUT_SCALE;
  lamp(at(74),300);lamp(at(1824),300);tree(at(95),300,.72);tree(at(1802),300,.78);
- bush(at(338),220,.72);bush(at(493),220,.8);tree(at(437),220,.58);
- bush(at(656),142,.72);bush(at(1064),142,.78);
- bush(at(1408),220,.7);tree(at(1532),220,.58);bush(at(1580),220,.72);
+ bush(at(338),265,.72);bush(at(493),265,.8);tree(at(437),265,.58);
+ bush(at(656),225,.72);bush(at(1064),225,.78);
+ bush(at(1408),265,.7);tree(at(1532),265,.58);bush(at(1580),265,.72);
  for(const [x,y,scale] of [[490,420,.9],[585,420,.7],[755,420,.76],[930,420,.68],[1150,420,.88],[1325,420,.72],[1412,420,.8]])bush(at(x),y,scale);
  tree(at(715),420,.92);tree(at(1055),420,.82);
  ctx.restore();
