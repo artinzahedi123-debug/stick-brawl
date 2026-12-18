@@ -93,7 +93,7 @@ function useWeapon(f,other){
   impulseNode(f.nodes.chest,-f.dir*18,-2.2);
   spawnBurst(hand.x+f.dir*13,hand.y,'#ffd58d',18);
   casings.push({x:hand.x,y:hand.y,vx:-f.dir*rand(2.3,3.1),vy:rand(-2.5,-1.3),angle:rand(0,6),spin:rand(-.24,.24),life:110});
-  f.cool.weapon=60;sfx('shot');screenShake=Math.max(screenShake,4.2);return;
+  f.cool.weapon=60;sfx('shotgun');screenShake=Math.max(screenShake,4.2);return;
  }
  if(f.weapon==='Lightsaber'){f.attack.lightsaber=25;f.attackDone.lightsaber=false;f.cool.weapon=40;f.attack.punch=0;f.attack.kick=0;f.attack.katana=0;sfx('lightsaberSwing');return}
  if(f.weapon==='Katana'){f.attack.katana=24;f.attackDone.katana=false;f.cool.weapon=mode==='classic'?46:34;f.attack.punch=0;f.attack.kick=0;sfx('katana');slashes.push({x:f.x+f.dir*25,y:f.y-25,dir:f.dir,life:18,kind:'katana'});return}

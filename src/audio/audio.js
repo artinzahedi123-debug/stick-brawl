@@ -12,6 +12,7 @@ const WEAPON_AUDIO_CONFIG={
  rifle:{url:'./assets/audio/sovetsky-rastov72-assault-rifle.mp3',volume:1},
  pistol:{url:'./assets/audio/mrfriends-pistol.mp3',volume:.82},
  rpg:{url:'./assets/audio/1218-rpg-launch.mp3',volume:.9},
+ shotgun:{url:'./assets/audio/universfield-shotgun-blast-352038.mp3',volume:1},
  lightsaberEquip:{url:'./assets/audio/lightsaber-equip.mp3',volume:1},
  lightsaberHit1:{url:'./assets/audio/lightsaber-hit-1.mp3',volume:1},
  lightsaberHit2:{url:'./assets/audio/lightsaber-hit-2.mp3',volume:1}
@@ -139,6 +140,7 @@ function sfx(name){
   case'snake':tone(145,.16,'sawtooth',.08,310);noise(.08,.04,850);break;
   case'snakeHit':tone(190,.07,'triangle',.035,120);break;
   case'shot':tone(420,.07,'square',.075,125);noise(.065,.075,2500);break;
+  case'shotgun':playWeaponAudio('shotgun');break;
   case'rifleShot':playWeaponAudio('rifle');break;
   case'pistolShot':playWeaponAudio('pistol');break;
   case'sniper':noise(.22,.19,2300);tone(118,.19,'sawtooth',.11,38);tone(680,.055,'triangle',.045,260);break;
