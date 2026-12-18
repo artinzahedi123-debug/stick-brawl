@@ -795,59 +795,31 @@ function drawRegenStatus(f,x,y,align='left'){
  ctx.fillStyle=f.regenDelay>0?'#f1d27a':'#a8ec65';ctx.fillText(label,x,y);ctx.restore();
 }
 function drawHUD(){
- const mapWeapons=weaponMapCount();
- function plate(x,y,w,h,color,alpha=.92){
-  ctx.save();ctx.fillStyle='rgba(8,10,29,'+alpha+')';ctx.strokeStyle=color;ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(x+7,y);ctx.lineTo(x+w-5,y+1);ctx.lineTo(x+w,y+7);ctx.lineTo(x+w-2,y+h-7);ctx.lineTo(x+w-9,y+h);ctx.lineTo(x+5,y+h-1);ctx.lineTo(x,y+h-6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
- }
- function bar(x,y,w,h,value,color){
-  ctx.save();ctx.fillStyle='#211d38';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#a28a94';ctx.lineWidth=1.5;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
-  const amount=clamp(value,0,1)*Math.max(0,w-4);ctx.fillStyle=color;ctx.fillRect(x+2,y+2,amount,h-4);
-  if(amount>7){ctx.fillStyle='rgba(255,255,255,.22)';ctx.fillRect(x+2,y+2,amount,2)}
-  ctx.restore();
- }
+ const bar=(x,y,w,h,value,color)=>{
+  ctx.fillStyle='rgba(7,10,20,.92)';ctx.fillRect(x,y,w,h);
+  ctx.fillStyle=color;ctx.fillRect(x+2,y+2,Math.max(0,(w-4)*clamp(value,0,1)),h-4);
+  ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+ };
+ const label=(f,index,x,y,w,align='left')=>{
+  const color=f.color||['#ff586b','#58caff','#9be36d','#ffc66d'][index];
+  ctx.textAlign=align;ctx.font='1000 15px system-ui';ctx.fillStyle=color;
+  ctx.fillText(String(score[index]||0),x,y+15);
+  ctx.font='850 8px system-ui';ctx.fillStyle='#fff2db';ctx.fillText(index===0?'YOU':'PLAYER '+(index+1),x+25,y+14);
+  const bx=x+25, bw=w-25;bar(align==='right'?x-bw:x+25,y+20,bw,9,f.health/(f.maxHealth||MAX_HEALTH),color);
+ };
  ctx.save();
- const top=ctx.createLinearGradient(0,0,0,88);top.addColorStop(0,'rgba(8,10,29,.97)');top.addColorStop(1,'rgba(12,13,31,.90)');
- ctx.fillStyle=top;ctx.fillRect(0,0,W,88);ctx.fillStyle='#e73d5b';ctx.fillRect(0,84,W,3);ctx.fillStyle='#f5d65a';ctx.fillRect(0,87,W,1);
  if(mode==='classic'){
+  const positions=[[14,8,230,'left'],[14,35,230,'left'],[W-14,8,230,'right'],[W-14,35,230,'right']];
+  for(let i=0;i<players.length;i++){const [x,y,w,align]=positions[i];label(players[i],i,x,y,w,align)}
   ctx.textAlign='center';ctx.font='1000 10px system-ui';ctx.fillStyle='#f5d65a';
-  ctx.fillText('CLASSIC FREE-FOR-ALL  /  ROUND '+round,W/2,10);
-  const names=['YOU','PLAYER 2','PLAYER 3','PLAYER 4'],slotW=225,gap=8,startX=38;
-  for(let i=0;i<players.length;i++){
-   const f=players[i],x=startX+i*(slotW+gap),color=f.color;
-   plate(x,15,slotW,62,color,.93);
-   ctx.textAlign='left';ctx.font='1000 11px system-ui';ctx.fillStyle=color;ctx.fillText(names[i]+'  /  '+(score[i]||0),x+10,29);
-   bar(x+10,35,slotW-20,9,f.health/(f.maxHealth||MAX_HEALTH),color);
-   ctx.font='900 8px system-ui';ctx.fillStyle=f.alive?'#f1e5d4':'#9d8d9d';
-   if(f.alive)drawFighterWeaponLabel(f,x+10,59,'left');
-   else ctx.fillText('OUT',x+10,59);
-   drawRegenStatus(f,x+slotW-10,29,'right');
-   if(f.alive&&Math.max(...score)>0&&score[i]===Math.max(...score))drawCrown(f.x,f.nodes.head.y-20);
-  }
-  ctx.textAlign='center';ctx.font='1000 9px system-ui';ctx.fillStyle=mapWeapons>=TUNE.maxMapWeapons?'#ffe16b':'#d9cbd0';
-  ctx.fillText('WEAPONS  '+mapWeapons+'/'+TUNE.maxMapWeapons+'   ·   FIRST TO 11',W/2,83);
-  ctx.restore();return;
+  ctx.fillText('ROUND '+round+'  ·  FIRST TO 11',W/2,20);
+ }else{
+  const l=players[0],r=players[1];
+  label(l,0,16,12,365,'left');label(r,1,W-16,12,365,'right');
+  ctx.textAlign='center';ctx.font='1000 12px system-ui';ctx.fillStyle='#f5d65a';
+  ctx.fillText('ROUND '+round,W/2,24);
  }
- const l=players[0],r=players[1];
- plate(14,10,342,69,'#ef596d',.95);
- plate(W-356,10,342,69,'#62e1ed',.95);
- ctx.textAlign='left';ctx.font='1000 12px system-ui';ctx.fillStyle='#ff6678';ctx.fillText('RED  /  '+score[0],27,25);drawRegenStatus(l,342,25,'right');
- ctx.font='900 9px system-ui';drawFighterWeaponLabel(l,27,69,'left');
- bar(27,32,315,13,l.health/MAX_HEALTH,'#f14c66');
- ctx.fillStyle=l.dashCooldown<=0?'#a9ec65':'#c5b6c5';ctx.font='900 8px system-ui';
- ctx.fillText(l.dashCooldown<=0?'DASH READY':'DASH '+(l.dashCooldown/60).toFixed(1)+'s',27,57);
- ctx.textAlign='right';ctx.font='1000 12px system-ui';ctx.fillStyle='#65e5ee';ctx.fillText('BLUE  /  '+score[1],W-27,25);drawRegenStatus(r,W-357,25,'left');
- ctx.font='900 9px system-ui';drawFighterWeaponLabel(r,W-27,69,'right');
- bar(W-342,32,315,13,r.health/MAX_HEALTH,'#61dfe9');
- ctx.fillStyle=r.dashCooldown<=0?'#a9ec65':'#c5b6c5';ctx.font='900 8px system-ui';
- ctx.fillText(r.dashCooldown<=0?'DASH READY':'DASH '+(r.dashCooldown/60).toFixed(1)+'s',W-27,57);
- plate(403,8,194,72,'#d6a94d',.94);
- ctx.textAlign='center';ctx.font='1000 9px system-ui';ctx.fillStyle='#f8d95c';ctx.fillText(mode==='one'?'STICK BRAWL  /  SOLO':'STICK BRAWL  /  LOCAL',W/2,22);
- ctx.font='1000 17px system-ui';ctx.fillStyle='#fff1d2';ctx.fillText('ROUND '+round,W/2,43);
- ctx.font='900 8px system-ui';ctx.fillStyle=mapWeapons>=TUNE.maxMapWeapons?'#ffe16b':'#d7c7cf';ctx.fillText('WEAPONS '+mapWeapons+'/'+TUNE.maxMapWeapons,W/2,64);
- ctx.font='900 8px system-ui';ctx.fillStyle='#a99aae';ctx.fillText(l.guardCooldown<=0&&r.guardCooldown<=0?'GUARDS READY':'GUARD  '+(l.guardCooldown/60).toFixed(1)+'s / '+(r.guardCooldown/60).toFixed(1)+'s',W/2,75);
- if(score[0]>score[1]&&l.alive)drawCrown(l.x,l.nodes.head.y-20);else if(score[1]>score[0]&&r.alive)drawCrown(r.x,r.nodes.head.y-20);
- ctx.textAlign='left';ctx.restore();
+ ctx.restore();
 }
 function drawCallout(){
  if(calloutTimer<=0||calloutType==='none')return;

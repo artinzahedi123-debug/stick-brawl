@@ -114,7 +114,7 @@ const soundBtn=document.getElementById('soundBtn');
 const fullscreenBtn=document.getElementById('fullscreenBtn');
 const pauseMenu=document.getElementById('pauseMenu');
 const pauseResumeBtn=document.getElementById('pauseResume');
-const W=1000,H=580,WORLD=2300,VIEW_WORLD=1900,MAP_LAYOUT_SCALE=WORLD/1900,STEP=1/60,MAX_HEALTH=220,LIGHTSABER_BLADE_LENGTH=84;
+const W=1000,H=650,WORLD=2300,VIEW_WORLD=1900,MAP_LAYOUT_SCALE=WORLD/1900,STEP=1/60,MAX_HEALTH=220,LIGHTSABER_BLADE_LENGTH=84;
 const REGEN_DELAY_SECONDS=5,REGEN_RATE=4,REGEN_BUDGET=35,REGEN_HEALTH_GAP=20;
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
