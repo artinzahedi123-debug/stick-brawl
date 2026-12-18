@@ -804,7 +804,6 @@ function drawHUD(){
   const color=f.color||['#ff586b','#58caff','#9be36d','#ffc66d'][index];
   ctx.textAlign=align;ctx.font='1000 15px system-ui';ctx.fillStyle=color;
   ctx.fillText(String(score[index]||0),x,y+15);
-  ctx.font='850 8px system-ui';ctx.fillStyle='#fff2db';ctx.fillText(index===0?'YOU':'PLAYER '+(index+1),x+25,y+14);
   const bx=x+25, bw=w-25;bar(align==='right'?x-bw:x+25,y+20,bw,9,f.health/(f.maxHealth||MAX_HEALTH),color);
  };
  ctx.save();
