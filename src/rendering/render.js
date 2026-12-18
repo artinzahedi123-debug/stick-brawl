@@ -800,25 +800,20 @@ function drawHUD(){
   ctx.fillStyle=color;ctx.fillRect(x+2,y+2,Math.max(0,(w-4)*clamp(value,0,1)),h-4);
   ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
  };
- const label=(f,index,x,y,w,align='left')=>{
-  const color=f.color||['#ff586b','#58caff','#9be36d','#ffc66d'][index],right=align==='right';
-  ctx.textAlign=right?'right':'left';ctx.font='850 8px system-ui';ctx.fillStyle='#fff2db';
-  ctx.fillText(index===0?'YOU':'PLAYER '+(index+1),right?x-34:x+29,y+13);
-  ctx.textAlign=right?'right':'left';ctx.font='1000 15px system-ui';ctx.fillStyle=color;
-  ctx.fillText(String(score[index]||0),right?x:x,y+15);
-  const bw=w-25;bar(right?x-bw:x+25,y+20,bw,9,f.health/(f.maxHealth||MAX_HEALTH),color);
+ const player=(f,i,x,y,w)=>{
+  const color=f.color||['#ff586b','#58caff','#9be36d','#ffc66d'][i];
+  ctx.textAlign='left';ctx.font='1000 15px system-ui';ctx.fillStyle=color;ctx.fillText(String(score[i]||0),x,y+14);
+  ctx.font='900 9px system-ui';ctx.fillStyle='#fff2db';ctx.fillText(i===0?'YOU':'PLAYER '+(i+1),x+32,y+13);
+  bar(x,y+19,w,9,f.health/(f.maxHealth||MAX_HEALTH),color);
  };
  ctx.save();
  if(mode==='classic'){
-  const positions=[[14,8,230,'left'],[14,35,230,'left'],[W-14,8,230,'right'],[W-14,35,230,'right']];
-  for(let i=0;i<players.length;i++){const [x,y,w,align]=positions[i];label(players[i],i,x,y,w,align)}
-  ctx.textAlign='center';ctx.font='1000 10px system-ui';ctx.fillStyle='#f5d65a';
-  ctx.fillText('ROUND '+round+'  ·  FIRST TO 11',W/2,20);
+  const rows=[[14,8],[14,35],[756,8],[756,35]];
+  for(let i=0;i<players.length;i++)player(players[i],i,rows[i][0],rows[i][1],230);
+  ctx.textAlign='center';ctx.font='1000 10px system-ui';ctx.fillStyle='#f5d65a';ctx.fillText('ROUND '+round+' · FIRST TO 11',W/2,20);
  }else{
-  const l=players[0],r=players[1];
-  label(l,0,16,12,365,'left');label(r,1,W-16,12,365,'right');
-  ctx.textAlign='center';ctx.font='1000 12px system-ui';ctx.fillStyle='#f5d65a';
-  ctx.fillText('ROUND '+round,W/2,24);
+  player(players[0],0,16,12,365);player(players[1],1,619,12,365);
+  ctx.textAlign='center';ctx.font='1000 12px system-ui';ctx.fillStyle='#f5d65a';ctx.fillText('ROUND '+round,W/2,24);
  }
  ctx.restore();
 }
