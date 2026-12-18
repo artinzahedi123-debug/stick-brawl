@@ -444,12 +444,12 @@ function drawGreeneryTerrain(){
   ctx.fillStyle='#55d9ff';ctx.fillRect(x-4,y-78,8,11);ctx.fillStyle='#d2f8ff';ctx.fillRect(x-2,y-77,3,7);ctx.restore();
  };
  const at=rawX=>rawX*MAP_LAYOUT_SCALE;
- lamp(at(74),300);lamp(at(1824),300);tree(at(95),300,.72);tree(at(1802),300,.78);
- bush(at(338),265,.72);bush(at(493),265,.8);tree(at(437),265,.58);
- bush(at(656),225,.72);bush(at(1064),225,.78);
- bush(at(1408),265,.7);tree(at(1532),265,.58);bush(at(1580),265,.72);
- for(const [x,y,scale] of [[490,420,.9],[585,420,.7],[755,420,.76],[930,420,.68],[1150,420,.88],[1325,420,.72],[1412,420,.8]])bush(at(x),y,scale);
- tree(at(715),420,.92);tree(at(1055),420,.82);
+ tower(platforms[0],H+120);tower(platforms[5],H+120);tower(platforms[6],H+80);lamp(at(74),300);lamp(at(1824),300);bush(at(46),300,.36);bush(at(1865),300,.36);
+ bush(at(338),220,.52);bush(at(493),220,.54);
+ bush(at(656),142,.50);bush(at(1064),142,.50);
+ bush(at(1408),220,.52);bush(at(1532),220,.54);
+ for(const [x,y,scale] of [[500,420,.48],[575,420,.42],[650,420,.5],[760,420,.42],[905,420,.48],[1040,420,.42],[1160,420,.5],[1275,420,.42],[1385,420,.48]])bush(at(x),y,scale);
+ tree(at(820),420,.55);tree(at(1110),420,.50);
  ctx.restore();
 }
 function drawTerrain(){

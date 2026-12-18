@@ -156,9 +156,9 @@ const LASER_PLATFORMS=[
  {x:1490,y:390,w:190,h:16}
 ].map(p=>({...p,x:p.x*MAP_LAYOUT_SCALE,w:p.w*MAP_LAYOUT_SCALE}));
 const GREENERY_PLATFORMS=[
- {x:0,y:300,w:245,h:18},{x:320,y:265,w:190,h:18},
- {x:620,y:225,w:180,h:18},{x:900,y:225,w:180,h:18},
- {x:1390,y:265,w:190,h:18},{x:1655,y:300,w:245,h:18},
+ {x:0,y:300,w:245,h:18},{x:320,y:220,w:190,h:18},
+ {x:620,y:142,w:180,h:18},{x:900,y:142,w:180,h:18},
+ {x:1390,y:220,w:190,h:18},{x:1655,y:300,w:245,h:18},
  {x:430,y:420,w:1020,h:20}
 ].map(p=>({...p,x:p.x*MAP_LAYOUT_SCALE,w:p.w*MAP_LAYOUT_SCALE}));
 const LASER_BOXES=[
