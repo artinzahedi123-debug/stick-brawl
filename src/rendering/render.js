@@ -7,7 +7,9 @@
 // ================================================================
 let ambience=[];for(let i=0;i<34;i++)ambience.push({x:rand(0,WORLD),y:rand(50,490),r:rand(1,3),speed:rand(.12,.45),alpha:rand(.04,.15)});
 function drawBackground(){
- const theme=activeMap===MAP_ORIGINAL
+ const theme=activeMap===MAP_GREENERY
+  ?{top:'#10272b',mid:'#18383a',bottom:'#071316',far:'#1d3834',near:'#132b29',glow:'rgba(71,195,204,.12)',dust:'rgba(177,206,157,.10)'}
+  :activeMap===MAP_ORIGINAL
   ?{top:'#263a35',mid:'#786044',bottom:'#17221e',far:'#354a3e',near:'#26372e',glow:'rgba(226,170,91,.14)',dust:'rgba(255,208,139,.16)'}
   :activeMap===MAP_MADBALL
   ?{top:'#260f25',mid:'#4a1427',bottom:'#100d1c',far:'#4a1b31',near:'#2d1528',glow:'rgba(234,32,73,.18)',dust:'rgba(255,85,105,.16)'}
@@ -407,7 +409,51 @@ function drawCratePillars(){
  }
  ctx.restore();
 }
+function drawGreeneryTerrain(){
+ ctx.save();ctx.translate(-cameraX,0);
+ const tower=(p,bottom)=>{
+  ctx.fillStyle='#111b1d';ctx.fillRect(p.x+8,p.y+p.h,p.w-16,bottom-(p.y+p.h));
+  ctx.fillStyle='#1b2726';ctx.fillRect(p.x+14,p.y+p.h,p.w-28,bottom-(p.y+p.h));
+  ctx.fillStyle='rgba(114,139,96,.12)';ctx.fillRect(p.x+18,p.y+p.h,4,bottom-(p.y+p.h));
+ };
+ for(let i=0;i<platforms.length;i++){const p=platforms[i];if(i===2||i===3)tower(p,platforms[6].y+6)}
+ const soil=p=>{
+  ctx.fillStyle='#10191b';ctx.fillRect(p.x,p.y+7,p.w,p.h+12);
+  ctx.fillStyle='#25302b';ctx.fillRect(p.x,p.y+4,p.w,p.h);
+  ctx.fillStyle='#73825a';ctx.fillRect(p.x,p.y,p.w,5);
+  ctx.fillStyle='#a1a879';ctx.fillRect(p.x+5,p.y+1,p.w-10,2);
+  ctx.fillStyle='rgba(7,15,17,.58)';ctx.fillRect(p.x,p.y+p.h-3,p.w,5);
+ };
+ for(const p of platforms)soil(p);
+ const bush=(x,y,s=1)=>{
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#20352c';ctx.beginPath();
+  ctx.ellipse(0,-7,29,11,0,0,Math.PI*2);ctx.ellipse(-19,-5,18,9,-.15,0,Math.PI*2);ctx.ellipse(19,-5,19,10,.16,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#506947';ctx.beginPath();ctx.ellipse(-15,-12,14,8,-.2,0,Math.PI*2);ctx.ellipse(3,-15,18,11,.05,0,Math.PI*2);ctx.ellipse(21,-11,12,8,.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(180,194,125,.42)';ctx.fillRect(-8,-19,7,2);ctx.fillRect(11,-14,6,2);ctx.restore();
+ };
+ const tree=(x,y,s=1)=>{
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#182320';ctx.beginPath();
+  ctx.moveTo(-6,0);ctx.lineTo(-4,-47);ctx.lineTo(-13,-74);ctx.lineTo(-9,-101);ctx.lineTo(0,-77);ctx.lineTo(5,-47);ctx.lineTo(9,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#29382d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-4,-49);ctx.lineTo(-22,-70);ctx.moveTo(2,-64);ctx.lineTo(22,-87);ctx.moveTo(-8,-79);ctx.lineTo(-18,-98);ctx.stroke();
+  for(const [cx,cy,r] of [[-7,-112,20],[10,-103,22],[-23,-91,14],[25,-91,15],[1,-130,14]]){ctx.fillStyle=cy%2?'#304632':'#3c5237';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill()}
+  ctx.restore();
+ };
+ const lamp=(x,y)=>{
+  ctx.save();ctx.fillStyle='#11191d';ctx.fillRect(x-5,y-73,10,73);ctx.fillRect(x-10,y-5,20,6);
+  ctx.fillStyle='#263438';ctx.fillRect(x-3,y-68,3,61);ctx.fillStyle='rgba(47,198,239,.17)';ctx.beginPath();ctx.arc(x,y-70,17,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#55d9ff';ctx.fillRect(x-4,y-78,8,11);ctx.fillStyle='#d2f8ff';ctx.fillRect(x-2,y-77,3,7);ctx.restore();
+ };
+ const at=rawX=>rawX*MAP_LAYOUT_SCALE;
+ lamp(at(74),300);lamp(at(1824),300);tree(at(95),300,.72);tree(at(1802),300,.78);
+ bush(at(338),220,.72);bush(at(493),220,.8);tree(at(437),220,.58);
+ bush(at(656),142,.72);bush(at(1064),142,.78);
+ bush(at(1408),220,.7);tree(at(1532),220,.58);bush(at(1580),220,.72);
+ for(const [x,y,scale] of [[490,420,.9],[585,420,.7],[755,420,.76],[930,420,.68],[1150,420,.88],[1325,420,.72],[1412,420,.8]])bush(at(x),y,scale);
+ tree(at(715),420,.92);tree(at(1055),420,.82);
+ ctx.restore();
+}
 function drawTerrain(){
+ if(activeMap===MAP_GREENERY){drawGreeneryTerrain();return}
  if(activeMap===MAP_CRATEPILLARS){drawCratePillarTerrain();return}
  if(activeMap===MAP_SPIKEY){drawSpikeyTerrain();return}
  if(activeMap===MAP_MADBALL){drawMadBallTerrain();return}

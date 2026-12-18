@@ -77,6 +77,14 @@ function fighterWallSide(f){
   if(j.x-j.r<=left+2)touchingLeft=true;
   if(j.x+j.r>=right-2)touchingRight=true;
  }
+ if(activeMap===MAP_GREENERY){
+  for(const p of platforms){
+   if(f.y>=p.y-82&&f.y<=p.y+p.h+82){
+    if(body.some(name=>{const j=f.nodes[name];return Math.abs(j.x+j.r-p.x)<=5&&Math.abs(j.y-f.y)<=76}))touchingLeft=true;
+    if(body.some(name=>{const j=f.nodes[name];return Math.abs(j.x-j.r-(p.x+p.w))<=5&&Math.abs(j.y-f.y)<=76}))touchingRight=true;
+   }
+  }
+ }
  if(touchingLeft&&!touchingRight)return -1;
  if(touchingRight&&!touchingLeft)return 1;
  return 0;
@@ -200,6 +208,7 @@ function updateFighter(f,other){
  f.impactMeter=Math.max(0,f.impactMeter-TUNE.impactMeterDecay);
  const c=getControls(f,other),pelvis=root(f);
  if(f.ai&&activeMap===MAP_CRATEPILLARS)cratePillarHazardAwareness(f,c);
+ if(f.ai&&activeMap===MAP_GREENERY)greeneryGapHazardAwareness(f,c);
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
  if(downed||recovering||f.stunTimer>0){
   c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;c.fastFall=false;
@@ -310,7 +319,7 @@ function updateFighter(f,other){
    // Allow launches and genuinely broken ragdolls to settle before recovery.
    if(f.middleBallLostTimer>=.85)recoverMiddleBallFighter(f);
   }else f.middleBallLostTimer=0;
- }else if(f.y>(activeMap===MAP_CRATEPILLARS?H+70:H+280)||f.x< -50||f.x>WORLD+50){
+ }else if(f.y>(activeMap===MAP_CRATEPILLARS?H+70:activeMap===MAP_GREENERY?H+55:H+280)||f.x< -50||f.x>WORLD+50){
   killFighter(f,false,1,'void');
  }
 }

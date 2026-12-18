@@ -120,7 +120,7 @@ const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
 // Enclosed laser arena. World dimensions stay unchanged.
-const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_CRATEPILLARS='cratepillars',MAP_MIDDLEBALL='middleball';
+const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_CRATEPILLARS='cratepillars',MAP_MIDDLEBALL='middleball',MAP_GREENERY='greenery';
 const CRATE_PILLAR_CENTERS=[280,860,1440,2020];
 let cratePillars=[];
 const MIDDLEBALL_FLOOR=388,MIDDLEBALL_GROUND_START=165,MIDDLEBALL_GROUND_END=WORLD-165;
@@ -154,6 +154,12 @@ const LASER_PLATFORMS=[
  {x:1060,y:270,w:160,h:16},
  {x:1270,y:322,w:170,h:16},
  {x:1490,y:390,w:190,h:16}
+].map(p=>({...p,x:p.x*MAP_LAYOUT_SCALE,w:p.w*MAP_LAYOUT_SCALE}));
+const GREENERY_PLATFORMS=[
+ {x:0,y:300,w:245,h:18},{x:320,y:220,w:190,h:18},
+ {x:620,y:142,w:180,h:18},{x:900,y:142,w:180,h:18},
+ {x:1390,y:220,w:190,h:18},{x:1655,y:300,w:245,h:18},
+ {x:430,y:420,w:1020,h:20}
 ].map(p=>({...p,x:p.x*MAP_LAYOUT_SCALE,w:p.w*MAP_LAYOUT_SCALE}));
 const LASER_BOXES=[
  {x:760,y:442,w:66,h:70},
