@@ -49,7 +49,7 @@ function makeFighter(x,color,id,ai=false,displayName='',personality='balanced'){
  return{id,color,x,y,dir,nodes,ai,lastSafeX:x,lastSafeY:y,middleBallLostTimer:0,displayName:displayName||(id===0?'YOU':id===1?'BLUE':'FIGHTER '+(id+1)),health:maxHealth,maxHealth,alive:true,grounded:true,block:false,guardTimer:0,guardCooldown:0,parryTimer:0,moveInput:0,gaitPhase:0,footPlant:{L:{active:false,x:0,y:0},R:{active:false,x:0,y:0}},muscleShock:0,landing:0,squash:0,
   attack:{punch:0,kick:0,katana:0,lightsaber:0},attackDone:{punch:false,kick:false,katana:false,lightsaber:false},cool:{punch:0,kick:0,weapon:0},weapon:null,weaponAmmo:0,pickupCooldown:0,burn:null,flash:0,respawn:0,jumpBuffer:0,runDustTimer:0,
   impactMeter:0,stunTimer:0,lightsaberStunCooldown:0,knockdownTimer:0,recoverPending:false,getUpTimer:0,knockdownCount:0,
-  jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
+  jumpCount:0,jumpInputConsumed:false,doubleJumpFlash:0,dashTimer:0,dashBuffer:0,dashCooldown:0,dashDir:dir,airDashUsed:false,
   wallJumpCooldown:0,fastFallTimer:0,fastFallDustTimer:0,jumpStartedThisFrame:false,airPunchChainCount:0,wallBounceFlash:0,meleeMomentumTimer:0,shotgunRecoilFrames:0,weaponRecoilFrames:0,weaponRecoilAngle:0,weaponRecoilSpeed:22,
    sniperAimSlope:0,
    regenDelay:0,regenRecovered:0,

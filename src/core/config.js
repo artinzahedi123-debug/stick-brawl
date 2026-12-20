@@ -42,8 +42,9 @@ const TUNE={
   groundFriction:.10,              // planted feet retain very little sideways drift
   groundedControl:.62,             // responsive acceleration while retaining body momentum
   airControl:.30,                  // enough midair steering without cancelling launch momentum
-  jumpBufferFrames:7,              // queue a jump for a short, forgiving window
-  coyoteFrames:6,                  // brief ledge forgiveness after leaving a platform
+  jumpBufferFrames:10,              // queue a jump for a short, forgiving window
+  coyoteFrames:6,
+  dashBufferFrames:6,                  // brief ledge forgiveness after leaving a platform
   // Fast combat movement: attacks drive the body, not only the striking limb.
   punchCooldown:23,
   kickCooldown:34,

@@ -80,6 +80,10 @@ function applyLocalizedImpact(target,dir,knockback,hitInfo,heavy){
   const share=weight/total;
   impulseNode(target.nodes[name],dir*knockback*.82*share,-knockback*lift*share);
  }
+ const snap=clamp(knockback*.12,.12,.72);
+ impulseNode(target.nodes.neck,dir*snap*.72,-snap*.14);
+ impulseNode(target.nodes.head,dir*snap,-snap*.20);
+ impulseNode(target.nodes.chest,dir*snap*.38,-snap*.06);
 }
 function applyMeleePush(target,dir,kind,scale=1){
  if(kind!=='punch'&&kind!=='kick')return;

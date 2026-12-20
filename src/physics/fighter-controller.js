@@ -233,12 +233,13 @@ function updateFighter(f,other){
   if(f.weapon==='Sniper'&&f.aiBrain?.mode==='sabotaging enemy crates'&&Number.isFinite(f.aiBrain.pillarAimX))setSniperAimAtPoint(f,f.aiBrain.pillarAimX,f.aiBrain.pillarAimY);
  }else if(f.moveInput)f.dir=f.moveInput;
  // Ground dash is initiated before normal movement is applied.
- if(c.dash&&f.dashCooldown<=0)startDash(f);
+ if(c.dash)f.dashBuffer=TUNE.dashBufferFrames;else if(f.dashBuffer>0)f.dashBuffer--;
+ if(f.dashBuffer>0&&f.dashCooldown<=0&&!f.block){startDash(f);f.dashBuffer=0}
  if(f.moveInput&&f.dashTimer<=0){impulseNode(pelvis,f.moveInput*(f.grounded?TUNE.groundedControl:TUNE.airControl),0);impulseNode(f.nodes.chest,f.moveInput*(f.grounded?.035:.018),0)}
  else if(!f.moveInput&&f.dashTimer<=0){
   const vx=pelvis.x-pelvis.px;
   const meleeCarry=f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0;
-  const retention=meleeCarry?(f.grounded?TUNE.meleeGroundMomentumRetention:TUNE.meleeAirMomentumRetention):(f.grounded?.82:.988);
+  const retention=meleeCarry?(f.grounded?TUNE.meleeGroundMomentumRetention:TUNE.meleeAirMomentumRetention):(f.grounded?.88:.988);
   pelvis.px=pelvis.x-vx*retention;
  }
  if(f.shotgunRecoilFrames>0)f.shotgunRecoilFrames--;
@@ -254,7 +255,7 @@ function updateFighter(f,other){
  if(Math.abs(rootSpeed)>speedLimit&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*speedLimit;
  if(f.grounded)f.coyoteTimer=TUNE.coyoteFrames;else if(f.coyoteTimer>0)f.coyoteTimer--;
  if(c.jump)f.jumpBuffer=TUNE.jumpBufferFrames;else if(f.jumpBuffer>0)f.jumpBuffer--;
- if(!c.jump&&!f.jumpBuffer)f.jumpInputConsumed=false;
+ if(!c.jump)f.jumpInputConsumed=false;
  if(f.jumpBuffer>0&&!f.jumpInputConsumed){
   const wallSide=fighterWallSide(f);let jumped=false;
   if(!f.grounded&&wallSide!==0&&f.moveInput===wallSide&&f.wallJumpCooldown<=0){doWallJump(f,wallSide);jumped=true}
@@ -298,7 +299,7 @@ function updateFighter(f,other){
  if(f.attack.katana>0&&f.attack.katana<=16&&f.attack.katana>=8&&!f.attackDone.katana){f.attackDone.katana=tryMelee(f,other,'katana')}
  if(f.attack.lightsaber>0&&f.attack.lightsaber<=17&&f.attack.lightsaber>=7&&!f.attackDone.lightsaber){f.attackDone.lightsaber=tryMelee(f,other,'lightsaber')}
  if(f.knockdownTimer>0||f.recoverPending)f.muscleShock=1;
- else if(f.getUpTimer<=0&&f.muscleShock>0)f.muscleShock=Math.max(0,f.muscleShock-.014);
+ else if(f.getUpTimer<=0&&f.muscleShock>0)f.muscleShock=Math.max(0,f.muscleShock-.011);
  if(f.landing>0)f.landing=Math.max(0,f.landing-.065);if(f.squash>0)f.squash=Math.max(0,f.squash-.065);
  if(f.flash>0)f.flash--;
  if(f.runDustTimer>0)f.runDustTimer--;
