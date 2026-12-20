@@ -210,10 +210,9 @@ function updateFighter(f,other){
  if(f.ai&&activeMap===MAP_CRATEPILLARS)cratePillarHazardAwareness(f,c);
  if(f.ai&&activeMap===MAP_GREENERY)greeneryGapHazardAwareness(f,c);
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
- if(downed||recovering||f.stunTimer>0){
-  c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;c.fastFall=false;
- }
- if(downed||recovering){c.left=false;c.right=false}
+ if(downed||recovering){c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;c.fastFall=false;c.left=false;c.right=false}
+ // Brief hit stun suppresses attacks and guarding, while movement and jumps remain available.
+ if(f.stunTimer>0){c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false}
  f.guardTimer=Math.max(0,f.guardTimer-1);f.guardCooldown=Math.max(0,f.guardCooldown-1);f.parryTimer=Math.max(0,f.parryTimer-1);
  if(c.block&&f.guardCooldown<=0)startGuard(f);
  f.block=f.guardTimer>0;
@@ -239,7 +238,7 @@ function updateFighter(f,other){
  else if(!f.moveInput&&f.dashTimer<=0){
   const vx=pelvis.x-pelvis.px;
   const meleeCarry=f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0;
-  const retention=meleeCarry?(f.grounded?TUNE.meleeGroundMomentumRetention:TUNE.meleeAirMomentumRetention):(f.grounded?.77:.985);
+  const retention=meleeCarry?(f.grounded?TUNE.meleeGroundMomentumRetention:TUNE.meleeAirMomentumRetention):(f.grounded?.82:.988);
   pelvis.px=pelvis.x-vx*retention;
  }
  if(f.shotgunRecoilFrames>0)f.shotgunRecoilFrames--;
@@ -253,12 +252,13 @@ function updateFighter(f,other){
   f.meleeMomentumTimer>0?TUNE.meleeMomentumCarrySpeedLimit:13.2;
  const speedLimit=f.shotgunRecoilFrames>0?52:f.weaponRecoilFrames>0?Math.max(18,f.weaponRecoilSpeed||22):Math.max(13.2,meleeSpeedLimit);
  if(Math.abs(rootSpeed)>speedLimit&&f.dashTimer<=0)pelvis.px=pelvis.x-Math.sign(rootSpeed)*speedLimit;
- if(c.jump)f.jumpBuffer=8;else if(f.jumpBuffer>0)f.jumpBuffer--;
+ if(f.grounded)f.coyoteTimer=TUNE.coyoteFrames;else if(f.coyoteTimer>0)f.coyoteTimer--;
+ if(c.jump)f.jumpBuffer=TUNE.jumpBufferFrames;else if(f.jumpBuffer>0)f.jumpBuffer--;
  if(!c.jump&&!f.jumpBuffer)f.jumpInputConsumed=false;
  if(f.jumpBuffer>0&&!f.jumpInputConsumed){
   const wallSide=fighterWallSide(f);let jumped=false;
   if(!f.grounded&&wallSide!==0&&f.moveInput===wallSide&&f.wallJumpCooldown<=0){doWallJump(f,wallSide);jumped=true}
-  else if(f.grounded&&f.jumpCount===0){doJump(f,false);jumped=true}
+  else if((f.grounded||f.coyoteTimer>0)&&f.jumpCount===0){doJump(f,false);f.coyoteTimer=0;jumped=true}
   else if(!f.grounded&&f.jumpCount===1){doJump(f,true);jumped=true}
   if(jumped){f.jumpInputConsumed=true;f.jumpBuffer=0}
  }

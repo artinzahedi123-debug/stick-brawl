@@ -40,8 +40,10 @@ const TUNE={
   footPlantSpring:.34,              // spring strength for a planted foot
   footSwingSpring:.18,              // spring strength for a swinging foot
   groundFriction:.10,              // planted feet retain very little sideways drift
-  groundedControl:.55,             // horizontal impulse when grounded
-  airControl:.28,                  // horizontal impulse while airborne
+  groundedControl:.62,             // responsive acceleration while retaining body momentum
+  airControl:.30,                  // enough midair steering without cancelling launch momentum
+  jumpBufferFrames:7,              // queue a jump for a short, forgiving window
+  coyoteFrames:6,                  // brief ledge forgiveness after leaving a platform
   // Fast combat movement: attacks drive the body, not only the striking limb.
   punchCooldown:23,
   kickCooldown:34,
