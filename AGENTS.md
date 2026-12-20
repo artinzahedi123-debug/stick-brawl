@@ -18,7 +18,7 @@ The owner must remain in control of the project. Do not make unrequested changes
 
 - Inspect `git status`, the current branch and recent history before editing. Fetch/pull the latest intended base before starting when network access is available.
 - Never discard the owner's uncommitted work. Do not run destructive commands such as `git reset --hard`, `git clean -fd`, force-push, history rewriting, or broad checkout/restore commands unless the owner explicitly authorizes that exact operation after being told what it will discard.
-- Do not push to `main`, force-push, merge, create a release, or deploy to GitHub Pages unless the owner explicitly authorizes the relevant publish action. Editing files locally and publishing them are separate actions.
+- The owner has granted standing permission to commit and push directly to main and deploy to GitHub Pages without asking first. Editing files locally and publishing them are separate actions.
 - Prefer a focused branch and a small, reviewable diff for substantial changes. Do not bundle unrelated work into one commit.
 - Before committing, inspect the diff and confirm it contains only the authorized scope. Use a clear commit message.
 - After a push, verify the remote branch head and the changed file paths. Do not say GitHub Pages has updated unless deployment has been confirmed.
