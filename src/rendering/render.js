@@ -475,8 +475,8 @@ function drawTreadmillTerrain(){
 function drawTreadmillDrops(){
  ctx.save();ctx.translate(-cameraX,0);
  for(const h of treadmillDrops){
-  if(h.type==='crate'){ctx.fillStyle='#8e633a';ctx.fillRect(h.x-180,h.y-180,360,360);ctx.strokeStyle='#e2b578';ctx.lineWidth=3;ctx.strokeRect(h.x-178,h.y-178,356,356);ctx.beginPath();ctx.moveTo(h.x-125,h.y-125);ctx.lineTo(h.x+125,h.y+125);ctx.moveTo(h.x+125,h.y-125);ctx.lineTo(h.x-125,h.y+125);ctx.stroke()}
-  else{ctx.fillStyle='#4a5564';ctx.beginPath();ctx.arc(h.x,h.y,160,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#cad5df';ctx.lineWidth=2;ctx.stroke();for(let a=0;a<Math.PI*2;a+=Math.PI/4){ctx.beginPath();ctx.moveTo(h.x+Math.cos(a)*135,h.y+Math.sin(a)*135);ctx.lineTo(h.x+Math.cos(a)*185,h.y+Math.sin(a)*185);ctx.stroke()}}
+  if(h.type==='crate'){ctx.fillStyle='#8e633a';ctx.fillRect(h.x-80,h.y-80,160,160);ctx.strokeStyle='#e2b578';ctx.lineWidth=3;ctx.strokeRect(h.x-78,h.y-78,156,156);ctx.beginPath();ctx.moveTo(h.x-56,h.y-56);ctx.lineTo(h.x+56,h.y+56);ctx.moveTo(h.x+56,h.y-56);ctx.lineTo(h.x-56,h.y+56);ctx.stroke()}
+  else{ctx.fillStyle='#4a5564';ctx.beginPath();ctx.arc(h.x,h.y,75,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#cad5df';ctx.lineWidth=2;ctx.stroke();for(let a=0;a<Math.PI*2;a+=Math.PI/4){ctx.beginPath();ctx.moveTo(h.x+Math.cos(a)*63,h.y+Math.sin(a)*63);ctx.lineTo(h.x+Math.cos(a)*94,h.y+Math.sin(a)*94);ctx.stroke()}}
  }
  ctx.restore();
 }
