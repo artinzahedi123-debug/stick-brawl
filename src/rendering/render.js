@@ -649,7 +649,13 @@ function drawWeaponSprite(weapon){
  const black='#111820',body='#222b35',edge='#657486',light='#94a5b5',grip='#141b23';
  const path=(fill,stroke=edge,width=1.4)=>{ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=width};
  const line=(x1,y1,x2,y2,color=edge,width=1)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
- if(weapon==='Pistol'){
+ if(weapon==='Lava Sprayer'){
+  path('#20272b','#69757a',1.3);ctx.beginPath();ctx.moveTo(-22,-7);ctx.lineTo(-12,-11);ctx.lineTo(12,-10);ctx.lineTo(19,-6);ctx.lineTo(26,-5);ctx.lineTo(28,2);ctx.lineTo(17,5);ctx.lineTo(-12,6);ctx.lineTo(-23,2);ctx.closePath();ctx.fill();ctx.stroke();
+  path('#3b4140','#8b8170',1);ctx.fillRect(-11,-7,24,10);line(-9,-4,11,-4,'#d77b31',2);line(-6,1,8,1,'#a84f28',1.6);
+  path('#161d21','#7f8b8c',1);ctx.beginPath();ctx.moveTo(-7,4);ctx.lineTo(5,4);ctx.lineTo(2,16);ctx.lineTo(-4,17);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#ff7827';ctx.shadowColor='#ff6b22';ctx.shadowBlur=7;ctx.beginPath();ctx.arc(27,-1.5,3.5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  line(-19,-9,-14,-9,'#d1a052',1.5);path('#98652c','#e0a548',.8);ctx.fillRect(7,-8,5,3);
+ }else if(weapon==='Pistol'){
   // Compact, matte-black striker pistol silhouette. Decorative game art only.
   path(black,'#8593a1',1.2);ctx.beginPath();ctx.moveTo(-10,-7);ctx.lineTo(20,-7);ctx.lineTo(25,-4);ctx.lineTo(25,1);ctx.lineTo(18,3);ctx.lineTo(-9,2);ctx.closePath();ctx.fill();ctx.stroke();
   path(body,'#0b1016',.8);ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(18,-8);ctx.lineTo(22,-6);ctx.lineTo(23,-2);ctx.lineTo(-7,-2);ctx.closePath();ctx.fill();ctx.stroke();
