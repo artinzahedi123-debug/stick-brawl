@@ -135,7 +135,7 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_CRATEPILLARS='cratepillars',MAP_MIDDLEBALL='middleball',MAP_GREENERY='greenery',MAP_TREADMILL='treadmill';
 const CRATE_PILLAR_CENTERS=[280,860,1440,2020];
 let cratePillars=[];
-let treadmillDrops=[],treadmillDropTimer=1.2,treadmillBeltOffset=0;
+let treadmillDrops=[],treadmillDropRects=[],treadmillDropTimer=1.2,treadmillBeltOffset=0;
 const TREADMILL_PIT_WIDTH=300,TREADMILL_PUSH=3.8;
 const MIDDLEBALL_FLOOR=388,MIDDLEBALL_GROUND_START=165,MIDDLEBALL_GROUND_END=WORLD-165;
 const MIDDLEBALL_RADIUS=46,MIDDLEBALL_SPIKES=15,MIDDLEBALL_OUTER=MIDDLEBALL_RADIUS+MIDDLEBALL_SPIKES;

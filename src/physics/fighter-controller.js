@@ -348,13 +348,13 @@ function integrateDeadFighter(f){
 function resolveTreadmillBodyCollision(f){
  const pelvis=f.nodes.pelvis,halfW=23,currentX=pelvis.x,currentY=pelvis.y,top=currentY-70,bottom=currentY+44;
  for(const h of treadmillDrops){
-  const left=h.x,right=h.x+h.w,topH=h.y,bottomH=h.y+h.h;
+  const left=h.x-h.w/2,right=h.x+h.w/2,topH=h.y-h.h/2,bottomH=h.y+h.h/2;
   if(currentX+halfW<=left||currentX-halfW>=right||bottom<=topH||top>=bottomH)continue;
   const previousX=pelvis.px;
   let targetX;
   if(previousX+halfW<=left)targetX=left-halfW;
   else if(previousX-halfW>=right)targetX=right+halfW;
-  else targetX=currentX<left+h.w*.5?left-halfW:right+halfW;
+  else targetX=currentX<h.x?left-halfW:right+halfW;
   const dx=targetX-currentX;
   for(const name of NODE_NAMES){const n=f.nodes[name];n.x+=dx;n.px+=dx}
  }

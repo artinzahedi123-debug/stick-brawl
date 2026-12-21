@@ -318,7 +318,7 @@ function updateTreadmillArena(dt){
   }else treadmillDrops.push({type,x,y:ARENA_CEILING+28,vy:0,age:0,damageClock:0,onBelt:false});
   treadmillDropTimer=rand(1.5,2.8);
  }
- const floor=TREADMILL_FLOOR;
+ const floor=TREADMILL_FLOOR;treadmillDropRects=[];
  for(let i=treadmillDrops.length-1;i>=0;i--){
   const h=treadmillDrops[i],radius=h.type==='spike'?75:0,w=h.type==='crate'?160:radius*2,hh=h.type==='crate'?160:radius*2;
   h.w=w;h.h=hh;h.age+=dt;
@@ -333,6 +333,7 @@ function updateTreadmillArena(dt){
    h.vy=Math.min(14,h.vy+.58);h.y+=h.vy;
    if(h.x>=TREADMILL_PIT_WIDTH&&h.y+hh/2>=floor){h.y=floor-hh/2;h.vy=0;h.onBelt=true}
   }
+  treadmillDropRects.push({x:h.x-w/2,y:h.y-hh/2,w,h:hh});
   for(const fighter of players){
    if(!fighter.alive||Math.abs(fighter.x-h.x)>w/2+17||Math.abs(fighter.y-35-h.y)>hh/2+49)continue;
    h.pushTimers=h.pushTimers||Object.create(null);
