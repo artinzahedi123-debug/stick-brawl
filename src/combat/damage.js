@@ -54,7 +54,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
   const partMultiplier=hitInfo?.part==='head'?1.25:1;
   const impactGain=(damage*.072+knockback*.32+(heavy?.35:0))*partMultiplier;
   target.impactMeter=Math.min(6,target.impactMeter+impactGain);
-  if(target.weapon&&(heavy||damage>=13)&&Math.random()<(heavy?.62:.22))dropWeapon(target,dir*(heavy?2.5:1.2),-2.0);
+  if(hitInfo?.lavaSprayer&&target.weapon){target.lavaDisarmHits=(target.lavaDisarmHits||0)+1;if(target.lavaDisarmHits>=4){dropWeapon(target,dir*2.3,-2.3);target.lavaDisarmHits=0}}else if(target.weapon&&(heavy||damage>=13)&&Math.random()<(heavy?.62:.22))dropWeapon(target,dir*(heavy?2.5:1.2),-2.0);
  }
  spawnBurst(target.x-dir*5,target.y-25,lightRifleBullet?'#ffe7a8':'#b94b62',lightRifleBullet?2:7);
  if(!lightRifleBullet)spawnBurst(target.x,target.y-22,'#fff0da',4);
