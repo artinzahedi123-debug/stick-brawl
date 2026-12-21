@@ -58,6 +58,16 @@ function setSniperAimAtTarget(f,target){
  f.sniperAimSlope=clamp((predictedY+error-muzzle.y)/dx,-.42,.42);
 }
 function useWeapon(f,other){
+ if(f.weapon==='Lava Sprayer'){
+  if((f.weaponAmmo||0)<=0){f.weapon=null;return}
+  const hand=f.nodes[f.dir>0?'handR':'handL'];
+  bullets.push({x:hand.x+f.dir*15,y:hand.y-4,vx:f.dir*9.5+rand(-.35,.35),vy:rand(-2.1,-.9),gravity:.34,owner:f.id,damage:5,knockback:1.65,weapon:'Lava Sprayer',lavaSprayer:true,life:28,color:'#ff6b22',size:5.6});
+  spawnBurst(hand.x+f.dir*15,hand.y-4,'#ff8b35',4);spawnActionSparks(hand.x+f.dir*14,hand.y-4,'#ffd16a',3);
+  applyGunRecoil(f,'pistol',hand);
+  f.weaponAmmo=Math.max(0,f.weaponAmmo-1);f.cool.weapon=9;
+  if(f.weaponAmmo===0){f.weapon=null;f.weaponAmmo=0}
+  sfx('rifleShot');return;
+ }
  if(f.weapon==='Sniper'){
   if((f.weaponAmmo||0)<=0)return;
   const muzzle=sniperMuzzle(f),slope=f.ai&&other&&other.alive?(f.sniperAimSlope||0):0;
@@ -170,7 +180,7 @@ function spawnWeaponDrop(){
  if(weaponMapCount()>=TUNE.maxMapWeapons)return false;
  const x=activeMap===MAP_CRATEPILLARS?(()=>{const supports=cratePillars.filter(p=>!p.collapsed);const p=supports.length?supports[Math.floor(Math.random()*supports.length)]:cratePillars[Math.floor(Math.random()*cratePillars.length)];return p?p.center+rand(-8,8):WORLD/2})():activeMap===MAP_MIDDLEBALL?rand(Math.max(MIDDLEBALL_GROUND_START+35,cameraX+90),Math.min(MIDDLEBALL_GROUND_END-35,cameraX+W-90)):rand(cameraX+90,Math.min(WORLD-90,cameraX+W-90));
  const weapon=nextSpawnWeapon();
- pickups.push({type:'weapon',weapon,ammo:weapon==='RPG'?3:weapon==='Sniper'?5:0,x,y:-22,vx:rand(-.35,.35),vy:0,angle:rand(-.25,.25),spin:rand(-.045,.045),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
+ pickups.push({type:'weapon',weapon,ammo:weapon==='Lava Sprayer'?36:weapon==='RPG'?3:weapon==='Sniper'?5:0,x,y:-22,vx:rand(-.35,.35),vy:0,angle:rand(-.25,.25),spin:rand(-.045,.045),life:1500,falling:true,grace:0,ownerLock:null,ownerLockTimer:0});
  crateTimer=rand(TUNE.weaponSpawnMin,TUNE.weaponSpawnMax);
  return true;
 }
