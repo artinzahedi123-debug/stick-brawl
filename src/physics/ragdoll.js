@@ -312,7 +312,7 @@ function collideJoint(j,f=null){
   j.contact=true;j.surfaceY=floor;
  }
  for(const p of platforms)resolvePlatformContact(j,p,prevX,prevY);
- const solids=activeMap===MAP_CRATEPILLARS?cratePillarSolids():activeMap===MAP_LASER?[arenaCrate,...boxes]:activeMap===MAP_SPIKEY?spikeyPlatforms:boxes;
+ const solids=activeMap===MAP_CRATEPILLARS?cratePillarSolids():activeMap===MAP_LASER?[arenaCrate,...boxes]:activeMap===MAP_SPIKEY?spikeyPlatforms:activeMap===MAP_TREADMILL?treadmillDrops:boxes;
  for(const solid of solids)resolveSolidRect(j,solid,prevX,prevY);
  // Treat the Middle Ball as a solid, swept physical obstacle even before
  // the chain has ever been struck by a bullet.

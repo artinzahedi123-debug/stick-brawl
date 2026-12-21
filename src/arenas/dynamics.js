@@ -320,8 +320,8 @@ function updateTreadmillArena(dt){
  }
  const floor=TREADMILL_FLOOR;
  for(let i=treadmillDrops.length-1;i>=0;i--){
-  const h=treadmillDrops[i],radius=h.type==='spike'?36:0,w=h.type==='crate'?72:radius*2,hh=h.type==='crate'?72:radius*2;
-  h.age+=dt;
+  const h=treadmillDrops[i],radius=h.type==='spike'?50:0,w=h.type==='crate'?96:radius*2,hh=h.type==='crate'?96:radius*2;
+  h.w=w;h.h=hh;h.age+=dt;
   // Airborne drops drift slightly left; once they land, the treadmill carries
   // them at full belt speed until they reach the open pit.
   if(h.onBelt){
