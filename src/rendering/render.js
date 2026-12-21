@@ -470,6 +470,39 @@ function drawTreadmillTerrain(){
   ctx.fillStyle='#202b36';ctx.fillRect(x-28,ARENA_CEILING-34,56,28);ctx.fillStyle='#51616c';ctx.fillRect(x-34,ARENA_CEILING-39,68,7);
   ctx.fillStyle='#f3bc57';ctx.fillRect(x-13,ARENA_CEILING-28,26,4);ctx.fillStyle='#121820';ctx.fillRect(x-7,ARENA_CEILING-21,14,12);
  }
+ // Riveted rear-wall panels and cable runs make the arena read as a working machine.
+ ctx.fillStyle='#080e18';ctx.fillRect(0,ARENA_CEILING-17,WORLD,25);
+ ctx.fillStyle='#34485a';ctx.fillRect(0,ARENA_CEILING+5,WORLD,4);
+ for(let x=ARENA_WALL+30;x<WORLD-ARENA_WALL;x+=180){
+  ctx.fillStyle='rgba(135,165,187,.055)';ctx.fillRect(x,ARENA_CEILING+24,166,floor-ARENA_CEILING-42);
+  ctx.fillStyle='#41566a';ctx.fillRect(x,ARENA_CEILING+20,2,floor-ARENA_CEILING-35);
+  ctx.fillStyle='#718597';ctx.beginPath();ctx.arc(x+9,ARENA_CEILING+33,2,0,Math.PI*2);ctx.arc(x+9,floor-24,2,0,Math.PI*2);ctx.fill();
+ }
+ for(let x=120;x<WORLD;x+=260){
+  ctx.fillStyle='#1b2938';ctx.fillRect(x,ARENA_CEILING+9,8,floor-ARENA_CEILING-20);
+  ctx.fillStyle='#7690a1';ctx.fillRect(x-5,ARENA_CEILING+10,18,5);
+  ctx.fillStyle='rgba(93,183,218,.19)';ctx.fillRect(x+2,ARENA_CEILING+20,3,78);
+  ctx.fillStyle='#a8d9e9';ctx.fillRect(x-16,ARENA_CEILING+17,38,4);
+ }
+ // Low wall vents, service lights and stripe-marked pit lip.
+ for(let x=120;x<WORLD-120;x+=400){
+  ctx.fillStyle='#080d15';ctx.fillRect(x,floor-92,84,28);
+  ctx.fillStyle='#2a3a4b';ctx.fillRect(x+4,floor-88,76,20);
+  for(let k=0;k<6;k++){ctx.fillStyle='#697e8f';ctx.fillRect(x+10+k*10,floor-84,3,12)}
+  ctx.fillStyle='#d6a346';ctx.fillRect(x+91,floor-84,17,4);
+ }
+ for(let x=TREADMILL_PIT_WIDTH-72;x<TREADMILL_PIT_WIDTH-8;x+=22){
+  ctx.fillStyle='#e1b64e';ctx.beginPath();ctx.moveTo(x,floor-3);ctx.lineTo(x+11,floor-3);ctx.lineTo(x+18,floor+4);ctx.lineTo(x+7,floor+4);ctx.closePath();ctx.fill();
+ }
+ // Beefier launcher housings with piston braces and red status lamps.
+ for(let x=410;x<WORLD-170;x+=430){
+  ctx.fillStyle='#17222e';ctx.fillRect(x-24,ARENA_CEILING-55,48,20);
+  ctx.fillStyle='#526779';ctx.fillRect(x-38,ARENA_CEILING-46,76,9);
+  ctx.fillStyle='#263746';ctx.fillRect(x-20,ARENA_CEILING-36,40,22);
+  ctx.fillStyle='#d8a449';ctx.fillRect(x-12,ARENA_CEILING-31,24,4);
+  ctx.strokeStyle='#718697';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-20,ARENA_CEILING-19);ctx.lineTo(x-29,ARENA_CEILING-7);ctx.moveTo(x+20,ARENA_CEILING-19);ctx.lineTo(x+29,ARENA_CEILING-7);ctx.stroke();
+  ctx.fillStyle='#ec6250';ctx.beginPath();ctx.arc(x+27,ARENA_CEILING-35,3,0,Math.PI*2);ctx.fill();
+ }
  ctx.restore();
 }
 function drawTreadmillDrops(){
