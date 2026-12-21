@@ -188,7 +188,7 @@ function pickupWeapon(f,q,index){
  if(f.pickupCooldown>0)return;
  const picked=q.weapon;
  if(f.weapon)dropWeapon(f,f.dir*.8,-1.4);
- f.weapon=picked;f.pickupCooldown=TUNE.weaponPickupCooldown;f.weaponAmmo=picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):picked==='Sniper'?(Number.isFinite(q.ammo)?q.ammo:5):0;
+ f.weapon=picked;f.pickupCooldown=TUNE.weaponPickupCooldown;f.weaponAmmo=picked==='Lava Sprayer'?(Number.isFinite(q.ammo)?q.ammo:36):picked==='RPG'?(Number.isFinite(q.ammo)?q.ammo:3):picked==='Sniper'?(Number.isFinite(q.ammo)?q.ammo:5):0;
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ff334d':'#9ceeff',picked==='Lightsaber'?18:13);
  spawnBurst(q.x,q.y,picked==='Lightsaber'?'#ffe1e5':'#fff0ba',5);
  
