@@ -61,7 +61,7 @@ function doJump(f,isDouble=false){
  const launchVelocity=isDouble?clamp(rootVelocity-TUNE.doubleJumpVelocity,-13.6,-7.8):-TUNE.jumpVelocity;
  for(const name of NODE_NAMES){const j=f.nodes[name];j.py=j.y-launchVelocity;if(isDouble){const side=name.endsWith('L')?-1:name.endsWith('R')?1:0;if(name.startsWith('hand'))j.px=j.x-side*1.8}}
  const takeoffFeet=[f.nodes.footL,f.nodes.footR].filter(foot=>foot.contact);if(!isDouble)for(const foot of takeoffFeet)spawnDustPuff(foot.x,foot.surfaceY||foot.y,5);
- f.grounded=false;f.jumpCount=isDouble?2:1;f.jumpStartedThisFrame=true;f.nodes.footL.contact=false;f.nodes.footR.contact=false;
+ f.grounded=false;f.jumpCount=isDouble?2:1;if(activeMap===MAP_TREADMILL&&!isDouble)f.treadmillJumpGrace=8;f.jumpStartedThisFrame=true;f.nodes.footL.contact=false;f.nodes.footR.contact=false;
  f.squash=isDouble?.38:.28;f.doubleJumpFlash=isDouble?16:0;
  if(isDouble){sfx('doublejump');spawnBurst(f.x,f.y+8,'#a8eaff',13);for(let i=0;i<18;i++){const a=i*Math.PI*2/18;spawnStreak(f.x+Math.cos(a)*12,f.y+Math.sin(a)*12,'#c5f4ff',Math.sign(Math.cos(a))||1,10,2.6)}spawnActionSparks(f.x,f.y+8,'#e6f8ff',9)}
  else{sfx('jump');spawnBurst(f.x,f.y+48,'#c8eaff',7);spawnActionSparks(f.x,f.y+42,'#e7f5ff',4)}
@@ -264,11 +264,12 @@ function updateFighter(f,other){
  if(f.grounded)f.coyoteTimer=TUNE.coyoteFrames;else if(f.coyoteTimer>0)f.coyoteTimer--;
  if(c.jump)f.jumpBuffer=TUNE.jumpBufferFrames;else if(f.jumpBuffer>0)f.jumpBuffer--;
  if(!c.jump)f.jumpInputConsumed=false;
+ if(f.treadmillJumpGrace>0)f.treadmillJumpGrace--;
  if(f.jumpBuffer>0&&!f.jumpInputConsumed){
   const wallSide=fighterWallSide(f);let jumped=false;
   if(!f.grounded&&wallSide!==0&&f.moveInput===wallSide&&f.wallJumpCooldown<=0){doWallJump(f,wallSide);jumped=true}
   else if((f.grounded||f.coyoteTimer>0)&&f.jumpCount===0){doJump(f,false);f.coyoteTimer=0;jumped=true}
-  else if(!f.grounded&&f.jumpCount===1){doJump(f,true);jumped=true}
+  else if(f.jumpCount===1&&(!f.grounded||(activeMap===MAP_TREADMILL&&f.treadmillJumpGrace>0))){doJump(f,true);jumped=true}
   if(jumped){f.jumpInputConsumed=true;f.jumpBuffer=0}
  }
  updateDash(f);
