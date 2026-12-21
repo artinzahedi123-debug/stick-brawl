@@ -235,7 +235,12 @@ function updateFighter(f,other){
  // Ground dash is initiated before normal movement is applied.
  if(c.dash)f.dashBuffer=TUNE.dashBufferFrames;else if(f.dashBuffer>0)f.dashBuffer--;
  if(f.dashBuffer>0&&f.dashCooldown<=0&&!f.block){startDash(f);f.dashBuffer=0}
- if(f.moveInput&&f.dashTimer<=0){impulseNode(pelvis,f.moveInput*(f.grounded?TUNE.groundedControl:TUNE.airControl),0);impulseNode(f.nodes.chest,f.moveInput*(f.grounded?.035:.018),0)}
+ if(f.moveInput&&f.dashTimer<=0){
+  const currentVx=pelvis.x-pelvis.px,reversing=currentVx*f.moveInput<-.2;
+  const brake=reversing?(f.grounded?.45:.18):0;
+  impulseNode(pelvis,f.moveInput*((f.grounded?TUNE.groundedControl:TUNE.airControl)+brake),0);
+  impulseNode(f.nodes.chest,f.moveInput*(f.grounded?.035:.018),0);
+ }
  else if(!f.moveInput&&f.dashTimer<=0){
   const vx=pelvis.x-pelvis.px;
   const meleeCarry=f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0;
