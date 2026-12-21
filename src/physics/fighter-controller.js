@@ -315,6 +315,7 @@ function updateFighter(f,other){
  if(f.grounded&&Math.abs(f.moveInput)>.05&&f.dashTimer<=0&&f.runDustTimer<=0){const foot=f.nodes[f.gaitPhase%2<1?'footL':'footR'];spawnDustPuff(foot.x,foot.y+3,3);spawnStreak(foot.x,foot.y+1,'#c5d9e9',-f.moveInput,7,1.7);f.runDustTimer=7}
  integrateSkeleton(f);
  if(activeMap===MAP_TREADMILL&&f.grounded){for(const name of NODE_NAMES){const j=f.nodes[name];j.x-=TREADMILL_PUSH;j.px-=TREADMILL_PUSH}}
+ if(activeMap===MAP_TREADMILL)resolveTreadmillBodyCollision(f);
  f.x=root(f).x;f.y=root(f).y;
  if(activeMap===MAP_MIDDLEBALL){
   if(f.grounded&&f.x>MIDDLEBALL_GROUND_START+35&&f.x<MIDDLEBALL_GROUND_END-35&&Number.isFinite(groundY(f.x))&&Number.isFinite(f.y)){
@@ -343,3 +344,18 @@ function integrateDeadFighter(f){
 // Combat: all impacts perturb the actual joint velocities.
 // ================================================================
 
+
+function resolveTreadmillBodyCollision(f){
+ const pelvis=f.nodes.pelvis,halfW=23,top=f.y-70,bottom=f.y+44;
+ for(const h of treadmillDrops){
+  const left=h.x,right=h.x+h.w,topH=h.y,bottomH=h.y+h.h;
+  if(f.x+halfW<=left||f.x-halfW>=right||bottom<=topH||top>=bottomH)continue;
+  const previousX=pelvis.px;
+  let targetX;
+  if(previousX+halfW<=left)targetX=left-halfW;
+  else if(previousX-halfW>=right)targetX=right+halfW;
+  else targetX=f.x<left+h.w*.5?left-halfW:right+halfW;
+  const dx=targetX-f.x;
+  for(const name of NODE_NAMES){const n=f.nodes[name];n.x+=dx;n.px+=dx}
+ }
+}
