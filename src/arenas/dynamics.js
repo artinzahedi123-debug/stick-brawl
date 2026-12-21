@@ -280,3 +280,43 @@ function updateCamera(dt=STEP){
  const target=clamp((minX+maxX-currentView)*.5,0,WORLD-currentView);
  cameraX=lerp(cameraX,target,blend);
 }
+
+function treadmillAIControls(f,c){
+ // Keep combat inputs intact while biasing movement away from the left drop.
+ const nearPit=f.x<TREADMILL_PIT_WIDTH+180;
+ c.right=true;c.left=false;
+ if(f.grounded&&(nearPit||Math.random()<.42))c.jump=true;
+ if(f.dashCooldown<=0&&f.grounded&&(nearPit||Math.random()<.16))c.dash=true;
+ for(const h of treadmillDrops){
+  if(h.type==='snake')continue;
+  const dx=h.x-f.x,dy=h.y-f.y;
+  if(Math.abs(dx)<115&&dy>-110&&dy<45){c.jump=f.grounded||c.jump;if(dx>0){c.left=true;c.right=false}}
+ }
+}
+function updateTreadmillArena(dt){
+ if(activeMap!==MAP_TREADMILL)return;
+ treadmillBeltOffset=(treadmillBeltOffset+3.2*dt)%58;
+ treadmillDropTimer-=dt;
+ if(treadmillDropTimer<=0){
+  const type=['crate','spike','snake'][Math.floor(Math.random()*3)],x=rand(430,WORLD-180);
+  if(type==='snake'){
+   const owner=players.find(p=>p.alive),target=players.find(p=>p.alive&&p!==owner);
+   if(owner)spawnSnake(owner,target||owner,x,ARENA_CEILING+30,0);
+  }else treadmillDrops.push({type,x,y:ARENA_CEILING+28,vy:0,age:0,damageClock:0});
+  treadmillDropTimer=rand(2.2,4.2);
+ }
+ const floor=TREADMILL_FLOOR;
+ for(let i=treadmillDrops.length-1;i>=0;i--){
+  const h=treadmillDrops[i];h.age+=dt;h.vy=Math.min(13,h.vy+.36*dt);h.y+=h.vy*dt;
+  const radius=h.type==='spike'?18:0,w=h.type==='crate'?34:radius*2,hh=h.type==='crate'?34:radius*2;
+  if(h.y+hh/2>=floor){h.y=floor-hh/2;h.vy=0}
+  for(const f of players){
+   if(!f.alive||Math.abs(f.x-h.x)>w/2+16||Math.abs(f.y-35-h.y)>hh/2+48)continue;
+   if(h.type==='spike'){
+    h.damageClock+=dt;
+    if(h.damageClock>=1){h.damageClock-=1;f.health=Math.max(0,f.health-20);f.flash=5;if(f.health<=0)killFighter(f,true,Math.sign(f.x-h.x)||1,'spike')}
+   }else if(h.type==='crate'&&h.vy>2){f.health=Math.max(0,f.health-18);impulseNode(f.nodes.pelvis,Math.sign(f.x-h.x||1)*2.4,-2.2);h.vy=0;if(f.health<=0)killFighter(f,true,Math.sign(f.x-h.x)||1,'crate')}
+  }
+  if(h.age>8||h.y>=floor&&h.vy===0&&h.age>3)treadmillDrops.splice(i,1);
+ }
+}

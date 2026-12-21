@@ -4,7 +4,7 @@
 function update(dt){
  syncLightsaberHum();
  if(mode==='menu'||mode==='finished')return;
- advanceMadBall(dt);updateSpikeyArena(dt);updateMiddleBall(dt);updateCratePillars(dt);
+ advanceMadBall(dt);updateTreadmillArena(dt);updateSpikeyArena(dt);updateMiddleBall(dt);updateCratePillars(dt);
  updateOriginalBoxes();updateArenaCrate();carryFightersWithMovingSupports();resolveSpikeyCrushes();
  for(const f of players)updateFighter(f,getCombatTarget(f));applyCratePillarBodyHits();updateLightsaberBurns();updateSaberTrails();collideFighters();resolveSpikeyCrushes();resolveMadBallHits();updateArenaLaser(dt);updateBullets();resolveMiddleBallHits();updateRockets();updateSnakes();updatePoisonEffects();updatePickups();updateCasings();updateParticles();updateCombatRegeneration(dt);
  // Count every weapon pickup on the map, whether it is falling or settled.

@@ -332,7 +332,7 @@ function collideJoint(j,f=null){
    j.py=impact>5?j.y+Math.min(impact*.08,1.1):j.y;
   }else j.py=j.y;
  }
- if(activeMap===MAP_LASER||activeMap===MAP_SPIKEY){
+ if(activeMap===MAP_LASER||activeMap===MAP_SPIKEY||activeMap===MAP_TREADMILL){
   if(j.y-j.r<ARENA_CEILING){j.y=ARENA_CEILING+j.r;j.py=j.y}
   if(j.x-j.r<ARENA_WALL){j.x=ARENA_WALL+j.r;j.px=j.x}
   if(j.x+j.r>WORLD-ARENA_WALL){j.x=WORLD-ARENA_WALL-j.r;j.px=j.x}

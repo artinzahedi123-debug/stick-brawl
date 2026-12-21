@@ -453,7 +453,35 @@ function drawGreeneryTerrain(){
  tree(at(690),420,.56);tree(at(820),420,.90);tree(at(980),420,.63);tree(at(1110),420,.86);tree(at(1270),420,.60);
  ctx.restore();
 }
+function drawTreadmillTerrain(){
+ ctx.save();ctx.translate(-cameraX,0);
+ const floor=TREADMILL_FLOOR;
+ ctx.fillStyle='#101725';ctx.fillRect(0,ARENA_CEILING-16,WORLD,H+180-ARENA_CEILING+16);
+ ctx.fillStyle='#09101b';ctx.fillRect(0,ARENA_CEILING-12,WORLD,22);
+ ctx.fillStyle='#263b55';ctx.fillRect(0,ARENA_CEILING,WORLD,4);
+ ctx.fillStyle='#0a1425';ctx.fillRect(0,ARENA_CEILING,ARENA_WALL,floor-ARENA_CEILING);ctx.fillRect(WORLD-ARENA_WALL,ARENA_CEILING,ARENA_WALL,floor-ARENA_CEILING);
+ const floorGrad=ctx.createLinearGradient(0,floor,0,H+170);floorGrad.addColorStop(0,'#34404b');floorGrad.addColorStop(1,'#111722');
+ ctx.fillStyle=floorGrad;ctx.fillRect(TREADMILL_PIT_WIDTH,floor,WORLD-TREADMILL_PIT_WIDTH,H+170-floor);
+ ctx.fillStyle='#080b10';ctx.fillRect(0,floor,TREADMILL_PIT_WIDTH,H+170-floor);
+ ctx.fillStyle='#d75147';ctx.fillRect(TREADMILL_PIT_WIDTH-4,floor,8,6);
+ ctx.fillStyle='#61707a';ctx.fillRect(TREADMILL_PIT_WIDTH,floor-2,WORLD-TREADMILL_PIT_WIDTH,4);
+ ctx.fillStyle='#06090e';for(let x=TREADMILL_PIT_WIDTH+((treadmillBeltOffset%58)-58);x<WORLD-ARENA_WALL;x+=58)ctx.fillRect(x,floor+10,32,3);
+ for(let x=410;x<WORLD-170;x+=430){
+  ctx.fillStyle='#202b36';ctx.fillRect(x-28,ARENA_CEILING-34,56,28);ctx.fillStyle='#51616c';ctx.fillRect(x-34,ARENA_CEILING-39,68,7);
+  ctx.fillStyle='#f3bc57';ctx.fillRect(x-13,ARENA_CEILING-28,26,4);ctx.fillStyle='#121820';ctx.fillRect(x-7,ARENA_CEILING-21,14,12);
+ }
+ ctx.restore();
+}
+function drawTreadmillDrops(){
+ ctx.save();ctx.translate(-cameraX,0);
+ for(const h of treadmillDrops){
+  if(h.type==='crate'){ctx.fillStyle='#8e633a';ctx.fillRect(h.x-17,h.y-17,34,34);ctx.strokeStyle='#e2b578';ctx.lineWidth=3;ctx.strokeRect(h.x-16,h.y-16,32,32);ctx.beginPath();ctx.moveTo(h.x-12,h.y-12);ctx.lineTo(h.x+12,h.y+12);ctx.moveTo(h.x+12,h.y-12);ctx.lineTo(h.x-12,h.y+12);ctx.stroke()}
+  else{ctx.fillStyle='#4a5564';ctx.beginPath();ctx.arc(h.x,h.y,18,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#cad5df';ctx.lineWidth=2;ctx.stroke();for(let a=0;a<Math.PI*2;a+=Math.PI/4){ctx.beginPath();ctx.moveTo(h.x+Math.cos(a)*14,h.y+Math.sin(a)*14);ctx.lineTo(h.x+Math.cos(a)*25,h.y+Math.sin(a)*25);ctx.stroke()}}
+ }
+ ctx.restore();
+}
 function drawTerrain(){
+ if(activeMap===MAP_TREADMILL){drawTreadmillTerrain();return}
  if(activeMap===MAP_GREENERY){drawGreeneryTerrain();return}
  if(activeMap===MAP_CRATEPILLARS){drawCratePillarTerrain();return}
  if(activeMap===MAP_SPIKEY){drawSpikeyTerrain();return}
@@ -851,6 +879,7 @@ function draw(){
  if(activeMap===MAP_CRATEPILLARS)drawCratePillars();
  if(activeMap===MAP_SPIKEY)drawSpikeyPlatforms();
  if(activeMap===MAP_LASER){drawArenaLaser();drawArenaCrate();for(const crate of boxes)drawArenaCrate(crate);}
+ if(activeMap===MAP_TREADMILL)drawTreadmillDrops();
  drawPickups();drawBullets();drawRockets();drawSnakes();drawCasings();
  drawSniperSights();
  for(const f of players)drawFighter(f);

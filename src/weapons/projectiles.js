@@ -270,6 +270,7 @@ function updateSnakes(){
   const aimX=target.x,aimY=target.nodes.chest.y-2,dx=aimX-s.x,dy=aimY-s.y,d=Math.hypot(dx,dy)||1;
   const speed=3.65,curve=Math.sin(s.phase)*.43,desiredVX=dx/d*speed-dy/d*curve,desiredVY=dy/d*speed+dx/d*curve;
   s.vx=lerp(s.vx,desiredVX,.105);s.vy=lerp(s.vy,desiredVY,.105);
+  if(activeMap===MAP_TREADMILL)s.vy=Math.min(7,s.vy+.16);
   const oldX=s.x,oldY=s.y,nextX=clamp(s.x+s.vx,8,WORLD-8),nextY=clamp(s.y+s.vy,24,H-18);
   const obstacleT=bulletWorldBlockTime(oldX,oldY,nextX,nextY,5);
   if(obstacleT<Infinity){

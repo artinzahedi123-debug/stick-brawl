@@ -132,9 +132,11 @@ const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
 // Enclosed laser arena. World dimensions stay unchanged.
-const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_CRATEPILLARS='cratepillars',MAP_MIDDLEBALL='middleball',MAP_GREENERY='greenery';
+const MAP_ORIGINAL='original',MAP_LASER='laser',MAP_MADBALL='madball',MAP_SPIKEY='spikey',MAP_CRATEPILLARS='cratepillars',MAP_MIDDLEBALL='middleball',MAP_GREENERY='greenery',MAP_TREADMILL='treadmill';
 const CRATE_PILLAR_CENTERS=[280,860,1440,2020];
 let cratePillars=[];
+let treadmillDrops=[],treadmillDropTimer=1.2,treadmillBeltOffset=0;
+const TREADMILL_PIT_WIDTH=300,TREADMILL_PUSH=.22;
 const MIDDLEBALL_FLOOR=388,MIDDLEBALL_GROUND_START=165,MIDDLEBALL_GROUND_END=WORLD-165;
 const MIDDLEBALL_RADIUS=46,MIDDLEBALL_SPIKES=15,MIDDLEBALL_OUTER=MIDDLEBALL_RADIUS+MIDDLEBALL_SPIKES;
 const MIDDLEBALL_ANCHOR_X=WORLD/2,MIDDLEBALL_ANCHOR_Y=28,MIDDLEBALL_LINKS=8,MIDDLEBALL_LINK_LENGTH=26;
@@ -147,6 +149,7 @@ let MADBALL_DIPS=[575,1150,1725];
 const MADBALL_RADIUS=175,MADBALL_SPIKES=30,MADBALL_OUTER=MADBALL_RADIUS+MADBALL_SPIKES,MADBALL_SPEED=170,MADBALL_START_TIME=10;
 let madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 const ARENA_CEILING=72,ARENA_FLOOR=512,ARENA_WALL=26;
+const TREADMILL_FLOOR=ARENA_FLOOR;
 const ORIGINAL_PLATFORMS=[
  {x:130,y:385,w:175,h:16},{x:390,y:320,w:175,h:16},
  {x:660,y:370,w:160,h:16},{x:855,y:285,w:190,h:16},

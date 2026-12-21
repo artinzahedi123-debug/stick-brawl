@@ -351,7 +351,7 @@ function resetMadBallHazard(){
  madBallHazard={elapsed:0,active:false,passed:false,x:WORLD+MADBALL_OUTER+12,y:MADBALL_FLOOR-MADBALL_RADIUS,rotation:0};
 }
 function setArenaMap(mapId){
- const nextMap=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL,MAP_SPIKEY,MAP_CRATEPILLARS,MAP_MIDDLEBALL,MAP_GREENERY].includes(mapId)?mapId:MAP_LASER;
+ const nextMap=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL,MAP_SPIKEY,MAP_CRATEPILLARS,MAP_MIDDLEBALL,MAP_GREENERY,MAP_TREADMILL].includes(mapId)?mapId:MAP_LASER;
  const changed=nextMap!==activeMap;
  // One shared shelter in 1 Player and 2 Players; three shelters in Classic.
  MADBALL_DIPS=mode==='classic'?[575,1150,1725]:[1150];
@@ -361,9 +361,10 @@ function setArenaMap(mapId){
  if(activeMap===MAP_SPIKEY)resetSpikeyArena();else spikeyPlatforms=[];
  if(activeMap===MAP_MIDDLEBALL)resetMiddleBall();
  if(activeMap===MAP_CRATEPILLARS)resetCratePillars();else cratePillars=[];
+ if(activeMap===MAP_TREADMILL){treadmillDrops=[];treadmillDropTimer=.7;treadmillBeltOffset=0}else treadmillDrops=[];
  if(changed)resetMadBallHazard();
 }
-const CLASSIC_MAPS=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL,MAP_SPIKEY,MAP_CRATEPILLARS,MAP_MIDDLEBALL,MAP_GREENERY];
+const CLASSIC_MAPS=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL,MAP_SPIKEY,MAP_CRATEPILLARS,MAP_MIDDLEBALL,MAP_GREENERY,MAP_TREADMILL];
 let classicMapVisits=Object.create(null),classicMapLockedThrough=Object.create(null);
 function resetClassicMapRotation(){
  classicMapVisits=Object.create(null);
@@ -407,6 +408,7 @@ function groundY(x){
   return surface;
  }
  if(activeMap===MAP_LASER||activeMap===MAP_SPIKEY)return ARENA_FLOOR;
+ if(activeMap===MAP_TREADMILL)return x<TREADMILL_PIT_WIDTH?Infinity:TREADMILL_FLOOR;
  if(activeMap===MAP_GREENERY)return H+145;
  if(activeMap===MAP_MADBALL)return madBallGroundY(x);
  if(activeMap===MAP_MIDDLEBALL)return middleBallGroundY(x);
