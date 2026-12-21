@@ -58,7 +58,7 @@ function updateBullets(){
  });
  for(let i=bullets.length-1;i>=0;i--){
   const b=bullets[i],x1=b.x,y1=b.y,x2=x1+b.vx,y2=y1+b.vy;
-  b.x=x2;b.y=y2;if(b.weapon!=='Sniper')b.vy+=.012;b.life--;
+  b.x=x2;b.y=y2;if(b.weapon!=='Sniper')b.vy+=(b.gravity??.012);b.life--;
   const blockerT=bulletWorldBlockTime(x1,y1,x2,y2,Math.max(1,b.size*.5));
   const middleBallHitT=activeMap===MAP_MIDDLEBALL?segmentPointHit(x1,y1,x2,y2,middleBallPose(),MIDDLEBALL_OUTER+Math.max(1,b.size*.5)):Infinity;
   let pillarHit=null,pillarHitT=Infinity;
@@ -104,7 +104,7 @@ function updateBullets(){
    if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)removeSnakeAt(idx,true)}
   }else if(target&&targetT<blockerT){
    const source=players[b.owner],hitX=targetContact.x,hitY=targetContact.y;
-   const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t},automaticRifle:b.automaticRifle===true};
+   const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t},automaticRifle:b.automaticRifle===true,lavaSprayer:b.lavaSprayer===true};
    const sniperHit=b.weapon==='Sniper';
    const hitDamage=sniperHit?(targetBox.part==='head'?(b.headDamage||220):(b.damage||110))*(target.maxHealth/MAX_HEALTH):b.damage;
    const result=applyHit(target,source,hitDamage,sniperHit?(b.knockback||8.5):(b.knockback??(b.damage>10?2.2:1.35)),sniperHit,sniperHit?'sniper':'bullet',hitInfo);
