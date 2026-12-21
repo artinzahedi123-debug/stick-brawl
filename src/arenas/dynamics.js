@@ -308,7 +308,7 @@ function treadmillAIControls(f,c,o){
 }
 function updateTreadmillArena(dt){
  if(activeMap!==MAP_TREADMILL)return;
- treadmillBeltOffset=((treadmillBeltOffset-420*dt)%58+58)%58;
+ treadmillBeltOffset=((treadmillBeltOffset-210*dt)%58+58)%58;
  treadmillDropTimer-=dt;
  if(treadmillDropTimer<=0){
   const type=['crate','spike','snake'][Math.floor(Math.random()*3)],x=rand(430,WORLD-180);
