@@ -185,6 +185,9 @@ function poseTargets(f){
   p['elbow'+supportSide]=[-25,-17-2*recoil];
   p['hand'+supportSide]=[-32,-2-3*recoil];
  }
+ const torsoSlip=nodeVelocity(f.nodes.chest).x-nodeVelocity(f.nodes.pelvis).x;
+ const stumbleLean=clamp(torsoSlip*.32,-11,11)*f.muscleShock;
+ p.chest[0]+=stumbleLean;p.neck[0]+=stumbleLean*.74;p.head[0]+=stumbleLean*.90;
  return p;
 }
 function muscleStrength(f){
@@ -304,7 +307,10 @@ function collideJoint(j,f=null){
    // Normal stance grips the floor; melee drive deliberately lets the feet slide
    // through the repeated contact passes so the attack can carry the whole body.
    const meleeDrive=!!f&&(f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0);
-   j.px=j.x-vx*(meleeDrive ? .985 : TUNE.groundFriction);
+   const rootSpeed=Math.abs(f?.nodes?.pelvis?f.nodes.pelvis.x-f.nodes.pelvis.px:0);
+   const reversing=!!f?.moveInput&&vx*f.moveInput<0;
+   const footRetention=meleeDrive?.985:reversing?.04:!f?.moveInput?clamp(.32+rootSpeed*.05,.32,.82):TUNE.groundFriction;
+   j.px=j.x-vx*footRetention;
    // Preserve a small impact response so landings still feel springy.
    j.py=impact>5?j.y+Math.min(impact*.08,1.1):j.y;
   }else j.py=j.y;
