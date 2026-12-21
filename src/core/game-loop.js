@@ -35,6 +35,7 @@ function update(dt){
     // Pick the next Classic arena from the maps not in their two-round cooldown.
     // This replaces the old 50% same-map roll with an even choice among eligible maps.
     if(mode==='classic')setArenaMap(chooseClassicMapForRound(round));
+    else if(randomArenaRotation)setArenaMap(chooseRandomArena(activeMap));
     resetRound();
    }
   }

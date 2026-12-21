@@ -90,13 +90,14 @@ function showMenu(title,text,final=false){
  if(final){const again=document.createElement('button');again.textContent='REMATCH';again.addEventListener('click',()=>startGame(gameMode,activeMap));const browse=document.createElement('button');browse.textContent='NEW MATCH';browse.addEventListener('click',openGameBrowser);overlayActions.append(again,browse)}
  else{const play=document.createElement('button');play.textContent='PLAY ↗';play.addEventListener('click',openGameBrowser);overlayActions.appendChild(play)}
 }
-function chooseRandomArena(){const maps=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL,MAP_SPIKEY,MAP_CRATEPILLARS,MAP_MIDDLEBALL,MAP_GREENERY];return maps[Math.floor(Math.random()*maps.length)]}
+let randomArenaRotation=false;
+function chooseRandomArena(previousMap=null){const maps=[MAP_ORIGINAL,MAP_LASER,MAP_MADBALL,MAP_SPIKEY,MAP_CRATEPILLARS,MAP_MIDDLEBALL,MAP_GREENERY].filter(map=>map!==previousMap);return maps[Math.floor(Math.random()*maps.length)]}
 function startClassic(mapId=null){resetClassicMapRotation();startGame('classic',mapId||chooseClassicMapForRound(1))}
 renderBrowserCards();updateMenuSelection();
 document.getElementById('homePlay').addEventListener('click',openGameBrowser);
 document.getElementById('browserBack').addEventListener('click',()=>showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.'));
 document.querySelectorAll('.browser-tabs button').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.browser-tabs button').forEach(item=>item.classList.toggle('active',item===tab));const target=document.getElementById(tab.dataset.scroll);if(target)target.scrollIntoView({behavior:'smooth',block:'start'})}));
-document.getElementById('startMatch').addEventListener('click',()=>{const chosen=selectedMenuArena==='random'?null:selectedMenuArena;if(selectedMenuMode==='classic')startClassic(chosen);else startGame(selectedMenuMode,chosen||chooseRandomArena())});
+document.getElementById('startMatch').addEventListener('click',()=>{const isRandom=selectedMenuArena==='random',chosen=isRandom?null:selectedMenuArena;if(selectedMenuMode==='classic'){randomArenaRotation=false;startClassic(chosen)}else{randomArenaRotation=isRandom;startGame(selectedMenuMode,chosen||chooseRandomArena())}});
 document.getElementById('resetBtn').addEventListener('click',()=>{if(paused)setPaused(false);mode='menu';score=[0,0];round=1;showMenu('STICK BRAWL','FIGHT. FALL. REPEAT.')});
 pauseResumeBtn.addEventListener('click',()=>setPaused(false));
 document.getElementById('pauseRestart').addEventListener('click',()=>startGame(gameMode,activeMap));
