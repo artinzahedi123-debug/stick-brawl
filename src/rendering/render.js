@@ -464,8 +464,27 @@ function drawTreadmillTerrain(){
  ctx.fillStyle=floorGrad;ctx.fillRect(TREADMILL_PIT_WIDTH,floor,WORLD-TREADMILL_PIT_WIDTH,H+170-floor);
  ctx.fillStyle='#080b10';ctx.fillRect(0,floor,TREADMILL_PIT_WIDTH,H+170-floor);
  ctx.fillStyle='#d75147';ctx.fillRect(TREADMILL_PIT_WIDTH-4,floor,8,6);
- ctx.fillStyle='#61707a';ctx.fillRect(TREADMILL_PIT_WIDTH,floor-2,WORLD-TREADMILL_PIT_WIDTH,4);
- ctx.fillStyle='#05070b';for(let x=TREADMILL_PIT_WIDTH+treadmillBeltOffset;x<WORLD-ARENA_WALL;x+=58){ctx.fillRect(x,floor+10,42,5);ctx.beginPath();ctx.moveTo(x-1,floor+12.5);ctx.lineTo(x+11,floor+5);ctx.lineTo(x+11,floor+20);ctx.closePath();ctx.fill()}
+ // A continuous rubber track loops over powered rollers and returns underneath.
+ const beltLeft=TREADMILL_PIT_WIDTH+40,beltRight=WORLD-ARENA_WALL-40,rollerY=floor+43,rollerR=38;
+ ctx.fillStyle='#111820';ctx.beginPath();ctx.moveTo(beltLeft,floor+2);ctx.lineTo(beltRight,floor+2);ctx.arc(beltRight,rollerY,rollerR,-Math.PI/2,Math.PI/2);ctx.lineTo(beltLeft,floor+86);ctx.arc(beltLeft,rollerY,rollerR,Math.PI/2,Math.PI*1.5);ctx.closePath();ctx.fill();
+ for(const rx of [beltLeft,beltRight]){
+  ctx.fillStyle='#26333d';ctx.beginPath();ctx.arc(rx,rollerY,30,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#778691';ctx.lineWidth=4;ctx.beginPath();ctx.arc(rx,rollerY,25,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#45545e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(rx-17,rollerY);ctx.lineTo(rx+17,rollerY);ctx.moveTo(rx,rollerY-17);ctx.lineTo(rx,rollerY+17);ctx.stroke();
+  ctx.fillStyle='#a0abb0';ctx.beginPath();ctx.arc(rx,rollerY,5,0,Math.PI*2);ctx.fill();
+ }
+ ctx.fillStyle='#61707a';ctx.fillRect(beltLeft,floor-2,beltRight-beltLeft,4);
+ const phase=treadmillBeltOffset%58,returnPhase=(58-phase)%58;
+ for(let x=beltLeft+phase-58;x<beltRight;x+=58){
+  ctx.fillStyle='#252e35';ctx.fillRect(x,floor+3,43,10);ctx.fillStyle='#687680';ctx.fillRect(x+3,floor+4,36,2);
+  ctx.fillStyle='#05070b';ctx.beginPath();ctx.moveTo(x+5,floor+8);ctx.lineTo(x+16,floor+4);ctx.lineTo(x+16,floor+12);ctx.closePath();ctx.fill();
+ }
+ for(let x=beltLeft+returnPhase-58;x<beltRight;x+=58){
+  ctx.fillStyle='#1b242b';ctx.fillRect(x,floor+73,43,10);ctx.fillStyle='#586771';ctx.fillRect(x+3,floor+80,36,2);
+  ctx.fillStyle='#05070b';ctx.beginPath();ctx.moveTo(x+38,floor+78);ctx.lineTo(x+27,floor+74);ctx.lineTo(x+27,floor+82);ctx.closePath();ctx.fill();
+ }
+ ctx.strokeStyle='#53626c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(beltLeft-6,floor+5);ctx.lineTo(beltLeft-6,floor+80);ctx.moveTo(beltRight+6,floor+5);ctx.lineTo(beltRight+6,floor+80);ctx.stroke();
+
  for(let x=410;x<WORLD-170;x+=430){
   ctx.fillStyle='#202b36';ctx.fillRect(x-28,ARENA_CEILING-34,56,28);ctx.fillStyle='#51616c';ctx.fillRect(x-34,ARENA_CEILING-39,68,7);
   ctx.fillStyle='#f3bc57';ctx.fillRect(x-13,ARENA_CEILING-28,26,4);ctx.fillStyle='#121820';ctx.fillRect(x-7,ARENA_CEILING-21,14,12);
