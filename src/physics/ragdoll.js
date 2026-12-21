@@ -87,6 +87,7 @@ function poseTargets(f){
  const insideMadBallDip=madBallInsideDip(f);
  const run=f.grounded&&!insideMadBallDip&&Math.abs(f.moveInput)>.05&&f.dashTimer<=0;
  const meleeDrive=f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0;
+ const rootSpeed=Math.abs(nodeVelocity(root(f)).x),coasting=f.grounded&&!f.moveInput&&f.dashTimer<=0&&rootSpeed>1.1;
  if(run)f.gaitPhase+=.155+Math.min(.09,Math.abs(speed)*.008);
  const phase=f.gaitPhase,lean=clamp(nodeVelocity(root(f)).x*1.5*f.dir,-10,10);
  const p={};for(const name of NODE_NAMES)p[name]=REST[name].slice();
@@ -107,7 +108,7 @@ function poseTargets(f){
    plant.x+=sx-plant.supportX;plant.y+=sy-plant.supportY;
    plant.supportX=sx;plant.supportY=sy;
   }
-  if(insideMadBallDip||!f.grounded||f.muscleShock>.42||meleeDrive)plant.active=false;
+  if(insideMadBallDip||!f.grounded||f.muscleShock>.42||meleeDrive||coasting)plant.active=false;
   else if(swing)plant.active=false;
   else if(foot.contact){
    if(!plant.active){plant.active=true;plant.x=foot.x;plant.y=foot.surfaceY-foot.r;plant.support=foot.support||null;
@@ -186,7 +187,7 @@ function poseTargets(f){
   p['hand'+supportSide]=[-32,-2-3*recoil];
  }
  const torsoSlip=nodeVelocity(f.nodes.chest).x-nodeVelocity(f.nodes.pelvis).x;
- const stumbleLean=clamp(torsoSlip*.32,-11,11)*f.muscleShock;
+ const stumbleLean=clamp(torsoSlip*.65,-24,24)*f.muscleShock;
  p.chest[0]+=stumbleLean;p.neck[0]+=stumbleLean*.74;p.head[0]+=stumbleLean*.90;
  return p;
 }

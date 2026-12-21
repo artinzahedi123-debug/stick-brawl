@@ -234,7 +234,7 @@ function updateFighter(f,other){
  }else if(f.moveInput)f.dir=f.moveInput;
  // Ground dash is initiated before normal movement is applied.
  if(c.dash)f.dashBuffer=TUNE.dashBufferFrames;else if(f.dashBuffer>0)f.dashBuffer--;
- if(f.dashBuffer>0&&f.dashCooldown<=0&&!f.block){startDash(f);f.dashBuffer=0}
+ if(f.dashBuffer>0&&f.dashCooldown<=0&&!f.block&&(!f.airDashUsed||f.grounded)){startDash(f);f.dashBuffer=0}
  if(f.moveInput&&f.dashTimer<=0){
   const currentVx=pelvis.x-pelvis.px,reversing=currentVx*f.moveInput<-.2;
   const brake=reversing?(f.grounded?.45:.18):0;
@@ -244,7 +244,7 @@ function updateFighter(f,other){
  else if(!f.moveInput&&f.dashTimer<=0){
   const vx=pelvis.x-pelvis.px;
   const meleeCarry=f.meleeMomentumTimer>0||f.attack.punch>0||f.attack.kick>0;
-  const retention=meleeCarry?(f.grounded?TUNE.meleeGroundMomentumRetention:TUNE.meleeAirMomentumRetention):(f.grounded?.88:.988);
+  const retention=meleeCarry?(f.grounded?TUNE.meleeGroundMomentumRetention:TUNE.meleeAirMomentumRetention):(f.grounded?TUNE.coastRetention:.988);
   pelvis.px=pelvis.x-vx*retention;
  }
  if(f.shotgunRecoilFrames>0)f.shotgunRecoilFrames--;
