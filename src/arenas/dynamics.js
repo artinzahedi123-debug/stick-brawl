@@ -314,7 +314,7 @@ function updateTreadmillArena(dt){
   const type=['crate','spike','snake'][Math.floor(Math.random()*3)],x=rand(430,WORLD-180);
   if(type==='snake'){
    const owner=players.find(p=>p.alive),target=players.find(p=>p.alive&&p!==owner);
-   if(owner){spawnSnake(owner,target||owner,x,ARENA_CEILING+30,0);snakes[snakes.length-1].treadmillRoofDrop=true}
+   if(owner){spawnSnake(owner,target||owner,x,ARENA_CEILING+30,0)}
   }else treadmillDrops.push({type,x,y:ARENA_CEILING+28,vy:0,age:0,damageClock:0,onBelt:false});
   treadmillDropTimer=rand(1.5,2.8);
  }
