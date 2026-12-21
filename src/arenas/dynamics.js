@@ -282,51 +282,67 @@ function updateCamera(dt=STEP){
 }
 
 function treadmillAIControls(f,c,o){
- // Pace away from the left pit, turn back before the right wall, and keep
- // normal combat choices active while adding frequent escape movement.
- const safeLeft=TREADMILL_PIT_WIDTH+245,rightTurn=WORLD-ARENA_WALL-175;
+ // Pace between a safe ledge margin and the far wall; fighters still attack,
+ // but never get trapped at the wall or drift into the left void.
+ const safeLeft=TREADMILL_PIT_WIDTH+350,rightTurn=WORLD-ARENA_WALL-430;
  let dir=f.x<safeLeft?1:f.x>rightTurn?-1:o&&o.alive?Math.sign(o.x-f.x):1;
- if(f.x<safeLeft+90)dir=1;
+ if(f.x<safeLeft+105)dir=1;
  c.left=dir<0;c.right=dir>0;
  f.treadmillHopTimer=Math.max(0,(f.treadmillHopTimer||0)-STEP);
- if(f.grounded&&f.treadmillHopTimer<=0){c.jump=true;f.treadmillHopTimer=f.x<safeLeft+170?.24:.62}
+ if(f.grounded&&f.treadmillHopTimer<=0){c.jump=true;f.treadmillHopTimer=f.x<safeLeft+190?.18:.42}
  f.treadmillDashTimer=Math.max(0,(f.treadmillDashTimer||0)-STEP);
- if(f.dashCooldown<=0&&f.grounded&&(f.x<safeLeft+170||f.treadmillDashTimer<=0)){
-  c.dash=true;f.treadmillDashTimer=.72;
+ if(f.dashCooldown<=0&&f.grounded&&(f.x<safeLeft+230||f.treadmillDashTimer<=0)){
+  c.dash=true;f.treadmillDashTimer=.58;
  }
  for(const h of treadmillDrops){
-  const dx=h.x-f.x,dy=h.y-(f.y-24),falling=h.vy>1;
-  if(Math.abs(dx)<150&&falling&&dy>-150&&dy<90){c.jump=f.grounded||c.jump;if(dx*dir>0&&f.x>safeLeft+80){c.left=dir>0;c.right=dir<0}}
+  const dx=h.x-f.x,dy=h.y-(f.y-24);
+  if(Math.abs(dx)<160&&dy>-155&&dy<100&&h.vy>1){
+   c.jump=f.grounded||c.jump;
+   if(dx*dir>0&&f.x>safeLeft+115){c.left=dir>0;c.right=dir<0}
+  }
  }
- const snakeThreat=snakes.some(s=>s.latchedTo==null&&Math.abs(s.x-f.x)<115&&Math.abs(s.y-f.y)<110);
+ const snakeThreat=snakes.some(s=>s.latchedTo==null&&Math.abs(s.x-f.x)<125&&Math.abs(s.y-f.y)<115);
  if(snakeThreat&&f.grounded)c.jump=true;
- if(f.x<safeLeft+85){c.left=false;c.right=true}
+ if(f.x<safeLeft+100){c.left=false;c.right=true}
  else if(f.x>rightTurn){c.left=true;c.right=false}
 }
 function updateTreadmillArena(dt){
  if(activeMap!==MAP_TREADMILL)return;
- treadmillBeltOffset=((treadmillBeltOffset-180*dt)%58+58)%58;
+ treadmillBeltOffset=((treadmillBeltOffset-420*dt)%58+58)%58;
  treadmillDropTimer-=dt;
  if(treadmillDropTimer<=0){
   const type=['crate','spike','snake'][Math.floor(Math.random()*3)],x=rand(430,WORLD-180);
   if(type==='snake'){
    const owner=players.find(p=>p.alive),target=players.find(p=>p.alive&&p!==owner);
-   if(owner)spawnSnake(owner,target||owner,x,ARENA_CEILING+30,0);
-  }else treadmillDrops.push({type,x,y:ARENA_CEILING+28,vy:0,age:0,damageClock:0});
-  treadmillDropTimer=rand(2.2,4.2);
+   if(owner){spawnSnake(owner,target||owner,x,ARENA_CEILING+30,0);snakes[snakes.length-1].treadmillRoofDrop=true}
+  }else treadmillDrops.push({type,x,y:ARENA_CEILING+28,vy:0,age:0,damageClock:0,onBelt:false});
+  treadmillDropTimer=rand(1.5,2.8);
  }
  const floor=TREADMILL_FLOOR;
  for(let i=treadmillDrops.length-1;i>=0;i--){
-  const h=treadmillDrops[i];h.age+=dt;h.vy=Math.min(13,h.vy+.36);h.y+=h.vy;
-  const radius=h.type==='spike'?18:0,w=h.type==='crate'?34:radius*2,hh=h.type==='crate'?34:radius*2;
-  if(h.y+hh/2>=floor){h.y=floor-hh/2;h.vy=0}
-  for(const f of players){
-   if(!f.alive||Math.abs(f.x-h.x)>w/2+16||Math.abs(f.y-35-h.y)>hh/2+48)continue;
+  const h=treadmillDrops[i],radius=h.type==='spike'?18:0,w=h.type==='crate'?34:radius*2,hh=h.type==='crate'?34:radius*2;
+  h.age+=dt;
+  // Airborne drops drift slightly left; once they land, the treadmill carries
+  // them at full belt speed until they reach the open pit.
+  if(h.onBelt){
+   h.x-=TREADMILL_PUSH;
+   h.y=floor-hh/2;h.vy=0;
+   if(h.x<TREADMILL_PIT_WIDTH)h.onBelt=false;
+  }else{
+   h.x-=TREADMILL_PUSH*.22;
+   h.vy=Math.min(14,h.vy+.58);h.y+=h.vy;
+   if(h.x>=TREADMILL_PIT_WIDTH&&h.y+hh/2>=floor){h.y=floor-hh/2;h.vy=0;h.onBelt=true}
+  }
+  for(const fighter of players){
+   if(!fighter.alive||Math.abs(fighter.x-h.x)>w/2+17||Math.abs(fighter.y-35-h.y)>hh/2+49)continue;
    if(h.type==='spike'){
     h.damageClock+=dt;
-    if(h.damageClock>=1){h.damageClock-=1;f.health=Math.max(0,f.health-20);f.flash=5;if(f.health<=0)killFighter(f,true,Math.sign(f.x-h.x)||1,'spike')}
-   }else if(h.type==='crate'&&h.vy>2){f.health=Math.max(0,f.health-18);impulseNode(f.nodes.pelvis,Math.sign(f.x-h.x||1)*2.4,-2.2);h.vy=0;if(f.health<=0)killFighter(f,true,Math.sign(f.x-h.x)||1,'crate')}
+    if(h.damageClock>=1){h.damageClock-=1;fighter.health=Math.max(0,fighter.health-20);fighter.flash=5;if(fighter.health<=0)killFighter(fighter,true,Math.sign(fighter.x-h.x)||1,'spike')}
+   }else if(h.type==='crate'&&h.vy>2){
+    fighter.health=Math.max(0,fighter.health-18);impulseNode(fighter.nodes.pelvis,Math.sign(fighter.x-h.x||1)*2.4,-2.2);h.vy=0;
+    if(fighter.health<=0)killFighter(fighter,true,Math.sign(fighter.x-h.x)||1,'crate')
+   }
   }
-  if(h.age>8||h.y>=floor&&h.vy===0&&h.age>3)treadmillDrops.splice(i,1);
+  if(h.y>H+110||h.age>16)treadmillDrops.splice(i,1);
  }
 }

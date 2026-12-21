@@ -268,6 +268,24 @@ function updateSnakes(){
   }
   s.life--;s.phase+=.17;if(s.biteCooldown>0)s.biteCooldown--;
   const aimX=target.x,aimY=target.nodes.chest.y-2,dx=aimX-s.x,dy=aimY-s.y,d=Math.hypot(dx,dy)||1;
+  if(activeMap===MAP_TREADMILL&&s.treadmillRoofDrop){
+   s.life--;s.phase+=.17;if(s.biteCooldown>0)s.biteCooldown--;
+   const nextX=clamp(s.x-TREADMILL_PUSH,8,WORLD-8),chest=target.nodes.chest;
+   if(s.onTreadmill){
+    const surface=groundY(nextX);
+    if(Number.isFinite(surface)){s.x=nextX;s.y=surface-9;s.vy=0}
+    else{s.x=nextX;s.onTreadmill=false;s.vy=0}
+   }else{
+    s.x=nextX;s.vy=Math.min(14,s.vy+.58);s.y+=s.vy;
+    const surface=groundY(nextX);
+    if(Number.isFinite(surface)&&s.y>=surface-9){s.y=surface-9;s.vy=0;s.onTreadmill=true}
+   }
+   s.trail.unshift({x:s.x,y:s.y});if(s.trail.length>9)s.trail.pop();
+   const biteDist=Math.hypot(chest.x-s.x,chest.y-s.y);
+   if(biteDist<24&&s.biteCooldown<=0){const incoming=Math.sign(s.vx)||-1;s.latchedTo=target.id;s.incomingDir=incoming;s.latchTimer=600;s.biteCooldown=180;s.latchOffsetX=clamp(s.x-chest.x,-13,13);s.latchOffsetY=clamp(s.y-chest.y,-13,13);s.treadmillRoofDrop=false}
+   if(s.y>H+110||s.life<=0){removeSnakeAt(i,false);continue}
+   continue;
+  }
   const speed=3.65,curve=Math.sin(s.phase)*.43,desiredVX=dx/d*speed-dy/d*curve,desiredVY=dy/d*speed+dx/d*curve;
   s.vx=lerp(s.vx,desiredVX,.105);s.vy=lerp(s.vy,desiredVY,.105);
   if(activeMap===MAP_TREADMILL)s.vy=Math.min(7,s.vy+.16);

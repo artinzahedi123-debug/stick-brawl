@@ -465,7 +465,7 @@ function drawTreadmillTerrain(){
  ctx.fillStyle='#080b10';ctx.fillRect(0,floor,TREADMILL_PIT_WIDTH,H+170-floor);
  ctx.fillStyle='#d75147';ctx.fillRect(TREADMILL_PIT_WIDTH-4,floor,8,6);
  ctx.fillStyle='#61707a';ctx.fillRect(TREADMILL_PIT_WIDTH,floor-2,WORLD-TREADMILL_PIT_WIDTH,4);
- ctx.fillStyle='#06090e';for(let x=TREADMILL_PIT_WIDTH+treadmillBeltOffset;x<WORLD-ARENA_WALL;x+=58)ctx.fillRect(x,floor+10,32,3);
+ ctx.fillStyle='#05070b';for(let x=TREADMILL_PIT_WIDTH+treadmillBeltOffset;x<WORLD-ARENA_WALL;x+=58){ctx.fillRect(x,floor+10,42,5);ctx.beginPath();ctx.moveTo(x-1,floor+12.5);ctx.lineTo(x+11,floor+5);ctx.lineTo(x+11,floor+20);ctx.closePath();ctx.fill()}
  for(let x=410;x<WORLD-170;x+=430){
   ctx.fillStyle='#202b36';ctx.fillRect(x-28,ARENA_CEILING-34,56,28);ctx.fillStyle='#51616c';ctx.fillRect(x-34,ARENA_CEILING-39,68,7);
   ctx.fillStyle='#f3bc57';ctx.fillRect(x-13,ARENA_CEILING-28,26,4);ctx.fillStyle='#121820';ctx.fillRect(x-7,ARENA_CEILING-21,14,12);
