@@ -2,6 +2,7 @@
 'use strict';
 
 function aiWeaponQuality(name,range){
+ if(name==='Lava Sprayer')return range<155?1.56:range<260?1.18:.36;
  if(name==='Sawed-Off Shotgun')return range<150?1.62:range<225?1.08:.28;
  if(name==='Katana')return range<125?1.55:range<205?1.02:.48;
  if(name==='Lightsaber')return range<145?1.72:range<225?1.10:.46;
