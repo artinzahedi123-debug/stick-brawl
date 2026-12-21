@@ -209,7 +209,7 @@ function updateFighter(f,other){
  const c=getControls(f,other),pelvis=root(f);
  if(f.ai&&activeMap===MAP_CRATEPILLARS)cratePillarHazardAwareness(f,c);
  if(f.ai&&activeMap===MAP_GREENERY)greeneryGapHazardAwareness(f,c);
- if(f.ai&&activeMap===MAP_TREADMILL)treadmillAIControls(f,c);
+ if(f.ai&&activeMap===MAP_TREADMILL)treadmillAIControls(f,c,other);
  const downed=f.knockdownTimer>0||f.recoverPending,recovering=f.getUpTimer>0;
  if(downed||recovering){c.jump=false;c.dash=false;c.block=false;c.punch=false;c.kick=false;c.use=false;c.useTap=false;c.fastFall=false;c.left=false;c.right=false}
  // Brief hit stun suppresses attacks and guarding, while movement and jumps remain available.
@@ -314,7 +314,7 @@ function updateFighter(f,other){
  if(f.runDustTimer>0)f.runDustTimer--;
  if(f.grounded&&Math.abs(f.moveInput)>.05&&f.dashTimer<=0&&f.runDustTimer<=0){const foot=f.nodes[f.gaitPhase%2<1?'footL':'footR'];spawnDustPuff(foot.x,foot.y+3,3);spawnStreak(foot.x,foot.y+1,'#c5d9e9',-f.moveInput,7,1.7);f.runDustTimer=7}
  integrateSkeleton(f);
- if(activeMap===MAP_TREADMILL&&f.grounded){for(const name of ['pelvis','chest','hipL','hipR']){const j=f.nodes[name];j.x-=TREADMILL_PUSH;j.px-=TREADMILL_PUSH*.45}}
+ if(activeMap===MAP_TREADMILL&&f.grounded){for(const name of NODE_NAMES){const j=f.nodes[name];j.x-=TREADMILL_PUSH;j.px-=TREADMILL_PUSH}}
  f.x=root(f).x;f.y=root(f).y;
  if(activeMap===MAP_MIDDLEBALL){
   if(f.grounded&&f.x>MIDDLEBALL_GROUND_START+35&&f.x<MIDDLEBALL_GROUND_END-35&&Number.isFinite(groundY(f.x))&&Number.isFinite(f.y)){
