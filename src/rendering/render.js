@@ -522,6 +522,7 @@ function drawTreadmillDrops(){
    for(const [bx,by] of [[12,12],[138,12],[12,138],[138,138]]){ctx.fillStyle='#d6c09a';ctx.beginPath();ctx.arc(x+bx,y+by,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#3d4447';ctx.beginPath();ctx.arc(x+bx,y+by,1.4,0,Math.PI*2);ctx.fill()}
    ctx.fillStyle='#161c22';ctx.fillRect(x+58,y+58,34,34);ctx.fillStyle='#d5a94f';ctx.fillRect(x+66,y+65,18,4);ctx.fillRect(x+66,y+74,18,4);ctx.fillRect(x+66,y+83,18,4);
   }else{
+   ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.rotation||0);ctx.translate(-h.x,-h.y);
    // Sharpened triangular teeth around a layered steel hub.
    for(let a=0;a<Math.PI*2;a+=Math.PI/6){
     const base=61,tip=101,spread=.105;
@@ -536,6 +537,7 @@ function drawTreadmillDrops(){
    ctx.strokeStyle='#b8c5ca';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,45,Math.PI*1.35,Math.PI*1.95);ctx.stroke();
    for(let a=Math.PI/8;a<Math.PI*2;a+=Math.PI/4){const bx=h.x+Math.cos(a)*53,by=h.y+Math.sin(a)*53;ctx.fillStyle='#d0d9dc';ctx.beginPath();ctx.arc(bx,by,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#34414a';ctx.beginPath();ctx.arc(bx,by,1,0,Math.PI*2);ctx.fill()}
    ctx.fillStyle='#202c34';ctx.beginPath();ctx.arc(h.x,h.y,19,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0dade';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#758891';ctx.beginPath();ctx.arc(h.x-5,h.y-5,6,0,Math.PI*2);ctx.fill();
+   ctx.restore();
   }
  }
  ctx.restore();

@@ -325,7 +325,7 @@ function updateTreadmillArena(dt){
   // Airborne drops drift slightly left; once they land, the treadmill carries
   // them at full belt speed until they reach the open pit.
   if(h.onBelt){
-   h.x-=TREADMILL_PUSH;
+   h.x-=TREADMILL_PUSH;if(h.type==='spike')h.rotation=(h.rotation||0)-TREADMILL_PUSH/70;
    h.y=floor-hh/2;h.vy=0;
    if(h.x<TREADMILL_PIT_WIDTH)h.onBelt=false;
   }else{
