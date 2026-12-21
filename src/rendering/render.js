@@ -508,8 +508,35 @@ function drawTreadmillTerrain(){
 function drawTreadmillDrops(){
  ctx.save();ctx.translate(-cameraX,0);
  for(const h of treadmillDrops){
-  if(h.type==='crate'){ctx.fillStyle='#8e633a';ctx.fillRect(h.x-75,h.y-75,150,150);ctx.strokeStyle='#e2b578';ctx.lineWidth=3;ctx.strokeRect(h.x-73,h.y-73,146,146);ctx.beginPath();ctx.moveTo(h.x-52,h.y-52);ctx.lineTo(h.x+52,h.y+52);ctx.moveTo(h.x+52,h.y-52);ctx.lineTo(h.x-56,h.y+56);ctx.stroke()}
-  else{ctx.fillStyle='#4a5564';ctx.beginPath();ctx.arc(h.x,h.y,70,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#cad5df';ctx.lineWidth=2;ctx.stroke();for(let a=0;a<Math.PI*2;a+=Math.PI/4){ctx.beginPath();ctx.moveTo(h.x+Math.cos(a)*58,h.y+Math.sin(a)*58);ctx.lineTo(h.x+Math.cos(a)*84,h.y+Math.sin(a)*84);ctx.stroke()}}
+  if(h.type==='crate'){
+   const x=h.x-75,y=h.y-75;
+   const g=ctx.createLinearGradient(x,y,x+150,y+150);g.addColorStop(0,'#bd8a4d');g.addColorStop(.45,'#79512e');g.addColorStop(1,'#3d3028');
+   ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(x+5,y+8,150,150);
+   ctx.fillStyle=g;ctx.fillRect(x,y,150,150);
+   ctx.fillStyle='#202b34';ctx.fillRect(x+8,y+8,134,134);
+   ctx.fillStyle='#8d653c';ctx.fillRect(x+15,y+15,120,120);
+   ctx.strokeStyle='#d3a66c';ctx.lineWidth=4;ctx.strokeRect(x+3,y+3,144,144);
+   ctx.strokeStyle='#3b2b20';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+19,y+19);ctx.lineTo(x+131,y+131);ctx.moveTo(x+131,y+19);ctx.lineTo(x+19,y+131);ctx.stroke();
+   ctx.strokeStyle='#e1bd83';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+24,y+18);ctx.lineTo(x+132,y+126);ctx.moveTo(x+132,y+18);ctx.lineTo(x+24,y+126);ctx.stroke();
+   ctx.fillStyle='#dfb84e';for(let k=0;k<5;k++){ctx.fillRect(x+18+k*24,y+68,15,7);ctx.fillRect(x+18+k*24,y+78,15,4)}
+   for(const [bx,by] of [[12,12],[138,12],[12,138],[138,138]]){ctx.fillStyle='#d6c09a';ctx.beginPath();ctx.arc(x+bx,y+by,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#3d4447';ctx.beginPath();ctx.arc(x+bx,y+by,1.4,0,Math.PI*2);ctx.fill()}
+   ctx.fillStyle='#161c22';ctx.fillRect(x+58,y+58,34,34);ctx.fillStyle='#d5a94f';ctx.fillRect(x+66,y+65,18,4);ctx.fillRect(x+66,y+74,18,4);ctx.fillRect(x+66,y+83,18,4);
+  }else{
+   // Sharpened triangular teeth around a layered steel hub.
+   for(let a=0;a<Math.PI*2;a+=Math.PI/6){
+    const base=61,tip=101,spread=.105;
+    ctx.beginPath();ctx.moveTo(h.x+Math.cos(a-spread)*base,h.y+Math.sin(a-spread)*base);ctx.lineTo(h.x+Math.cos(a)*tip,h.y+Math.sin(a)*tip);ctx.lineTo(h.x+Math.cos(a+spread)*base,h.y+Math.sin(a+spread)*base);ctx.closePath();
+    const sg=ctx.createLinearGradient(h.x+Math.cos(a)*base,h.y+Math.sin(a)*base,h.x+Math.cos(a)*tip,h.y+Math.sin(a)*tip);sg.addColorStop(0,'#56636b');sg.addColorStop(.55,'#c5d1d5');sg.addColorStop(1,'#e8eeee');ctx.fillStyle=sg;ctx.fill();ctx.strokeStyle='#303a42';ctx.lineWidth=2;ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(h.x+Math.cos(a)*base,h.y+Math.sin(a)*base);ctx.lineTo(h.x+Math.cos(a)*tip,h.y+Math.sin(a)*tip);ctx.stroke();
+   }
+   const core=ctx.createRadialGradient(h.x-22,h.y-25,5,h.x,h.y,70);core.addColorStop(0,'#aab8bf');core.addColorStop(.42,'#566773');core.addColorStop(.8,'#28343d');core.addColorStop(1,'#111820');
+   ctx.fillStyle=core;ctx.beginPath();ctx.arc(h.x,h.y,68,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#9caeb8';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,62,0,Math.PI*2);ctx.stroke();
+   ctx.strokeStyle='rgba(13,21,28,.8)';ctx.lineWidth=8;ctx.beginPath();ctx.arc(h.x,h.y,45,.2,Math.PI*1.35);ctx.stroke();
+   ctx.strokeStyle='#b8c5ca';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,45,Math.PI*1.35,Math.PI*1.95);ctx.stroke();
+   for(let a=Math.PI/8;a<Math.PI*2;a+=Math.PI/4){const bx=h.x+Math.cos(a)*53,by=h.y+Math.sin(a)*53;ctx.fillStyle='#d0d9dc';ctx.beginPath();ctx.arc(bx,by,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#34414a';ctx.beginPath();ctx.arc(bx,by,1,0,Math.PI*2);ctx.fill()}
+   ctx.fillStyle='#202c34';ctx.beginPath();ctx.arc(h.x,h.y,19,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0dade';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#758891';ctx.beginPath();ctx.arc(h.x-5,h.y-5,6,0,Math.PI*2);ctx.fill();
+  }
  }
  ctx.restore();
 }
