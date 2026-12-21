@@ -108,7 +108,7 @@ function poseTargets(f){
    plant.x+=sx-plant.supportX;plant.y+=sy-plant.supportY;
    plant.supportX=sx;plant.supportY=sy;
   }
-  if(insideMadBallDip||!f.grounded||f.muscleShock>.42||meleeDrive||coasting)plant.active=false;
+  if(insideMadBallDip||!f.grounded||f.muscleShock>.42||meleeDrive||coasting||Math.abs(f.stumbleLean||0)>4)plant.active=false;
   else if(swing)plant.active=false;
   else if(foot.contact){
    if(!plant.active){plant.active=true;plant.x=foot.x;plant.y=foot.surfaceY-foot.r;plant.support=foot.support||null;
@@ -186,9 +186,17 @@ function poseTargets(f){
   p['elbow'+supportSide]=[-25,-17-2*recoil];
   p['hand'+supportSide]=[-32,-2-3*recoil];
  }
- const torsoSlip=nodeVelocity(f.nodes.chest).x-nodeVelocity(f.nodes.pelvis).x;
- const stumbleLean=clamp(torsoSlip*.65,-24,24)*f.muscleShock;
- p.chest[0]+=stumbleLean;p.neck[0]+=stumbleLean*.74;p.head[0]+=stumbleLean*.90;
+ // Hit stumble: the upper body is thrown toward the push (stumbleLean is a world-space
+ // direction, pose targets are in facing space) and the lead foot steps out to catch it.
+ if(f.stumbleLean){
+  const sl=f.stumbleLean*f.dir;
+  p.chest[0]+=sl;p.neck[0]+=sl*.8;p.head[0]+=sl;
+  if(Math.abs(f.stumbleLean)>4){
+   const push=Math.sign(f.stumbleLean),lead=push*f.dir<0?'L':'R';
+   const stepAmount=Math.min(1,Math.abs(f.stumbleLean)/14)*TUNE.stumbleStepPx;
+   p['foot'+lead][0]+=push*f.dir*stepAmount;p['foot'+lead][1]-=3;
+  }
+ }
  return p;
 }
 function muscleStrength(f){
@@ -209,6 +217,14 @@ function integrateSkeleton(f){
     else if(f.grounded&&Math.abs(f.moveInput)>.05&&!madBallInsideDip(f))k=Math.max(k,TUNE.footSwingSpring*strength);
    }
    j.x+=(target.x-j.x)*k;j.y+=(target.y-j.y)*k;
+  }
+ }
+ // Hit stumble: pull the upper body straight toward the lean target so it is visible even
+ // while the muscles are weak from the hit (the springs alone cannot follow it).
+ if(f.stumbleLean){
+  for(const [name,mul] of [['chest',1],['neck',.9],['head',1.05]]){
+   const j=n[name],base=worldTarget(f,REST[name][0],REST[name][1]);
+   j.x+=(base.x+f.stumbleLean*mul-j.x)*.32;
   }
  }
  // Leg extensor muscles keep the pelvis supported only while a foot is actually planted.
@@ -325,3 +341,4 @@ function collideJoint(j,f=null){
   if(j.x+j.r>WORLD-5){j.x=WORLD-5-j.r;j.px=j.x}
  }
 }
+

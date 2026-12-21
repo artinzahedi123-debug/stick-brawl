@@ -237,9 +237,11 @@ function updateFighter(f,other){
  if(f.dashBuffer>0&&f.dashCooldown<=0&&!f.block&&(!f.airDashUsed||f.grounded)){startDash(f);f.dashBuffer=0}
  if(f.moveInput&&f.dashTimer<=0){
   const currentVx=pelvis.x-pelvis.px,reversing=currentVx*f.moveInput<-.2;
-  const brake=reversing?(f.grounded?.45:.18):0;
+  const spd=Math.abs(currentVx),nearGround=f.grounded||f.coyoteTimer>2,brake=reversing?(nearGround?Math.min(4.8,TUNE.reverseBrakeBase+TUNE.reverseBrakePerSpeed*spd):Math.min(1.2,TUNE.reverseBrakeAirBase+TUNE.reverseBrakeAirPerSpeed*spd)):0;
   impulseNode(pelvis,f.moveInput*((f.grounded?TUNE.groundedControl:TUNE.airControl)+brake),0);
   impulseNode(f.nodes.chest,f.moveInput*(f.grounded?.035:.018),0);
+  // Reversal braking also acts on the upper body, otherwise the trunk keeps dragging the pelvis forward.
+  if(brake>0)for(const name of ['chest','neck','head'])impulseNode(f.nodes[name],f.moveInput*brake*.8,0);
  }
  else if(!f.moveInput&&f.dashTimer<=0){
   const vx=pelvis.x-pelvis.px;
@@ -305,6 +307,7 @@ function updateFighter(f,other){
  if(f.attack.lightsaber>0&&f.attack.lightsaber<=17&&f.attack.lightsaber>=7&&!f.attackDone.lightsaber){f.attackDone.lightsaber=tryMelee(f,other,'lightsaber')}
  if(f.knockdownTimer>0||f.recoverPending)f.muscleShock=1;
  else if(f.getUpTimer<=0&&f.muscleShock>0)f.muscleShock=Math.max(0,f.muscleShock-.011);
+ if(f.stumbleLean){f.stumbleLean*=TUNE.stumbleLeanDecay;if(Math.abs(f.stumbleLean)<.4)f.stumbleLean=0}
  if(f.landing>0)f.landing=Math.max(0,f.landing-.065);if(f.squash>0)f.squash=Math.max(0,f.squash-.065);
  if(f.flash>0)f.flash--;
  if(f.runDustTimer>0)f.runDustTimer--;
@@ -337,3 +340,4 @@ function integrateDeadFighter(f){
 // ================================================================
 // Combat: all impacts perturb the actual joint velocities.
 // ================================================================
+

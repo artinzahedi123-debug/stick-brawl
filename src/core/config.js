@@ -46,6 +46,14 @@ const TUNE={
   coyoteFrames:6,                  // brief ledge forgiveness after leaving a platform
   dashBufferFrames:6,             // queue a dash through cooldown or airtime
   coastRetention:.75,             // preserves a speed-scaled grounded release slide
+  reverseBrakeBase:.60,           // extra braking impulse when the move key is reversed on the ground
+  reverseBrakePerSpeed:.45,       // extra braking per px/frame of speed, so fast reversals still turn quickly
+  reverseBrakeAirBase:.18,        // same, in the air
+  reverseBrakeAirPerSpeed:.08,
+  stumbleLeanGain:52,             // hit knockback -> upper-body lean (px)
+  stumbleLeanMax:36,              // largest upper-body lean (px)
+  stumbleLeanDecay:.945,          // per-frame decay of the lean after a hit
+  stumbleStepPx:12,               // how far the lead foot steps toward the push
   // Fast combat movement: attacks drive the body, not only the striking limb.
   punchCooldown:23,
   kickCooldown:34,
@@ -175,3 +183,4 @@ let arenaCrate={x:WORLD/2-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
 const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX_HEALTH*.5};
 let spikeyPlatforms=[];
 let spikeyArena={activePair:0,activeIndex:0,phase:'interval',timer:0,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:rand(1.4,5.2)};
+

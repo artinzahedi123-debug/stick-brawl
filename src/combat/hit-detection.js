@@ -80,6 +80,7 @@ function applyLocalizedImpact(target,dir,knockback,hitInfo,heavy){
   const share=weight/total;
   impulseNode(target.nodes[name],dir*knockback*.82*share,-knockback*lift*share);
  }
+ target.stumbleLean=clamp((target.stumbleLean||0)*.5+dir*knockback*TUNE.stumbleLeanGain,-TUNE.stumbleLeanMax,TUNE.stumbleLeanMax);
  const snap=clamp(knockback*.12,.12,.72);
  impulseNode(target.nodes.neck,dir*snap*.72,-snap*.14);
  impulseNode(target.nodes.head,dir*snap,-snap*.20);
@@ -226,3 +227,4 @@ function updateCombatRegeneration(dt){
   f.regenRecovered=Math.min(REGEN_BUDGET,f.regenRecovered+restored);
  }
 }
+
