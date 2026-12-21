@@ -320,7 +320,7 @@ function updateTreadmillArena(dt){
  }
  const floor=TREADMILL_FLOOR;
  for(let i=treadmillDrops.length-1;i>=0;i--){
-  const h=treadmillDrops[i],radius=h.type==='spike'?27:0,w=h.type==='crate'?54:radius*2,hh=h.type==='crate'?54:radius*2;
+  const h=treadmillDrops[i],radius=h.type==='spike'?36:0,w=h.type==='crate'?72:radius*2,hh=h.type==='crate'?72:radius*2;
   h.age+=dt;
   // Airborne drops drift slightly left; once they land, the treadmill carries
   // them at full belt speed until they reach the open pit.
@@ -335,12 +335,20 @@ function updateTreadmillArena(dt){
   }
   for(const fighter of players){
    if(!fighter.alive||Math.abs(fighter.x-h.x)>w/2+17||Math.abs(fighter.y-35-h.y)>hh/2+49)continue;
+   h.pushTimers=h.pushTimers||Object.create(null);
+   h.pushTimers[fighter.id]=(h.pushTimers[fighter.id]||0)-dt;
+   if(h.pushTimers[fighter.id]<=0){
+    // Both hazards travel left with the belt, so impacts shove toward the pit.
+    impulseNode(fighter.nodes.pelvis,-8.2,-3.1);impulseNode(fighter.nodes.chest,-4.6,-1.4);
+    fighter.flash=Math.max(fighter.flash,4);h.pushTimers[fighter.id]=.18;
+    spawnActionSparks(fighter.x-12,fighter.y-24,'#d9e8f4',4);
+   }
    if(h.type==='spike'){
     h.damageClock+=dt;
-    if(h.damageClock>=1){h.damageClock-=1;fighter.health=Math.max(0,fighter.health-20);fighter.flash=5;if(fighter.health<=0)killFighter(fighter,true,Math.sign(fighter.x-h.x)||1,'spike')}
+    if(h.damageClock>=1){h.damageClock-=1;fighter.health=Math.max(0,fighter.health-20);fighter.flash=5;if(fighter.health<=0)killFighter(fighter,true,-1,'spike')}
    }else if(h.type==='crate'&&h.vy>2){
-    fighter.health=Math.max(0,fighter.health-18);impulseNode(fighter.nodes.pelvis,Math.sign(fighter.x-h.x||1)*2.4,-2.2);h.vy=0;
-    if(fighter.health<=0)killFighter(fighter,true,Math.sign(fighter.x-h.x)||1,'crate')
+    fighter.health=Math.max(0,fighter.health-18);h.vy=0;
+    if(fighter.health<=0)killFighter(fighter,true,-1,'crate')
    }
   }
   if(h.y>H+110||h.age>16)treadmillDrops.splice(i,1);
