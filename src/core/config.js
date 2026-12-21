@@ -103,10 +103,11 @@ const WEAPON_RARITY_TIERS=Object.freeze({
  Exotic:{label:'EXOTIC',color:'#ffd45a',glow:19}
 });
 const WEAPON_CATALOG=Object.freeze({
- 'Pistol':{rarity:'Common',weight:32},
+ 'Pistol':{rarity:'Common',weight:27},
  'Assault Rifle':{rarity:'Uncommon',weight:15},
  'Katana':{rarity:'Uncommon',weight:13},
  'Sawed-Off Shotgun':{rarity:'Rare',weight:10},
+ 'Lava Sprayer':{rarity:'Rare',weight:5},
  'Snake Launcher':{rarity:'Rare',weight:11},
  'RPG':{rarity:'Epic',weight:9},
  'Sniper':{rarity:'Epic',weight:8},
