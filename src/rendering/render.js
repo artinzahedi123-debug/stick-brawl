@@ -523,20 +523,19 @@ function drawTreadmillDrops(){
    ctx.fillStyle='#161c22';ctx.fillRect(x+58,y+58,34,34);ctx.fillStyle='#d5a94f';ctx.fillRect(x+66,y+65,18,4);ctx.fillRect(x+66,y+74,18,4);ctx.fillRect(x+66,y+83,18,4);
   }else{
    ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.rotation||0);ctx.translate(-h.x,-h.y);
-   // Sharpened triangular teeth around a layered steel hub.
-   for(let a=0;a<Math.PI*2;a+=Math.PI/6){
-    const base=61,tip=101,spread=.105;
+   // Compact, low-contrast steel spike ball in the game's hand-drawn arena style.
+   for(let a=0;a<Math.PI*2;a+=Math.PI/4){
+    const base=62,tip=94,spread=.12;
     ctx.beginPath();ctx.moveTo(h.x+Math.cos(a-spread)*base,h.y+Math.sin(a-spread)*base);ctx.lineTo(h.x+Math.cos(a)*tip,h.y+Math.sin(a)*tip);ctx.lineTo(h.x+Math.cos(a+spread)*base,h.y+Math.sin(a+spread)*base);ctx.closePath();
-    const sg=ctx.createLinearGradient(h.x+Math.cos(a)*base,h.y+Math.sin(a)*base,h.x+Math.cos(a)*tip,h.y+Math.sin(a)*tip);sg.addColorStop(0,'#56636b');sg.addColorStop(.55,'#c5d1d5');sg.addColorStop(1,'#e8eeee');ctx.fillStyle=sg;ctx.fill();ctx.strokeStyle='#303a42';ctx.lineWidth=2;ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(h.x+Math.cos(a)*base,h.y+Math.sin(a)*base);ctx.lineTo(h.x+Math.cos(a)*tip,h.y+Math.sin(a)*tip);ctx.stroke();
+    ctx.fillStyle='#68757d';ctx.fill();ctx.strokeStyle='#313a40';ctx.lineWidth=3;ctx.stroke();
+    ctx.strokeStyle='rgba(211,220,222,.32)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(h.x+Math.cos(a)*base,h.y+Math.sin(a)*base);ctx.lineTo(h.x+Math.cos(a)*tip,h.y+Math.sin(a)*tip);ctx.stroke();
    }
-   const core=ctx.createRadialGradient(h.x-22,h.y-25,5,h.x,h.y,70);core.addColorStop(0,'#aab8bf');core.addColorStop(.42,'#566773');core.addColorStop(.8,'#28343d');core.addColorStop(1,'#111820');
-   ctx.fillStyle=core;ctx.beginPath();ctx.arc(h.x,h.y,68,0,Math.PI*2);ctx.fill();
-   ctx.strokeStyle='#9caeb8';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,62,0,Math.PI*2);ctx.stroke();
-   ctx.strokeStyle='rgba(13,21,28,.8)';ctx.lineWidth=8;ctx.beginPath();ctx.arc(h.x,h.y,45,.2,Math.PI*1.35);ctx.stroke();
-   ctx.strokeStyle='#b8c5ca';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,45,Math.PI*1.35,Math.PI*1.95);ctx.stroke();
-   for(let a=Math.PI/8;a<Math.PI*2;a+=Math.PI/4){const bx=h.x+Math.cos(a)*53,by=h.y+Math.sin(a)*53;ctx.fillStyle='#d0d9dc';ctx.beginPath();ctx.arc(bx,by,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#34414a';ctx.beginPath();ctx.arc(bx,by,1,0,Math.PI*2);ctx.fill()}
-   ctx.fillStyle='#202c34';ctx.beginPath();ctx.arc(h.x,h.y,19,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0dade';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#758891';ctx.beginPath();ctx.arc(h.x-5,h.y-5,6,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#454f56';ctx.beginPath();ctx.arc(h.x,h.y,68,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#77848a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(h.x,h.y,64,0,Math.PI*2);ctx.stroke();
+   ctx.strokeStyle='#303940';ctx.lineWidth=7;ctx.beginPath();ctx.arc(h.x,h.y,42,.35,Math.PI*1.65);ctx.stroke();
+   ctx.strokeStyle='rgba(190,201,204,.32)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(h.x,h.y,42,Math.PI*1.65,Math.PI*2+.35);ctx.stroke();
+   ctx.fillStyle='#353f45';ctx.beginPath();ctx.arc(h.x,h.y,13,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#829096';ctx.lineWidth=2;ctx.stroke();
    ctx.restore();
   }
  }
