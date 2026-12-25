@@ -9,6 +9,7 @@ const BG_MUSIC_URL='https://wsos.app/media/music/gravel-groove-engine.m4a';
 // Gravel Groove Engine by WSOS, dedicated to the public domain under CC0 1.0.
 
 const WEAPON_AUDIO_CONFIG={
+ lavaSprayer:{url:'./assets/audio/lava-sprayer-ray-gun-blast.mp3.b64',volume:.9,base64:true},
  rifle:{url:'./assets/audio/sovetsky-rastov72-assault-rifle.mp3',volume:1},
  pistol:{url:'./assets/audio/mrfriends-pistol.mp3',volume:.82},
  rpg:{url:'./assets/audio/1218-rpg-launch.mp3',volume:.9},
@@ -19,7 +20,7 @@ const WEAPON_AUDIO_CONFIG={
  lightsaberHit1:{url:'./assets/audio/lightsaber-hit-1.mp3',volume:1},
  lightsaberHit2:{url:'./assets/audio/lightsaber-hit-2.mp3',volume:1}
 };
-const weaponAudioTemplates={};
+const weaponAudioTemplates={},weaponAudioUrls={};
 const weaponAudioPlayers={};
 const weaponAudioBuffers={};
 const weaponAudioLoads={};
@@ -38,7 +39,7 @@ function findWeaponAudioStart(buffer){
 }
 function preloadWeaponAudio(){
  for(const [name,config] of Object.entries(WEAPON_AUDIO_CONFIG)){
-  if(typeof Audio!=='undefined'&&!weaponAudioTemplates[name]){
+  if(typeof Audio!=='undefined'&&!config.base64&&!weaponAudioTemplates[name]){
    try{const template=new Audio(config.url);template.preload='auto';template.volume=soundOn?config.volume:0;template.load();weaponAudioTemplates[name]=template}catch(e){}
   }
   if(!audioCtx||weaponAudioBuffers[name]||weaponAudioLoads[name])continue;
@@ -46,7 +47,16 @@ function preloadWeaponAudio(){
   weaponAudioLoads[name]=fetch(config.url).then(response=>{
    if(!response.ok)throw new Error('Weapon audio could not be loaded');
    return response.arrayBuffer();
-  }).then(data=>context.decodeAudioData(data)).then(buffer=>{
+  }).then(data=>{
+   if(config.base64){
+    const encoded=new TextDecoder().decode(data),binary=atob(encoded),bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    const decoded=bytes.buffer;
+    if(!weaponAudioUrls[name])weaponAudioUrls[name]=URL.createObjectURL(new Blob([decoded],{type:'audio/mpeg'}));
+    return context.decodeAudioData(decoded);
+   }
+   return context.decodeAudioData(data);
+  }).then(buffer=>{
    if(audioCtx!==context)return;
    weaponAudioStartTimes[name]=findWeaponAudioStart(buffer);
    weaponAudioBuffers[name]=buffer;
@@ -58,7 +68,8 @@ function playWeaponAudio(name){
  const config=WEAPON_AUDIO_CONFIG[name];if(!config||typeof Audio==='undefined')return;
  try{
   preloadWeaponAudio();
-  const player=new Audio(config.url);player.preload='auto';player.volume=config.volume;
+  const audioUrl=weaponAudioUrls[name]||(!config.base64?config.url:null);if(!audioUrl)return;
+  const player=new Audio(audioUrl);player.preload='auto';player.volume=config.volume;
   const voices=weaponAudioPlayers[name]||(weaponAudioPlayers[name]=new Set());voices.add(player);
   const release=()=>voices.delete(player);
   let started=false;
@@ -139,6 +150,7 @@ function sfx(name){
   case'block':tone(335,.10,'triangle',.11,175);noise(.055,.055,2100);break;
   case'parry':tone(760,.12,'sine',.12,1180);tone(1120,.10,'triangle',.07,1480);break;
   case'guard':tone(260,.08,'triangle',.055,420);break;
+  case'lavaSprayer':playWeaponAudio('lavaSprayer');break;
   case'snake':playWeaponAudio('snakeLauncherShot');break;
   case'snakeHit':tone(190,.07,'triangle',.035,120);break;
   case'shot':tone(420,.07,'square',.075,125);noise(.065,.075,2500);break;
