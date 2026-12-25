@@ -329,7 +329,7 @@ function updateLavaSprayerBurns(){
    burn.fxTimer=4;
   }
   const source=players.find(candidate=>candidate.id===burn.sourceId);
-  fighter.health=Math.max(0,fighter.health-2.5/60);fighter.flash=Math.max(fighter.flash,1);
+  fighter.health=Math.max(0,fighter.health-5.5/60);fighter.flash=Math.max(fighter.flash,1);
   if(source)registerPlayerCombatDamage(source,fighter);
   if(fighter.health<=0){killFighter(fighter,true,Math.sign(fighter.x-(source?source.x:fighter.x-1))||-1,'burn');fighter.lavaBurn=null;continue}
   if(burn.frames<=0)fighter.lavaBurn=null;
