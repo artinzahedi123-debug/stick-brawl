@@ -288,7 +288,7 @@ function updateFighter(f,other){
  }else if(f.fastFallTimer>0)f.fastFallTimer--;
  if(f.cool.punch<=0&&c.punch)startAttack(f,'punch');
  if(c.kick&&f.cool.kick<=0)startAttack(f,'kick');
- const weaponTrigger=f.ai?c.use:((f.weapon==='Assault Rifle'||f.weapon==='Pistol')?c.use:c.useTap);
+ const weaponTrigger=f.ai?c.use:((f.weapon==='Assault Rifle'||f.weapon==='Pistol'||f.weapon==='Lava Sprayer')?c.use:c.useTap);
  let weaponTarget=other;
  if(f.ai&&activeMap===MAP_CRATEPILLARS&&f.aiBrain?.pillarAimId!=null){
   const aimPillar=cratePillars.find(p=>p.id===f.aiBrain.pillarAimId&&!p.collapsed);
