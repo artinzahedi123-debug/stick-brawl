@@ -118,7 +118,8 @@ function updateBullets(){
    }
   }else if(blockerT<Infinity){
    const hitX=x1+(x2-x1)*blockerT,hitY=y1+(y2-y1)*blockerT;
-   spawnBurst(hitX,hitY,activeMap===MAP_MADBALL?'#be3150':'#ffd88a',5);didHit=true;
+   if(b.lavaSprayer){spawnBurst(hitX,hitY,'#ff6b22',9);spawnActionSparks(hitX,hitY,'#ffc247',5);slashes.push({kind:'lava-ground',x:hitX,y:hitY,life:32,maxLife:32,radius:14})}
+   else spawnBurst(hitX,hitY,activeMap===MAP_MADBALL?'#be3150':'#ffd88a',5);didHit=true;
   }
   if(b.x<0||b.x>WORLD||b.y>H+90||b.life<=0)didHit=true;
   if(didHit)bullets.splice(i,1);
