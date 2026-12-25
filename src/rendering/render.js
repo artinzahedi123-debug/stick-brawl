@@ -851,6 +851,24 @@ function drawRpgExplosionEffect(e){
  const flash=clamp((.34-progress)/.34,0,1);if(flash>0){const r=12+flash*40,g=ctx.createRadialGradient(e.x,e.y,1,e.x,e.y,r);g.addColorStop(0,'rgba(255,255,225,.98)');g.addColorStop(.22,'rgba(255,245,105,.96)');g.addColorStop(.56,'rgba(255,214,0,.68)');g.addColorStop(1,'rgba(255,214,0,0)');ctx.globalAlpha=flash*.92;ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,r,0,Math.PI*2);ctx.fill()}
  ctx.globalAlpha=fade*.16;ctx.strokeStyle='#fff4a0';ctx.lineWidth=2;ctx.shadowBlur=8;ctx.beginPath();ctx.arc(e.x,e.y,Math.max(7,ringRadius*.74),0,Math.PI*2);ctx.stroke();ctx.restore();
 }
+function drawLavaFlame(x,y,width,height,phase,opacity=1){
+ const sway=Math.sin(phase)*width*.58;
+ ctx.globalAlpha=opacity;ctx.fillStyle='#f04408';ctx.beginPath();ctx.moveTo(x-width,y);ctx.quadraticCurveTo(x-width*.9,y-height*.45,x+sway,y-height);ctx.quadraticCurveTo(x+width*1.25,y-height*.54,x+width,y);ctx.closePath();ctx.fill();
+ ctx.globalAlpha=opacity*.9;ctx.fillStyle='#ff9220';ctx.beginPath();ctx.moveTo(x-width*.56,y);ctx.quadraticCurveTo(x-width*.32,y-height*.38,x+sway*.55,y-height*.76);ctx.quadraticCurveTo(x+width*.72,y-height*.4,x+width*.56,y);ctx.closePath();ctx.fill();
+ ctx.globalAlpha=opacity*.92;ctx.fillStyle='#ffe06a';ctx.beginPath();ctx.moveTo(x-width*.22,y);ctx.quadraticCurveTo(x-width*.1,y-height*.24,x+sway*.3,y-height*.48);ctx.quadraticCurveTo(x+width*.3,y-height*.25,x+width*.22,y);ctx.closePath();ctx.fill();
+}
+function drawLavaBurningFighter(fighter){
+ const burn=fighter.lavaBurn;if(!burn||!fighter.alive)return;
+ const phase=(180-burn.frames)*.31,points=['pelvis','chest','neck','head'].map(name=>fighter.nodes[name]);
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ for(let i=0;i<9;i++){
+  const t=i/8,pos=t<1/3?lerpNode(points[0],points[1],t*3):t<2/3?lerpNode(points[1],points[2],(t-1/3)*3):lerpNode(points[2],points[3],(t-2/3)*3);
+  const side=i%2===0?-1:1,offset=7+Math.sin(phase+i*2.2)*3;
+  drawLavaFlame(pos.x+side*offset,pos.y+5,3.8,12+((i*5)%8),phase+i*1.7,.8);
+ }
+ ctx.restore();ctx.globalAlpha=1;
+}
+function lerpNode(a,b,t){return{x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t)}}
 function drawEffects(){
  ctx.save();ctx.translate(-cameraX,0);
  for(const t of saberTrails){const alpha=clamp(t.life/t.maxLife,0,1);ctx.lineCap='round';ctx.globalAlpha=alpha*.22;ctx.strokeStyle='#ff1537';ctx.shadowColor='#ff1738';ctx.shadowBlur=22;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.62;ctx.shadowBlur=12;ctx.lineWidth=8;ctx.strokeStyle='#ff4059';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke();ctx.globalAlpha=alpha*.88;ctx.shadowBlur=7;ctx.lineWidth=2.4;ctx.strokeStyle='#ffe7ea';ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke()}
@@ -858,10 +876,14 @@ function drawEffects(){
   const alpha=clamp(s.life/(s.maxLife||(s.kind==='lightsaber-impact'?11:18)),0,1);
   ctx.globalAlpha=alpha;
   if(s.kind==='lava-ground'){
-   const fade=alpha,phase=(s.maxLife-s.life)*.48,spread=s.radius*(.76+.24*Math.sin(phase));
-   ctx.fillStyle='rgba(72,19,9,.78)';ctx.beginPath();ctx.ellipse(s.x,s.y+2,spread*1.25,4.5,0,0,Math.PI*2);ctx.fill();
-   ctx.shadowColor='#ff4a0a';ctx.shadowBlur=14;ctx.fillStyle='rgba(255,67,8,'+(fade*.88)+')';ctx.beginPath();ctx.ellipse(s.x,s.y,spread,3.2,0,0,Math.PI*2);ctx.fill();
-   for(let flame=-1;flame<=1;flame++){const h=(5+2*Math.sin(phase+flame*1.7))*fade,x=s.x+flame*spread*.48;ctx.fillStyle=flame===0?'rgba(255,205,57,'+(fade*.95)+')':'rgba(255,111,18,'+(fade*.82)+')';ctx.beginPath();ctx.moveTo(x-2.5,s.y);ctx.quadraticCurveTo(x-1.3,s.y-h*.7,x,s.y-h);ctx.quadraticCurveTo(x+2.2,s.y-h*.52,x+2.5,s.y);ctx.closePath();ctx.fill()}
+   const fade=alpha,phase=(s.maxLife-s.life)*.34,spread=s.radius*(.82+.18*Math.sin(phase));
+   ctx.fillStyle='rgba(54,16,8,'+(fade*.94)+')';ctx.beginPath();ctx.ellipse(s.x,s.y+2,spread*1.45,5.2,0,0,Math.PI*2);ctx.fill();
+   ctx.shadowColor='#ff4b08';ctx.shadowBlur=20;ctx.fillStyle='rgba(255,74,8,'+(fade*.8)+')';ctx.beginPath();ctx.ellipse(s.x,s.y,spread*1.22,4.4,0,0,Math.PI*2);ctx.fill();
+   for(let flame=0;flame<7;flame++){
+    const offset=(flame-3)*spread*.32,x=s.x+offset+Math.sin(phase*1.4+flame*2.1)*2.2;
+    const h=(13+((flame*7)%6)+Math.sin(phase+flame*1.8)*5)*fade,w=(3.2+(flame%3)*.55)*fade;
+    drawLavaFlame(x,s.y,w,h,phase+flame*1.9,fade*(.78+(flame%2)*.18));
+   }
    ctx.shadowBlur=0;ctx.globalAlpha=1;continue;
   }
   if(s.kind==='punch'||s.kind==='kick'){
@@ -901,6 +923,7 @@ function drawEffects(){
    ctx.globalAlpha=life;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size);
   }
  }
+ for(const fighter of players)drawLavaBurningFighter(fighter);
  for(const e of explosions)drawRpgExplosionEffect(e);
  ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore();
 }
