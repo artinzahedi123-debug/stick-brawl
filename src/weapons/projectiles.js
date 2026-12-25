@@ -112,13 +112,14 @@ function updateBullets(){
     b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x=hitX+Math.sign(b.vx)*13;b.y=hitY;
     b.color='#9ef6ff';b.life=Math.min(b.life,48);spawnBurst(hitX,hitY,'#9ef6ff',7);
    }else{
+    if(b.lavaSprayer)applyLavaSprayerBurn(target,source);
     if(sniperHit){spawnBurst(hitX,hitY,'#ff3d62',16);spawnActionSparks(hitX,hitY,'#fff0e8',13)}
     else spawnBurst(hitX,hitY,'#fff4bd',9);
     didHit=true;
    }
   }else if(blockerT<Infinity){
    const hitX=x1+(x2-x1)*blockerT,hitY=y1+(y2-y1)*blockerT;
-   if(b.lavaSprayer){spawnBurst(hitX,hitY,'#ff6b22',9);spawnActionSparks(hitX,hitY,'#ffc247',5);slashes.push({kind:'lava-ground',x:hitX,y:hitY,life:32,maxLife:32,radius:14})}
+   if(b.lavaSprayer){spawnBurst(hitX,hitY,'#ff6b22',9);spawnActionSparks(hitX,hitY,'#ffc247',5);slashes.push({kind:'lava-ground',x:hitX,y:hitY,life:180,maxLife:180,radius:16})}
    else spawnBurst(hitX,hitY,activeMap===MAP_MADBALL?'#be3150':'#ffd88a',5);didHit=true;
   }
   if(b.x<0||b.x>WORLD||b.y>H+90||b.life<=0)didHit=true;
@@ -313,6 +314,27 @@ function spawnBurst(x,y,color,count=8){for(let i=0;i<count;i++)addParticle({x,y,
 function spawnDustPuff(x,y,count=5){for(let i=0;i<count;i++)addParticle({x:x+rand(-5,5),y:y+rand(-2,2),vx:rand(-1.5,1.5),vy:rand(-1.8,-.35),life:rand(16,27),max:27,color:Math.random()<.5?'#8392a2':'#b2c0cc',size:rand(3,6),growth:.055,opacity:.26,kind:'smoke'})}
 function spawnActionSparks(x,y,color='#eaf6ff',count=7){for(let i=0;i<count;i++){const angle=rand(0,Math.PI*2),speed=rand(1.2,4.6);addParticle({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:rand(9,19),max:19,color,size:rand(1.1,2.5),kind:'streak',length:rand(3,8)})}}
 function spawnSaberSparks(x,y,count=14){const colors=['#ff263f','#ff7180','#ffc3ca','#fff4f5'];for(let i=0;i<count;i++){const angle=rand(0,Math.PI*2),speed=rand(1.4,5.2);addParticle({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:rand(10,23),max:23,color:colors[Math.floor(Math.random()*colors.length)],size:rand(1.2,2.8),kind:'streak',length:rand(2,7)})}}
+function applyLavaSprayerBurn(target,source){
+ if(!target.alive)return;
+ target.lavaBurn={frames:180,sourceId:source?.id??-1,fxTimer:0};
+}
+function updateLavaSprayerBurns(){
+ for(const fighter of players){
+  const burn=fighter.lavaBurn;if(!burn)continue;
+  if(!fighter.alive){fighter.lavaBurn=null;continue}
+  burn.frames--;burn.fxTimer--;
+  if(burn.fxTimer<=0){
+   const node=fighter.nodes[Math.random()<.7?'chest':'shoulder'+(Math.random()<.5?'L':'R')];
+   addParticle({x:node.x+rand(-7,7),y:node.y+rand(-6,6),vx:rand(-.8,.8),vy:rand(-2.1,-.5),life:rand(10,18),max:18,color:['#ff5a12','#ff9c24','#ffd45a'][Math.floor(Math.random()*3)],size:rand(1.8,3.2),kind:'streak',length:rand(3,7)});
+   burn.fxTimer=4;
+  }
+  const source=players.find(candidate=>candidate.id===burn.sourceId);
+  fighter.health=Math.max(0,fighter.health-2.5/60);fighter.flash=Math.max(fighter.flash,1);
+  if(source)registerPlayerCombatDamage(source,fighter);
+  if(fighter.health<=0){killFighter(fighter,true,Math.sign(fighter.x-(source?source.x:fighter.x-1))||-1,'burn');fighter.lavaBurn=null;continue}
+  if(burn.frames<=0)fighter.lavaBurn=null;
+ }
+}
 function applyLightsaberBurn(target,source){if(!target.alive||(target.burn&&target.burn.ticksLeft>0))return;target.burn={ticksLeft:4,timer:15,fxTimer:0,sourceId:source.id}}
 function updateLightsaberBurns(){
  for(const f of players){if(!f.burn)continue;if(!f.alive){f.burn=null;continue}
