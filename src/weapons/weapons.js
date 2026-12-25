@@ -61,7 +61,7 @@ function useWeapon(f,other){
  if(f.weapon==='Lava Sprayer'){
   if((f.weaponAmmo||0)<=0){f.weapon=null;return}
   const hand=f.nodes[f.dir>0?'handR':'handL'];
-  bullets.push({x:hand.x+f.dir*15,y:hand.y-4,vx:f.dir*9.5+rand(-.35,.35),vy:rand(-2.1,-.9),gravity:.34,owner:f.id,damage:4,knockback:1.65,weapon:'Lava Sprayer',lavaSprayer:true,life:28,color:'#ff6b22',size:5.6});
+  bullets.push({x:hand.x+f.dir*15,y:hand.y-4,vx:f.dir*9.5+rand(-.35,.35),vy:rand(-2.1,-.9),gravity:.34,owner:f.id,damage:5,knockback:1.65,weapon:'Lava Sprayer',lavaSprayer:true,life:28,color:'#ff6b22',size:5.6});
   spawnBurst(hand.x+f.dir*15,hand.y-4,'#ff8b35',4);spawnActionSparks(hand.x+f.dir*14,hand.y-4,'#ffd16a',3);
   applyGunRecoil(f,'pistol',hand);
   f.weaponAmmo=Math.max(0,f.weaponAmmo-1);f.cool.weapon=9;
