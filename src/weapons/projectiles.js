@@ -104,9 +104,9 @@ function updateBullets(){
    if(snakeHit.health<=0){spawnBurst(snakeHit.x,snakeHit.y,'#a5ff9d',12);const idx=snakes.indexOf(snakeHit);if(idx>=0)removeSnakeAt(idx,true)}
   }else if(target&&targetT<blockerT){
    const source=players[b.owner],hitX=targetContact.x,hitY=targetContact.y;
-   const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t},automaticRifle:b.automaticRifle===true,lavaSprayer:b.lavaSprayer===true};
+   const hitInfo={point:{x:hitX,y:hitY},part:targetBox.part,nodes:{a:targetBox.a,b:targetBox.b,t:targetContact.t},automaticRifle:b.automaticRifle===true,lavaSprayer:b.lavaSprayer===true,shotgunPellet:b.shotgunPellet===true};
    const sniperHit=b.weapon==='Sniper';
-   const hitDamage=sniperHit?(targetBox.part==='head'?(b.headDamage||220):(b.damage||110))*(target.maxHealth/MAX_HEALTH):b.damage;
+   const hitDamage=sniperHit?target.maxHealth*(targetBox.part==='head'?b.headDamage:b.damage):b.damage;
    const result=applyHit(target,source,hitDamage,sniperHit?(b.knockback||8.5):(b.knockback??(b.damage>10?2.2:1.35)),sniperHit,sniperHit?'sniper':'bullet',hitInfo);
    if(result==='parry'){
     b.owner=target.id;b.vx=-b.vx*1.06;b.vy=-b.vy*.72;b.x=hitX+Math.sign(b.vx)*13;b.y=hitY;
@@ -174,8 +174,9 @@ function explodeRocket(rocket,x,y,directTarget=null){
   const guarded=!self&&f.block&&f.dir===-horizontalDir,directHit=f===directTarget;
   // Direct rocket impacts hit much harder; nearby fighters still take
   // distance-scaled blast damage, all from the same explosion.
-  const baseDamage=directHit?60:Math.round(8+20*falloff);
-  const damage=self?0:Math.max(1,Math.round(baseDamage*(guarded?.58:1)));
+  const damageFraction=directHit?DAMAGE.rpgDirectHealthFraction:DAMAGE.rpgExplosionEdgeHealthFraction+(DAMAGE.rpgExplosionCenterHealthFraction-DAMAGE.rpgExplosionEdgeHealthFraction)*falloff;
+  const baseDamage=Math.round(f.maxHealth*damageFraction);
+  const damage=self?0:Math.max(1,Math.round(baseDamage*(guarded?DAMAGE.guardPassThrough:1)));
   if(damage>0){
    f.health=Math.max(0,f.health-damage);if(owner)registerPlayerCombatDamage(owner,f);f.flash=8;f.stunTimer=Math.max(f.stunTimer,directHit?10:5+Math.round(falloff*4));f.muscleShock=Math.max(f.muscleShock,.82);f.impactMeter=Math.min(6,f.impactMeter+(directHit?3.5:2.65)*falloff);
    if(f.aiBrain&&owner&&owner.alive){f.aiBrain.retaliateId=owner.id;f.aiBrain.retaliateTimer=rand(75,130)}
@@ -228,7 +229,7 @@ function spawnSnake(owner,target,x,y,angleOffset=0){
 function snakeBite(s,target,incoming){
  const guarded=target.block&&target.dir===-incoming;
  if(guarded){spawnBurst(s.x,s.y,'#a7f1ff',5);s.biteCooldown=180;sfx('block');return false}
- target.health=Math.max(0,target.health-3);
+ target.health=Math.max(0,target.health-DAMAGE.snakeBite);
  target.flash=6;spawnBurst(s.x,s.y,'#7eea83',6);spawnActionSparks(s.x,s.y,'#a7ff79',4);
  s.biteCooldown=180;sfx('snakeHit');
  if(target.health<=0)killFighter(target,true,-incoming,'snake');
@@ -300,7 +301,7 @@ function updatePoisonEffects(){
   const chest=target.nodes.chest;
   if(poison.fxTimer<=0){spawnActionSparks(chest.x+rand(-8,8),chest.y+rand(-8,8),'#8bff63',3);poison.fxTimer=12}
   if(poison.timer<=0&&!poison.didDamage){
-   target.health=Math.max(0,target.health-5);target.flash=Math.max(target.flash,7);
+   target.health=Math.max(0,target.health-DAMAGE.poisonDamage);target.flash=Math.max(target.flash,7);
    spawnBurst(chest.x,chest.y,'#8bff63',9);spawnActionSparks(chest.x,chest.y,'#c6ff83',7);
    const source=players[poison.ownerId];
    poison.didDamage=true;
@@ -340,7 +341,7 @@ function updateLightsaberBurns(){
  for(const f of players){if(!f.burn)continue;if(!f.alive){f.burn=null;continue}
   const burn=f.burn;burn.timer--;burn.fxTimer--;
   if(burn.fxTimer<=0){const node=f.nodes[Math.random()<.5?'chest':'shoulder'+(Math.random()<.5?'L':'R')];addParticle({x:node.x+rand(-4,4),y:node.y+rand(-5,5),vx:rand(-.7,.7),vy:rand(-1.8,-.4),life:rand(8,14),max:14,color:Math.random()<.5?'#ff3c4f':'#ffad62',size:rand(1.5,2.8),kind:'streak',length:rand(2,5)});burn.fxTimer=5}
-  if(burn.timer>0)continue;f.health=Math.max(0,f.health-1);registerPlayerCombatDamage(players.find(p=>p.id===burn.sourceId),f);f.flash=Math.max(f.flash,2);spawnSaberSparks(f.nodes.chest.x,f.nodes.chest.y,3);burn.ticksLeft--;
+  if(burn.timer>0)continue;f.health=Math.max(0,f.health-DAMAGE.lightsaberBurnTickDamage);registerPlayerCombatDamage(players.find(p=>p.id===burn.sourceId),f);f.flash=Math.max(f.flash,2);spawnSaberSparks(f.nodes.chest.x,f.nodes.chest.y,3);burn.ticksLeft--;
   if(f.health<=0){const source=players.find(p=>p.id===burn.sourceId);killFighter(f,true,Math.sign(f.x-(source?source.x:f.x-1))||-1,'burn');f.burn=null;continue}
   if(burn.ticksLeft<=0)f.burn=null;else burn.timer=15;
  }
