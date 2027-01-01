@@ -204,7 +204,7 @@ function updateFighter(f,other){
   if(f.getUpTimer===0){f.muscleShock=.18;f.impactMeter=0}
  }
  if(f.stunTimer>0)f.stunTimer--;
- if(f.lightsaberStunCooldown>0)f.lightsaberStunCooldown--;
+ if(f.lightsaberStunCooldown>0)f.lightsaberStunCooldown--;if(f.parryDamageBonusFrames>0)f.parryDamageBonusFrames--;
  f.impactMeter=Math.max(0,f.impactMeter-TUNE.impactMeterDecay);
  const c=getControls(f,other),pelvis=root(f);
  if(f.ai&&activeMap===MAP_CRATEPILLARS)cratePillarHazardAwareness(f,c);
