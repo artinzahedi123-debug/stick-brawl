@@ -162,7 +162,7 @@ function tryMelee(attacker,target,kind){
   const contact=meleeContact(attacker,victim,kind);
   if(!contact)continue;
   const isKatana=kind==='katana',isLightsaber=kind==='lightsaber',isKick=kind==='kick',isPunch=kind==='punch',heavy=isKick||isKatana||isLightsaber;
-  const damage=isLightsaber?40:isKatana?20:isKick?15:10;
+  const damage=isLightsaber?DAMAGE.lightsaber:isKatana?DAMAGE.katana:isKick?DAMAGE.kick:DAMAGE.punch;
   const scale=isLightsaber?2.7:isKatana?TUNE.heavyKnockback:isKick?TUNE.heavyKnockback:TUNE.knockback;
   const facingBlock=victim.block&&victim.dir===-attacker.dir,wasParried=facingBlock&&victim.parryTimer>0;
   applyHit(victim,attacker,damage,scale,heavy,kind,contact);
