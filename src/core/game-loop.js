@@ -13,10 +13,10 @@ function update(dt){
  for(const f of players)if(f.alive&&f.grounded&&Math.abs(nodeVelocity(root(f)).x)>.9&&Math.random()<.12)spawnBurst(f.x+rand(-7,7),groundY(f.x)-2,'#91a9c5',1);
  const alive=players.filter(p=>p.alive);
  if(!roundEnding&&alive.length===1){
-  const winner=alive[0];roundEnding=true;score[winner.id]++;
+  const winner=alive[0];roundEnding=true;previousRoundWinnerId=winner.id;score[winner.id]++;
   announceVictory();
   sfx('win');roundTimer=1.8;
- }else if(!roundEnding&&alive.length===0){roundEnding=true;showBigAnnouncement('DOUBLE KO!','death',1.5);roundTimer=1.5;}
+ }else if(!roundEnding&&alive.length===0){previousRoundWinnerId=-1;roundEnding=true;showBigAnnouncement('DOUBLE KO!','death',1.5);roundTimer=1.5;}
  if(roundEnding){
   roundTimer-=dt;
   if(roundTimer<=0){
