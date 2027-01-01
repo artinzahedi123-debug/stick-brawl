@@ -11,7 +11,7 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
  }
  const facingBlock=target.block&&target.dir===-source.dir;
  if(facingBlock&&target.parryTimer>0){
-  target.parryTimer=0;target.flash=0;source.muscleShock=Math.max(source.muscleShock,.48);
+  target.parryTimer=0;target.parryDamageBonusFrames=DAMAGE.parryBonusFrames;target.flash=0;source.stunTimer=Math.max(source.stunTimer,DAMAGE.parryStunFrames);source.muscleShock=Math.max(source.muscleShock,.48);
   impulseMany(source,['pelvis','chest','neck','head'],-source.dir*2.6,-.35);
   source.attack.punch=0;source.attack.kick=0;source.attack.katana=0;source.attack.lightsaber=0;
   source.cool.punch=Math.max(source.cool.punch,18);source.cool.kick=Math.max(source.cool.kick,22);source.cool.weapon=Math.max(source.cool.weapon,10);
@@ -19,9 +19,11 @@ function applyHit(target,source,damage,knockback,heavy,kind,hitInfo=null){
   screenShake=Math.max(screenShake,2.4);hitStop=Math.max(hitStop,3/60);
   return 'parry';
  }
- const guardBreak=facingBlock&&heavy&&damage>=13&&kind!=='lightsaber';
- const rawAmount=facingBlock?(guardBreak?Math.ceil(damage*.62):Math.max(1,Math.ceil(damage*.24))):damage;
+ const guardBreak=facingBlock&&(kind==='katana'||hitInfo?.shotgunPellet===true);
+ const boostedDamage=source.parryDamageBonusFrames>0?damage*(1+DAMAGE.parryBonus):damage;
+ const rawAmount=facingBlock?(guardBreak?boostedDamage*DAMAGE.guardBreakPassThrough:Math.max(1,boostedDamage*DAMAGE.guardPassThrough)):boostedDamage;
  const amount=rawAmount;
+ if(source.parryDamageBonusFrames>0)source.parryDamageBonusFrames=0;
  target.health=Math.max(0,target.health-amount);target.flash=7;
   if(amount>0)registerPlayerCombatDamage(source,target);
  const dir=Math.sign(target.x-source.x)||source.dir;
