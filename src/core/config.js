@@ -181,6 +181,7 @@ const LASER_BOXES=[
  {x:760,y:442,w:66,h:70},
  {x:1080,y:442,w:74,h:70}
 ].map(b=>({...b,x:b.x*MAP_LAYOUT_SCALE,w:b.w*MAP_LAYOUT_SCALE}));
+let previousRoundWinnerId=-1;
 let activeMap=MAP_LASER,pendingGameMode='two';
 let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
 let arenaCrate={x:WORLD/2-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
