@@ -15,3 +15,13 @@ There is not yet a committed automated gameplay test suite. After code changes, 
 - Check the browser console for errors and test the GitHub Pages deployment.
 
 For a syntax-only check, run `node --check path/to/changed-file.js` for each modified JavaScript file. Syntax checks do not replace gameplay testing.
+
+## Damage balance check
+
+Run the configured perfect-hit DPS and time-to-kill table with:
+
+```sh
+node tools/damage-check.mjs
+```
+
+The script loads the game headless with Playwright and reads the central `DAMAGE` table and firing cadence. It assumes all five shotgun pellets and every projectile connect, uses close range for melee/shotgun and 260 px for firearms, and excludes projectile travel time, misses, guard timing and movement. RPG centre/edge and sniper body/head are listed separately.
