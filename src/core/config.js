@@ -129,6 +129,15 @@ const pauseMenu=document.getElementById('pauseMenu');
 const pauseResumeBtn=document.getElementById('pauseResume');
 const W=1000,H=650,WORLD=2300,VIEW_WORLD=1900,MAP_LAYOUT_SCALE=WORLD/1900,STEP=1/60,MAX_HEALTH=220,LIGHTSABER_BLADE_LENGTH=84;
 const REGEN_DELAY_SECONDS=5,REGEN_RATE=4,REGEN_BUDGET=35,REGEN_HEALTH_GAP=20;
+const DAMAGE=Object.freeze({
+ punch:15,kick:18,katana:28,lightsaber:34,
+ pistolBullet:19,assaultRifleBullet:6,sawedOffPellet:10,lavaDroplet:7,snakeBite:9,
+ rpgDirectHealthFraction:.60,rpgExplosionCenterHealthFraction:.45,rpgExplosionEdgeHealthFraction:.15,
+ sniperBodyHealthFraction:.45,sniperHeadHealthFraction:.80,
+ guardPassThrough:.24,guardBreakPassThrough:.40,parryBonus:.25,
+ parryStunFrames:35,parryBonusFrames:60,lightsaberStunFrames:90,lightsaberStunLockoutFrames:600,
+ lightsaberBurnTickDamage:1,poisonDamage:5,laserMaxHealthFractionPerSecond:.5
+});
 const keys=new Set(),pressed=new Set(),codes=new Set(),pressedCodes=new Set();
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
@@ -185,7 +194,7 @@ let previousRoundWinnerId=-1;
 let activeMap=MAP_LASER,pendingGameMode='two';
 let platforms=LASER_PLATFORMS.map(p=>({...p})),boxes=[];
 let arenaCrate={x:WORLD/2-58,y:ARENA_FLOOR-108,w:116,h:108,vx:0,vy:0};
-const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX_HEALTH*.5};
+const arenaLaser={x:WORLD/2,y:332,angle:Math.PI/2,speed:1.02,damagePerSecond:MAX_HEALTH*DAMAGE.laserMaxHealthFractionPerSecond};
 let spikeyPlatforms=[];
 let spikeyArena={activePair:0,activeIndex:0,phase:'interval',timer:0,dropDuration:.52,holdDuration:5,riseDuration:1.55,intervalDuration:rand(1.4,5.2)};
 
