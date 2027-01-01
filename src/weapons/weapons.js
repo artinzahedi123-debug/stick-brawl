@@ -61,10 +61,10 @@ function useWeapon(f,other){
  if(f.weapon==='Lava Sprayer'){
   if((f.weaponAmmo||0)<=0){f.weapon=null;return}
   const hand=f.nodes[f.dir>0?'handR':'handL'];
-  bullets.push({x:hand.x+f.dir*15,y:hand.y-4,vx:f.dir*9.5+rand(-.35,.35),vy:rand(-2.1,-.9),gravity:.34,owner:f.id,damage:5,knockback:1.65,weapon:'Lava Sprayer',lavaSprayer:true,life:28,color:'#ff6b22',size:5.6});
+  bullets.push({x:hand.x+f.dir*15,y:hand.y-4,vx:f.dir*9.5+rand(-.35,.35),vy:rand(-2.1,-.9),gravity:.34,owner:f.id,damage:DAMAGE.lavaDroplet,knockback:1.65,weapon:'Lava Sprayer',lavaSprayer:true,life:28,color:'#ff6b22',size:5.6});
   spawnBurst(hand.x+f.dir*15,hand.y-4,'#ff8b35',4);spawnActionSparks(hand.x+f.dir*14,hand.y-4,'#ffd16a',3);
   applyGunRecoil(f,'pistol',hand);
-  f.weaponAmmo=Math.max(0,f.weaponAmmo-1);f.cool.weapon=9;
+  f.weaponAmmo=Math.max(0,f.weaponAmmo-1);f.cool.weapon=7;
   if(f.weaponAmmo===0){f.weapon=null;f.weaponAmmo=0}
   sfx('lavaSprayer');return;
  }
@@ -72,7 +72,7 @@ function useWeapon(f,other){
   if((f.weaponAmmo||0)<=0)return;
   const muzzle=sniperMuzzle(f),slope=f.ai&&other&&other.alive?(f.sniperAimSlope||0):0;
   f.sniperAimSlope=slope;
-  bullets.push({x:muzzle.x,y:muzzle.y,vx:f.dir*TUNE.sniperBulletSpeed,vy:slope*TUNE.sniperBulletSpeed,owner:f.id,damage:110,headDamage:220,knockback:8.5,weapon:'Sniper',life:34,color:'#ff365d',size:3.2});
+  bullets.push({x:muzzle.x,y:muzzle.y,vx:f.dir*TUNE.sniperBulletSpeed,vy:slope*TUNE.sniperBulletSpeed,owner:f.id,damage:DAMAGE.sniperBodyHealthFraction,headDamage:DAMAGE.sniperHeadHealthFraction,knockback:8.5,weapon:'Sniper',life:34,color:'#ff365d',size:3.2});
   applyGunRecoil(f,'sniper',f.nodes[f.dir>0?'handR':'handL']);
   f.weaponAmmo=Math.max(0,(f.weaponAmmo||0)-1);f.cool.weapon=TUNE.sniperFireCooldown;
   if(f.weaponAmmo===0){f.weapon=null;f.weaponAmmo=0}
@@ -94,7 +94,7 @@ function useWeapon(f,other){
   // Five pellets in a short, widening fan. Each pellet can contribute damage,
   // but the damage and knockback stay moderate when several connect together.
   for(const spread of [-.19,-.095,0,.095,.19]){
-   bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*13,vy:spread*13+rand(-.08,.08),owner:f.id,damage:5,knockback:1.7,snakeDamage:4,life:24,color:'#fff000',size:2.8});
+   bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*13,vy:spread*13+rand(-.08,.08),owner:f.id,damage:DAMAGE.sawedOffPellet,knockback:1.7,snakeDamage:4,shotgunPellet:true,life:24,color:'#fff000',size:2.8});
   }
   // Maximum-power recoil: the blast throws the shooter hard backward and up.
   // A longer, very high temporary speed cap preserves the full launch impulse.
@@ -122,7 +122,7 @@ function useWeapon(f,other){
   shotVy=clamp((predictedY-(hand.y-3))/travel,-4.2,4.2)+rand(-.08,.08);
  }
  const recoilDrift=f.ai?0:clamp(f.weaponRecoilAngle||0,-.9,0)*(rifle?3.2:4.8);
- bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*(rifle?13:15),vy:f.ai?shotVy:rand(-.24,.24)+recoilDrift,owner:f.id,damage:rifle?6:16,knockback:rifle ? .18 : undefined,automaticRifle:rifle,life:rifle?60:55,color:'#fff000',size:rifle?2.4:3.4});
+ bullets.push({x:hand.x+f.dir*13,y:hand.y-3,vx:f.dir*(rifle?13:15),vy:f.ai?shotVy:rand(-.24,.24)+recoilDrift,owner:f.id,damage:rifle?DAMAGE.assaultRifleBullet:DAMAGE.pistolBullet,knockback:rifle ? .18 : undefined,automaticRifle:rifle,life:rifle?60:55,color:'#fff000',size:rifle?2.4:3.4});
  spawnBurst(hand.x+f.dir*13,hand.y,'#fff000',rifle?10:13);spawnActionSparks(hand.x+f.dir*13,hand.y,'#fff9bd',rifle?6:9);
  applyGunRecoil(f,rifle?'rifle':'pistol',hand);
  const casingSide=-f.dir;casings.push({x:hand.x,y:hand.y,vx:casingSide*rand(1.5,2.7),vy:rand(-2.2,-.8),angle:rand(0,6),spin:rand(-.2,.2),life:100});
