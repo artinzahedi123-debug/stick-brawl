@@ -49,7 +49,7 @@ function setPaused(next){
 }
 function startGame(which,mapId=activeMap){
  if(paused)setPaused(false);pauseMenu.classList.add('hidden');menuHome.classList.add('hidden');menuBrowser.classList.add('hidden');
- initAudio();mode=which;gameMode=which;setArenaMap(mapId);
+ initAudio();mode=which;gameMode=which;previousRoundWinnerId=-1;setArenaMap(mapId);
  if(activeMap===MAP_MADBALL)resetMadBallHazard();
  if(activeMap===MAP_MIDDLEBALL)resetMiddleBall();
  score=which==='classic'?[0,0,0,0]:[0,0];round=1;matchWinner=-1;slowTimer=0;hitStop=0;resetRound();overlay.classList.add('hidden');menuShell.classList.remove('menu-active');
