@@ -119,7 +119,7 @@ function updateBullets(){
    }
   }else if(blockerT<Infinity){
    const hitX=x1+(x2-x1)*blockerT,hitY=y1+(y2-y1)*blockerT;
-   if(b.lavaSprayer){spawnBurst(hitX,hitY,'#ff6b22',9);spawnActionSparks(hitX,hitY,'#ffc247',5);slashes.push({kind:'lava-ground',x:hitX,y:hitY,life:180,maxLife:180,radius:16})}
+   if(b.lavaSprayer){spawnBurst(hitX,hitY,'#ff6b22',9);spawnActionSparks(hitX,hitY,'#ffc247',5);const existing=[];for(let n=0;n<slashes.length;n++)if(slashes[n].kind==='lava-ground')existing.push(n);if(existing.length>=12)slashes.splice(existing[0],1);slashes.push({kind:'lava-ground',x:hitX,y:hitY,life:180,maxLife:180,radius:16})}
    else spawnBurst(hitX,hitY,activeMap===MAP_MADBALL?'#be3150':'#ffd88a',5);didHit=true;
   }
   if(b.x<0||b.x>WORLD||b.y>H+90||b.life<=0)didHit=true;
@@ -360,5 +360,6 @@ function updateParticles(){
  }
  particles.length=write;
  for(let i=slashes.length-1;i>=0;i--){slashes[i].life--;if(slashes[i].life<=0)slashes.splice(i,1)}
+ if(slashes.length>150)slashes.splice(0,slashes.length-150);
  for(let i=explosions.length-1;i>=0;i--){explosions[i].life--;if(explosions[i].life<=0)explosions.splice(i,1)}
 }
