@@ -167,6 +167,32 @@ The current code catalogue contains eight weapons:
 - Weapon spawning is paced over the round rather than dumping every weapon onto the map at once.
 - Preserve weapon drop rarity/weight logic unless the owner requests a rebalance.
 
+
+### Current damage table
+
+All direct values below are the live balance settings in `src/core/config.js`. Health is 220 normally and 280 in Classic.
+
+| Damage case | Value |
+|---|---:|
+| Punch | 15 |
+| Kick | 18 |
+| Katana | 28 |
+| Lightsaber direct | 34 |
+| Pistol bullet | 19 |
+| Assault Rifle bullet | 6 |
+| Sawed-Off pellet | 10 (5 pellets) |
+| Lava Sprayer droplet | 7 (7-frame fire cooldown, 36 ammo) |
+| Lava burn | 5.5 damage/second for 3 seconds |
+| Snake bite | 9 |
+| RPG direct | 60% of target max health |
+| RPG explosion | 45% at centre, linearly falling to 15% at edge |
+| Sniper body / head | 45% / 80% of target max health |
+| Normal guard pass-through | 24% |
+| Katana/shotgun guard-break pass-through | 40% |
+| Parry next-hit bonus | +25% for 60 frames; parried attacker stun is 35 frames |
+
+Lightsaber keeps its existing burn and 1.5-second stun with a 10-second stun lockout. Health regeneration and movement/hit-feel values are unchanged.
+
 ## 8. Weapon audio and music
 
 The owner supplied three original MP3 recordings. They are important source assets and must retain their original quality.
