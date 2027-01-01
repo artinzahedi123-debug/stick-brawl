@@ -944,7 +944,13 @@ function drawEffects(){
  for(const e of explosions)drawRpgExplosionEffect(e);
  ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore();
 }
-function drawCrown(x,y){ctx.save();ctx.translate(x-cameraX,y);ctx.fillStyle='#ffe17e';ctx.strokeStyle='#fff0b0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(-9,-11);ctx.lineTo(-3,-5);ctx.lineTo(0,-13);ctx.lineTo(4,-5);ctx.lineTo(10,-11);ctx.lineTo(9,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
+function drawCrown(x,y){
+ ctx.save();ctx.translate(x-cameraX,y);
+ const glow=ctx.createRadialGradient(0,-8,1,0,-8,30);glow.addColorStop(0,'rgba(255,219,101,.34)');glow.addColorStop(1,'rgba(255,207,75,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,-8,30,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ffe17e';ctx.strokeStyle='#fff8c4';ctx.lineWidth=1.7;ctx.shadowColor='#ffd44f';ctx.shadowBlur=10;
+ ctx.beginPath();ctx.moveTo(-15,0);ctx.lineTo(-13,-17);ctx.lineTo(-5,-8);ctx.lineTo(0,-22);ctx.lineTo(5,-8);ctx.lineTo(13,-17);ctx.lineTo(15,0);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.shadowBlur=0;ctx.fillStyle='#fff7be';ctx.fillRect(-9,-2,18,2);ctx.restore();
+}
 function fighterWeaponLabel(f){return f.weapon==='RPG'?'RPG × '+(f.weaponAmmo||0):f.weapon==='Sniper'?'SNIPER × '+(f.weaponAmmo||0):(f.weapon||'FISTS').toUpperCase()}
 function drawFighterWeaponLabel(f,x,y,align='left'){
  const label=fighterWeaponLabel(f);
